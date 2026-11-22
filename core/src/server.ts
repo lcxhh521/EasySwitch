@@ -45,6 +45,7 @@ import { rangeStart, summarize, Ledger, UsageRangeTooLargeError, type UsageRange
 import { iconForBaseUrl, PRESETS } from "./presets.ts";
 import { newProviderUnavailable, withPresetAvailability } from "./preset-availability.ts";
 import { nameFromUrl, parsePaste } from "./import-parse.ts";
+import { ConfigLinkError, ConfigLinkImport } from "./config-link-import.ts";
 import { ProviderImportService, ProviderImportError, type ImportSource } from "./provider-import.ts";
 import { homedir } from "node:os";
 import { AGENTS, detectAgents, type DetectedAgent } from "./agents.ts";
@@ -328,6 +329,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
   }
 
   const providerImports = new ProviderImportService({ home: deps.providerImport?.home ?? homedir(), environment: deps.providerImport?.environment ?? (() => process.env), ...(deps.providerImport?.now ? { now: deps.providerImport.now } : {}), store, secrets });
+  const configLinks = new ConfigLinkImport(store, secrets, deps.providerImport?.now);
   const poolSuggestions = () => buildPoolSuggestions({ models: store.catalog(), pools: store.pools(), dismissed: store.dismissedPoolSuggestions() });
 
   /** The levels the installed program itself reports (asked once, remembered), else the launcher's fallback. */
@@ -712,6 +714,23 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
     // web pages cannot drive this API even though it listens on loopback.
     if (method !== "GET" && req.headers["x-easyswitch"] !== "1") {
       json(res, 403, { error: "missing x-easyswitch header" });
+      return;
+    }
+    if (["/api/config-link/preview", "/api/config-link/commit", "/api/config-link/cancel"].includes(path)) {
+      if (method !== "POST") { json(res, 405, { code: "invalid_input" }); return; }
+      try {
+        // Parse here so generic JSON syntax errors cannot echo any pasted secret.
+        const input: unknown = JSON.parse(await readBody(req));
+        if (path.endsWith("/preview")) json(res, 200, configLinks.preview(input));
+        else if (path.endsWith("/cancel")) json(res, 200, configLinks.cancel(input));
+        else {
+          const result = await configLinks.commit(input);
+          json(res, "providerId" in result ? 201 : 200, result);
+        }
+      } catch (error) {
+        if (error instanceof ConfigLinkError || error instanceof SyntaxError) json(res, error instanceof ConfigLinkError ? error.status : 400, { code: "invalid_input" });
+        else json(res, 500, { code: "storage_unavailable" });
+      }
       return;
     }
     const body = method === "GET" ? {} : ((JSON.parse((await readBody(req)) || "{}")) as Json);

@@ -1492,11 +1492,12 @@ function sourceStatusSummary(p) {
   return `<div class="source-summary"><span>${esc(health)}</span><span>${esc(quota)}</span><span>${esc(cost)}</span><span>${p.budgetStatus ? esc(budgetText(p.budgetStatus)) : p.billing === "subscription" ? "套餐额度由厂商管理" : "未设置来源预算"}</span></div>`;
 }
 function sourceAddLocked() {
-  return sourceAddBusy || vertexForm?.busy || (typeof cliTextBusy !== "undefined" && cliTextBusy) || (typeof providerImportBusy !== "undefined" && providerImportBusy);
+  return sourceAddBusy || vertexForm?.busy || (typeof cliTextBusy !== "undefined" && cliTextBusy) || (typeof configLinkPending !== "undefined" && configLinkPending === "commit") || (typeof providerImportBusy !== "undefined" && providerImportBusy);
 }
 function clearSourceAddForms() {
   addForm = null; vertexForm = null; poolForm = null;
   if (typeof resetProviderImport === "function") resetProviderImport(false);
+  if (typeof resetConfigLink === "function") resetConfigLink(false);
   if (typeof cliTextFormOpen !== "undefined") cliTextFormOpen = false;
 }
 async function chooseSourceAdd(mode) {
@@ -1510,6 +1511,7 @@ async function chooseSourceAdd(mode) {
     finally { sourceAddBusy = false; }
   } else if (mode === "vertex") vertexForm = {};
   else if (mode === "import" && typeof resetProviderImport === "function") resetProviderImport(true);
+  else if (mode === "link" && typeof resetConfigLink === "function") resetConfigLink(true);
   else if (mode === "pool") poolForm = { name:"", strategy:"order", members:[] };
   render();
 }
@@ -1518,8 +1520,9 @@ function sourceAddPanel() {
   const cli = typeof cliTextFormOpen !== "undefined" && cliTextFormOpen;
   if (!sourceAddOpen && !addForm && !vertexForm && !importing && !cli && !poolForm) return "";
   const mode = addForm ? "api" : vertexForm ? "vertex" : importing ? "import" : poolForm ? "pool" : cli ? "cli" : sourceAddMode;
-  const modes = {api:"API / 预设",subscription:"订阅登录",import:"从工具导入",vertex:"Vertex 服务账号",cli:"文字桥",pool:"模型池"};
+  const modes = {api:"API / 预设",subscription:"订阅登录",import:"从工具导入",link:"粘贴配置链接",vertex:"Vertex 服务账号",cli:"文字桥",pool:"模型池"};
   const content = addForm ? renderAddForm() : vertexForm ? renderVertexForm() : importing ? providerImportCard()
+    : mode === "link" && typeof configLinkCard === "function" ? configLinkCard()
     : poolForm ? poolsCard({catalog:false,suggestions:false}) : mode === "subscription" ? planCard([])
     : mode === "cli" && typeof cliTextSourcesCard === "function" ? cliTextSourcesCard() : `<p class="hint">${sourceAddBusy ? "正在读取预设…" : "选择接入方式。打开此面板不会登录、导入或探测模型。"}</p>`;
   return `<section class="card source-add-panel" aria-label="添加来源"><div class="client-toolbar"><h2>添加来源</h2><button class="btn secondary" data-source-add-close ${sourceAddLocked() ? "disabled" : ""}>${planInfo?.signIn?.status === "waiting" ? "取消登录并关闭" : "关闭"}</button></div>
@@ -1997,6 +2000,7 @@ function render() {
   const main = $("#page");
   const restoreFocus = preserveActionFocus(main);
   const restoreKeyScroll = preserveUsageKeyScroll(main);
+  const restoreLinkInputs = typeof preserveConfigLinkInputs === "function" ? preserveConfigLinkInputs(main) : () => {};
   renderedPage = page;
   try {
     if (PANEL) {
@@ -2022,12 +2026,12 @@ function render() {
     if (page === "usage" && typeof budgetSettingsCard === "function") main.innerHTML += budgetSettingsCard();
     if (page === "sessions") requestAnimationFrame(drawFlowLines);
     if (page === "usage") requestAnimationFrame(drawChart);
-  } finally { restoreFocus(); restoreKeyScroll(); if (typeof focusDoctorDestination === "function") focusDoctorDestination(); }
+  } finally { restoreLinkInputs(); restoreFocus(); restoreKeyScroll(); if (typeof focusDoctorDestination === "function") focusDoctorDestination(); }
 }
 
 /** Re-render unless the user is in the middle of something we would wipe out. */
 function busy() {
-  return (typeof clientMenuEditor !== "undefined" && (clientMenuEditor || clientMenuApplying)) || (typeof catalogReview !== "undefined" && (catalogReview || catalogApplying)) || profileReview || profileApplyFlight || sourceAddBusy || effortSaving || (typeof automaticToolFlight !== "undefined" && automaticToolFlight) || (typeof automaticPoolReview !== "undefined" && automaticPoolReview?.busy) || (typeof providerImportOpen !== "undefined" && (providerImportOpen || providerImportBusy)) || (typeof poolSuggestionBusy !== "undefined" && poolSuggestionBusy) || (typeof doctorBusy !== "undefined" && doctorBusy) || (typeof firstRun !== "undefined" && firstRun.busy) || providerOperations.size > 0 || (typeof cliTextBusy !== "undefined" && cliTextBusy) || (typeof cliTextFormOpen !== "undefined" && cliTextFormOpen) || guideBusy || (typeof budgetSaving !== "undefined" && budgetSaving) || claudeDesktopBusy || claudeDesktopConfirm || popover || addForm || vertexForm || importFormOpen || poolForm || profileNaming || document.activeElement?.matches("input, select, textarea, [data-theme-choice]");
+  return (typeof clientMenuEditor !== "undefined" && (clientMenuEditor || clientMenuApplying)) || (typeof catalogReview !== "undefined" && (catalogReview || catalogApplying)) || profileReview || profileApplyFlight || sourceAddBusy || effortSaving || (typeof automaticToolFlight !== "undefined" && automaticToolFlight) || (typeof automaticPoolReview !== "undefined" && automaticPoolReview?.busy) || (typeof configLinkOpen !== "undefined" && configLinkOpen) || (typeof providerImportOpen !== "undefined" && (providerImportOpen || providerImportBusy)) || (typeof poolSuggestionBusy !== "undefined" && poolSuggestionBusy) || (typeof doctorBusy !== "undefined" && doctorBusy) || (typeof firstRun !== "undefined" && firstRun.busy) || providerOperations.size > 0 || (typeof cliTextBusy !== "undefined" && cliTextBusy) || (typeof cliTextFormOpen !== "undefined" && cliTextFormOpen) || guideBusy || (typeof budgetSaving !== "undefined" && budgetSaving) || claudeDesktopBusy || claudeDesktopConfirm || popover || addForm || vertexForm || importFormOpen || poolForm || profileNaming || document.activeElement?.matches("input, select, textarea, [data-theme-choice]");
 }
 document.addEventListener("change", async e => {
   if (e.target.matches?.("[data-profile-pick]")) { if (profileApplyFlight) return; profileSelectedId = e.target.value; cancelProfileReview(); if(typeof cancelCatalogReview === "function") cancelCatalogReview(); render(); return; }
@@ -2141,6 +2145,7 @@ async function navigatePage(value) {
   if(typeof cancelClientMenu === "function")cancelClientMenu();
   const next = pageOf(value);
   if (next === page) return;
+  if (typeof resetConfigLink === "function" && page === "providers" && sourceAddMode === "link") { resetConfigLink(false); sourceAddOpen = false; sourceAddMode = ""; }
   claudeDesktopConfirm = false;
   if (typeof automaticPoolInvalidate === "function") automaticPoolInvalidate();
   if (typeof cancelDoctorCheck === "function" && page === "doctor") cancelDoctorCheck();
@@ -2803,7 +2808,7 @@ document.addEventListener("toggle", e => {
   if (e.target.open) openDetails.add(id); else openDetails.delete(id);
   if (id === "experimental-agents" && !e.target.open && claudeDesktopConfirm) { claudeDesktopConfirm = false; render(); }
 }, true);
-window.addEventListener("hashchange",()=>{if(PANEL)return;if(typeof cancelClientMenu === "function")cancelClientMenu();const next=pageFromHash();if(next===page)return;claudeDesktopConfirm=false;if(typeof automaticPoolInvalidate==="function")automaticPoolInvalidate();cancelProfileReview(); if(typeof cancelCatalogReview === "function") cancelCatalogReview();pageNavigationVersion++; agentReadVersion++; if(agentDetectionState === "loading") agentDetectionState="unread";cancelUsageLoad();if(page==="doctor"&&typeof cancelDoctorCheck==="function")cancelDoctorCheck();page=next;closePopover();renderPageTransition();void refresh(true);});
+window.addEventListener("hashchange",()=>{if(PANEL)return;if(typeof cancelClientMenu === "function")cancelClientMenu();const next=pageFromHash();if(next===page)return;if(typeof resetConfigLink === "function" && page === "providers" && sourceAddMode === "link"){resetConfigLink(false);sourceAddOpen=false;sourceAddMode="";}claudeDesktopConfirm=false;if(typeof automaticPoolInvalidate==="function")automaticPoolInvalidate();cancelProfileReview(); if(typeof cancelCatalogReview === "function") cancelCatalogReview();pageNavigationVersion++; agentReadVersion++; if(agentDetectionState === "loading") agentDetectionState="unread";cancelUsageLoad();if(page==="doctor"&&typeof cancelDoctorCheck==="function")cancelDoctorCheck();page=next;closePopover();renderPageTransition();void refresh(true);});
 window.addEventListener("resize", () => { if (popover && pickerReturnFocus?.isConnected) placePopover(popover, pickerReturnFocus); if (page === "sessions") drawFlowLines(); if (page === "usage") drawChart(); });
 
 if (PANEL) document.body.classList.add("panel");

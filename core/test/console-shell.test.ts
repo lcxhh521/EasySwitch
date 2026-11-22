@@ -150,7 +150,7 @@ function shell(options: { hash?: string; panel?: boolean; bridge?: boolean; stor
   // Define a throwing browser getter inside the VM: its global proxy suppresses
   // exceptions from host-defined accessors and would otherwise test undefined.
   if (options.storage === "getter") run('Object.defineProperty(globalThis, "localStorage", { get() { throw new Error("Storage denied"); } })');
-  for (const file of ["theme.js", "controls.js", "doctor.js", "pool-suggestions.js", "usage-display.js", "overview.js", "provider-import.js"]) run(web(file));
+  for (const file of ["theme.js", "controls.js", "doctor.js", "pool-suggestions.js", "usage-display.js", "overview.js", "provider-import.js", "config-link.js"]) run(web(file));
   const app = web("app.js"), startup = app.lastIndexOf('fetch("icons/manifest.json")');
   assert.ok(startup > 0, "Load all app handlers and panel setup, excluding startup polling and icon fetch");
   run(app.slice(0, startup));
@@ -763,6 +763,19 @@ test("opening source workflows never imports, signs in or probes and import star
   assert.equal(app.node('[data-provider-import-source="opencodex"]').attrs.checked,undefined);
   await app.click('[data-source-add-close]');
   assert.equal(app.run("providerImportOpen"),false);
+  assert.equal(app.requests.filter(r=>r.method!=="GET").length,0);
+});
+
+test("pasted config link is a separate no-read workflow, cleared on leaving Sources", async () => {
+  const app = shell({hash:"#providers"}); await app.refresh();
+  await app.click('[data-source-add-open]');
+  await app.click('[data-source-add-mode="link"]');
+  assert.match(app.html(), /data-config-link-preview/);
+  assert.doesNotMatch(app.html(), /data-provider-import-scan/);
+  await app.run('navigatePage("agents")');
+  assert.equal(app.run("configLinkOpen"),false);
+  await app.run('navigatePage("providers")');
+  assert.doesNotMatch(app.html(), /data-config-link-preview/);
   assert.equal(app.requests.filter(r=>r.method!=="GET").length,0);
 });
 
