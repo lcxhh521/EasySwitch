@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | CC Switch | `~/.cc-switch/cc-switch.db` | `providers` 表的 `id/app_type/name/settings_config`；Claude 的 `env`；Codex 的 `config` TOML 与 `auth.OPENAI_API_KEY` | 其他表、OAuth 文件、脚本、用量查询、数据库迁移 |
 | opencodex | `~/.opencodex/config.json` | 项目既有格式 `providers`、`providers_meta`、`baseUrl`、`models/defaultModel`、`apiKey/apiKeyPool`、已知 adapter | `authMode:forward` 和未知鉴权、未知 adapter、额外请求头 |
-导入格式以本地实现为准；示例不得包含真实凭据。
+| 环境变量 | 明确选择「环境变量」作为导入来源 | 仅处理已支持来源约定的 Key、基础地址和可选模型变量 | 不枚举其他环境变量，不读取原生登录令牌、不执行配置命令 |
 | Codex | `~/.codex/config.toml` | 自定义 `model_providers` 标量表、主 `model/model_provider`、`base_url/name/env_key/experimental_bearer_token/wire_api` | `auth.json`、原生登录、命令鉴权、额外 headers/query、内置来源 |
 | Claude Code | `~/.claude/settings.json` | `env.ANTHROPIC_BASE_URL`、静态 `ANTHROPIC_API_KEY` 或 `ANTHROPIC_AUTH_TOKEN`、显式模型字段 | `apiKeyHelper`、hooks 执行、原生 OAuth、Bedrock/Vertex 专用鉴权 |
 
