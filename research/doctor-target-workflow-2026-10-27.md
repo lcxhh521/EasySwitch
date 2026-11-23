@@ -1,6 +1,6 @@
 # 自检 → 具体对象：第一条快捷修复路径
 
-用户 2026-10-26 希望借鉴 Magpie 的全功能覆盖，同时操作更傻瓜化、快捷化；2026-10-27「继续」（Sentinel_b2b78516bf708191ace97bc4acb2d6a6）。这批只打通一个现有主流程，不将长期全功能目标或 B130 标为完成。
+此页说明本地诊断流程的验证范围。
 
 ## 依据与边界
 
@@ -14,4 +14,4 @@
 
 ## 验证
 
-验证回执与隔离合成浏览器截图位于云端 `/workspace/shared/easyswitch-doctor-target-validation`；最终冻结结果见其 `VALIDATION.md`、`QA-DOCTOR-TARGET.md` 和 `INDEPENDENT-REVIEW.md`。没有真实账户、模型请求、用户电脑、原生 macOS 或全量 Magpie 等价验收。候选不推送，发布须另行批准。
+现场截图不作为公开验证材料。

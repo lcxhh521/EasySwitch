@@ -2,13 +2,13 @@
 
 ## Fixed revisions and actual evidence
 
-User continued the pixel-level goal with “继续” (2026-10-25, message `Sentinel_e60d760d880081918b34a1bad27ba327`). This is a new unpublished candidate based on private EasySwitch dev `6395fa7c4b09133049bed07e857bd632aa4db068`; remote was rechecked before work and had not advanced. The previous candidate is already published; its old “unpublished” notes describe that earlier checkpoint, not the current branch state.
+此页记录可公开的界面对照。
 
 Magpie main was rechecked and had advanced six commits to `cec54c1d01f64cc0dd846d8561ab6dd92877b300`. The user's fork was not changed. All 39 locally materialized repository-backed assets used by the original index were checked byte-for-byte against this SHA. Original HTML, CSS, app.js and plugin renderers ran unchanged in cloud Chromium; only the normally server-generated boot preferences and HTTP responses were synthetic. No native Go/Wails backend, account, model service or user computer was used. Existing MIT attribution and final EasySwitch brand are preserved.
 
 The comparison uses fixed iframe viewports, not auto-growing content: 1440 × 900, 1024 × 900 and 390 × 844 in representative light/dark cases. Initial actual captures include both applications' Agent, Providers, Usage and Settings pages. Synthetic data has the same two agent names, source/model identities and principal usage counters. This is stronger evidence than the older repository marketing screenshots, which are not used as the acceptance baseline here.
 
-Local evidence: `/workspace/shared/easyswitch-magpie-next-validation/screenshots/`; fixture and request logs in its parent directory. Current reference assets and startup contract: `/workspace/shared/magpie-reference-current-20261025/`. These workspace paths are review evidence, not runtime dependencies or files for publication.
+现场截图不作为公开验证材料。
 
 ## Source-grounded, rendered changes
 
@@ -37,6 +37,6 @@ Source/VM regressions check scoped spacing, control targets and preservation of 
 
 ## Frozen candidate result
 
-Final controlled local runner: 1,606 tests, 1,605 passed, one real Keychain test skipped, zero TODO, exit 0. All 50 console-shell tests, typecheck, backlog format and diff checks pass. Independent static review found no blocker. Actual after screenshots and interactions confirm the narrower master/detail layout, readable source warnings, theme switching, picker Escape focus and repaired 390px account labels/input; no business JavaScript changed. Final CSS SHA256: `4d4bf18a3fbfe6d014f3640fe40789a4fe9ea95bf917277a9860b41a088190b0`. Full evidence and cleanup report: `/workspace/shared/easyswitch-magpie-next-validation/QA-COMPARISON.md`.
+该结论仅限受控本地核验。
 
 This completes a coherent second candidate, not the entire B130 requirement. Publication still needs a separate user decision.

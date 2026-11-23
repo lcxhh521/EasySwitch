@@ -1,6 +1,6 @@
 # M28：按 Key 查看已记录估算
 
-用户 2026-10-29「继续easyswitch」（Sentinel_9863865ce5e08191a9a4d5b6ecfe7ecb），延续 Magpie 全功能覆盖与更简单快捷的项目方向。本批只补 M28 中一个只读闭环，不称完整账号账单/余额/OTLP 已完成。
+此页说明用量明细的本地核验。
 
 ## 复用现有数据，不造新账本
 
@@ -13,6 +13,6 @@
 
 ## 候选依赖与验收
 
-本候选 `/workspace/shared/easyswitch-key-usage-20261029` 的本地内容基线包含已冻结但未发布的 Doctor 定位批次；原 `/workspace/shared/easyswitch-doctor-target-20261027` 与其补丁仍保持原字节。本批增量独立存放，不推送任何本地重建历史。未来若获发布批准，必须核对实际远端并明确两批批准范围、保留真实远端全树与原生图标。
+现场截图不作为公开验证材料。
 
-最终受控回归、独立审查和云浏览器记录见 `/workspace/shared/easyswitch-key-usage-validation/VALIDATION.md`、`INDEPENDENT-REVIEW.md` 和 QA 报告。全部是合成/本地记录验证，不是实际厂商对账、真实账户或原生 macOS 验收。没有登录、模型调用、用户电脑/Codex 账号操作或发布。
+兼容与成本数据以公开实现及本地验证为准。

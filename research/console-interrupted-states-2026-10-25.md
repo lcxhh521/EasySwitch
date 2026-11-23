@@ -1,6 +1,6 @@
 # B130 — interrupted console states and interaction resilience
 
-Scope: user “继续”, 2026-10-25, `Sentinel_522b1ad3c9c88191a286777931788b70`. Baseline private EasySwitch dev `f8ad9eedb3674c07c38d40df58340cdeec1b330e`. This is the third independent cloud candidate, not a new publication authorization.
+此页说明中断态的本地核验。
 
 ## Evidence-driven changes
 
@@ -22,10 +22,10 @@ The production delta is limited to `web/app.js` and this scoped account text rul
 
 Behavioral regressions use a VM with fake calls only: no actual model, provider, account, device, or credential access. Cases cover offline search and choices, repeated/dismissed picker callbacks, composition keys, save completion across navigation, resize with disconnected anchors, delayed navigation/history, and failure/recovery.
 
-Cloud Chromium uses fixed viewport iframes, synthetic exact GET routes, loopback-only hosts, CSP and HTTP/iframe sandboxing. Unknown routes and mutations are denied; no real backend is started. Actual screenshots and status checks are held outside the repository under `/workspace/shared/easyswitch-magpie-state-validation/` so fixture internals and bulk images are not accidentally published.
+现场截图不作为公开验证材料。
 
 Final test totals and completed browser matrix are recorded in that directory's validation/QA reports. This work does not establish native macOS, real input-method, real account or full product pixel parity. B130 remains in progress. Publication requires a separate approval and must use the complete remote tree and real parent, preserving the native AppIcon blob rather than pushing local snapshot history.
 
-Final frozen test totals, hashes, actual concurrent-response evidence and remaining limits are recorded in `/workspace/shared/easyswitch-magpie-state-validation/VALIDATION.md` and `QA-STATES.md`. B130 remains in progress: no new requirement closed or added; 28 open requirements remain (7 todo and 21 in progress).
+仅报告受控测试所覆盖的行为。
 
 Final frozen controlled run: 1,628 tests / 1,627 passed / one real Keychain skip / zero TODO / exit 0. Focused shell, picker, automatic-tool and usage: 138 passed. Typecheck and independent review passed. Actual browser state-race verification confirmed a later snapshot stayed visible after the older response body arrived; this was a synthetic GET fixture with flushed headers and delayed body, not a real provider/account operation.

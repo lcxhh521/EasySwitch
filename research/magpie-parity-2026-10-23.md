@@ -1,6 +1,6 @@
 # Magpie 全功能覆盖清单
 
-用户要求（2026-10-23）：「magpie有的功能我们都要有」「magpie的同样功能我们要实现的更好」「因为我们还可以借鉴opencodex和cc switch」。本清单属于 BACKLOG B128，不能把“有入口”“合成测试通过”记为真实能力已经相同。
+此页比较公开的功能与使用流程。
 
 本次基准：Magpie `7aad6a50ea981fcfef0c7182c193cd6e6d7fb61d`，2026-10-23读取。证据为该版本 [README](https://github.com/yetone/magpie/blob/7aad6a50ea981fcfef0c7182c193cd6e6d7fb61d/README.md)、[功能参考](https://github.com/yetone/magpie/blob/7aad6a50ea981fcfef0c7182c193cd6e6d7fb61d/docs/reference.md)与 [子系统合同](https://github.com/yetone/magpie/tree/7aad6a50ea981fcfef0c7182c193cd6e6d7fb61d/docs/subsystems)。只读参考源码，未运行其安装器、插件或服务。本轮没有复制第三方实现。
 
@@ -25,7 +25,7 @@
 | M05 | 预设/API/本地模型/自定义兼容地址 | 已有presets与四协议；B103已交付统一列表及添加入口；AWS Bedrock等差距待补 | B33/B103/B128；统一添加入口 |
 | M06 | 发现厂商新模型、自动补名称/推理/窗口能力 | 模型发现已有，窗口仅手动B127 | B114/B128；可信证据优先，未知保持未知 |
 | M07 | CC Switch/Claude/Codex/Alma来源导入 | 已有受控provider-import/opencodex-import；格式覆盖不完整 | B128；脱敏预览、默认不选、明确导入 |
-| M08 | 网站一键导入链接 | 缺项 | B128；链接只预填，用户确认后存储 |
+以下条目按公开功能进行比较。
 | M09 | 每把Key/每账号独立代理 | 缺项 | B128；作用域仅出站来源，避免改系统网络 |
 | M10 | ChatGPT/Copilot等订阅与多账号 | 多订阅已实现，真账号验收待完成 | B20/B48/B85；登录和可调用分开呈现 |
 | M11 | Claude订阅供其他客户端使用 | 与现有产品限制冲突 | B128；需先确认等价实现边界 |

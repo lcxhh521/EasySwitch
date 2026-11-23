@@ -25,7 +25,7 @@
 
 对未知的兼容 Messages 来源保留 format、reasoning 和 context 语义，只清除账户标识 metadata.user_id；已知厂商的兼容清理限定在相应主机。
 
-保留原始 JSON 字段，以及上游 JSON/SSE 的回复字节、HTTP 状态和必要响应头，包括非 JSON 错误及空响应。出站仍会替换暴露模型名、应用用户明确保存的档位、已知厂商怪癖、用量开关、专用来源所需整形和本系统续传包装还原。
+以下说明外发适配器的公开兼容边界。
 
 保留的响应头采用白名单：内容类型、缓存策略、请求 ID、`retry-after`、`retry-after-ms`、`x-should-retry` 和支持的限流头。Cookie、私有头、逐跳头不转发；fetch 解压后不保留旧的压缩编码或长度。
 

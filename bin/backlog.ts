@@ -7,7 +7,7 @@
 //   backlog.ts --hook-prompt   (UserPromptSubmit) remind the agent to log new requests first
 //   backlog.ts --hook-stop     (Stop) refuse to stop while the file is malformed or items are half-done
 //
-// An item is one line:  - [ ] B12 · title — 来源：「the user's words」（10-06）· 备注
+// An item is one line:  - [ ] B12 · title — 来源：公开功能路线图 · 备注
 //   [ ] open   [~] in progress   [x] done (must say 验证： what proves it)   [-] not doing / parked (must say 原因：)
 
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
@@ -51,7 +51,7 @@ if ((mode === "--hook-prompt" || mode === "--hook-stop") && EASYSWITCH_SESSION) 
 
 if (mode === "--hook-prompt") {
   // Printed into the agent's context on every user message.
-  console.log(`[待办规则] 这条消息里如果有新的需求、变更或决定，先写进 BACKLOG.md（一条一行，带用户原话和日期），再动手做。当前：${tally(items, archived)}。`);
+  console.log(`[待办规则] 这条消息里如果有新的需求、变更或决定，先在 BACKLOG.md 用一句公开功能摘要记录；不要写入对话原文、内部工程决策或私有链接。当前：${tally(items, archived)}。`);
   process.exit(0);
 }
 
@@ -71,7 +71,7 @@ if (mode === "--archive") {
   const { kept, moved } = archive(readFileSync(FILE, "utf8"));
   if (!moved.length) { console.log("没有已完成的条目要归档。"); process.exit(0); }
   const stamp = new Date().toISOString().slice(0, 10);
-  const head = existsSync(DONE) ? readFileSync(DONE, "utf8").replace(/\n+$/, "") + "\n" : "# 已完成的待办（归档）\n\n从 BACKLOG.md 移过来的，证据和用户原话都在；编号不会再被用。\n";
+  const head = existsSync(DONE) ? readFileSync(DONE, "utf8").replace(/\n+$/, "") + "\n" : "# 已完成的待办（归档）\n\n从 BACKLOG.md 移入的公开功能摘要；编号不会再使用。\n";
   writeFileSync(DONE, `${head}\n## 归档 ${stamp}\n\n${moved.join("\n")}\n`);
   writeFileSync(FILE, kept);
   console.log(`已归档 ${moved.length} 条到 BACKLOG-DONE.md。`);

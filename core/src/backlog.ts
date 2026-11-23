@@ -1,7 +1,7 @@
 /**
  * The backlog file format (BACKLOG.md) as pure functions, so the checker, the hooks and the tests share one reader.
  *
- * An item is one line:  - [ ] B12 · title — 来源：「the user's words」（10-06）· 备注
+ * An item is one line:  - [ ] B12 · title — 来源：公开功能路线图 · 备注
  *   [ ] open   [~] in progress   [x] done (must say 验证：)   [-] not doing / parked (must say 原因：)
  * Finished items are moved to BACKLOG-DONE.md by `archive`; their numbers are never used again.
  */
@@ -24,8 +24,8 @@ export function parse(markdown: string, known: ReadonlySet<string> = new Set()):
     const [, mark, id, text] = m as unknown as [string, string, string, string];
     if (seen.has(id)) problems.push(`第 ${line} 行：编号 ${id} 重复（归档里的编号也不能再用）`);
     seen.add(id);
-    if (!text.includes("来源：")) problems.push(`第 ${line} 行 ${id}：没写来源（用户原话或哪次讨论）`);
-    if (mark === "x" && !text.includes("验证：")) problems.push(`第 ${line} 行 ${id}：标了完成但没写“验证：”（提交号、测试名或实测结果）`);
+    if (!text.includes("来源：")) problems.push(`第 ${line} 行 ${id}：没写公开来源或功能类别`);
+    if (mark === "x" && !text.includes("验证：")) problems.push(`第 ${line} 行 ${id}：标了完成但没写“验证：”（可公开的提交号、测试名或状态说明）`);
     if (mark === "-" && !text.includes("原因：")) problems.push(`第 ${line} 行 ${id}：标了不做/暂缓但没写“原因：”`);
     items.push({ mark: mark!, id: id!, text: text!, line, section });
   });

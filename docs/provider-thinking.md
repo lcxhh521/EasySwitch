@@ -11,7 +11,7 @@
 | Kimi `kimi-k2.6` | `none / high` | 仅代表关闭/开启，用 `thinking.type`，不表示两个推理强度 |
 | Kimi `kimi-k2.7-code`、`kimi-k2.7-code-highspeed` | 无可调项 | 始终思考，无档位；不能发送 disabled |
 
-这些规则仅针对核实过的官方 API 域名及具体模型，不按模型名字给任何中转站强加厂商语义。Kimi Code 的 `kimi-for-coding` 是独立套餐别名，不猜测其后端版本；未知模型不新增推理控制。用户明确保存的模型能力覆盖优先，并复制数组以防调用方修改配置。
+本页描述公开的参数兼容与回退行为。
 
 DeepSeek 接受的旧词会归一化：`minimal→low`、`medium/xhigh→high`、`ultra→max`；`minimal` 不再误当关闭。Messages 的开关用 `thinking`、强度用 `output_config.effort`；Responses 用 `reasoning.effort`，其中 `none` 关闭思考。新 helper 让出站层采用独立协议字段。
 

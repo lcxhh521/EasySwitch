@@ -54,7 +54,7 @@ Before calling B130 complete: render current reference and candidate with the sa
 
 The existing chart is220px SVG with its own coordinates/hit targets; upstream base chart is72px bars. No blind resize. Pinned plugins/usage/page.js was subsequently inspected: it generates .stats > .kpi, and no inspected plugin overrides the20px number. Its four metrics differ from our five, so no accounting fields were removed for cosmetic symmetry. Routing plugin CSS was also inspected; its graph semantics are not transplanted. See the reference AUDIT.md supplement.
 
-A second synthetic fixture is prepared outside production at `/workspace/shared/easyswitch-magpie-ui-validation/mock-preview-v2.cjs`, with `visual-fixture-data.cjs`. It corrects obsolete usage response fields in the earlier source-only fixture and includes empty/populated/long-name cases, five accounting metrics, partial/missing pricing evidence and four viewport sizes. It does not call real services, uses `.invalid` model URLs, local allowlisted files, CSP and loopback Host checking. Syntax/data-shape checks pass; this alone is not browser acceptance.
+只记录公开界面的差异。
 
 ## Render-discovered refinements
 
