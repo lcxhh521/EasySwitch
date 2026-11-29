@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import vm from "node:vm";
+
+test("model-day CSV uses source names and keeps model names without source identifiers", () => {
+  const context = vm.createContext({ URLSearchParams, fetch() { return Promise.resolve(); }, setInterval() {}, location: { search: "", hash: "" }, window: { addEventListener() {} }, document: { querySelector() { return null; }, addEventListener() {} } });
+  vm.runInContext(readFileSync(new URL("../../web/app.js", import.meta.url), "utf8"), context);
+  const csv = context.modelDayUsageCsv({ modelDays: [{ day: "2026-11-30", provider: "relay", model: "demo", calls: 2, inputTokens: 7, outputTokens: 3 }] }, [{ id: "relay", name: "普通中转" }]) as string;
+  assert.match(csv, /2026-11-30","普通中转","demo","2","7","3"/);
+  assert.doesNotMatch(csv, /relay/);
+});

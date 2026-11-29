@@ -95,11 +95,14 @@ export function summarize(entries: GatewayLogEntry[], range: UsageRange, now = n
   const byHarness = new Map<string, Totals>();
   const byKey = new Map<string, Totals>();
   const byDay = new Map<string, Totals>();
+  const byModelDay = new Map<string, Totals>();
   for (const e of entries) {
     add(totals, e);
     const provider = e.providerId ?? e.model.split("/")[0] ?? "unknown";
     const harness = e.harness ?? "codex";
-    const groups: Array<[Map<string, Totals>, string]> = [[byProvider, provider], [byHarness, harness], [byDay, dayKey(e.at)]];
+    const day = dayKey(e.at);
+    const model = e.model.includes("/") ? e.model.slice(e.model.indexOf("/") + 1) : e.model;
+    const groups: Array<[Map<string, Totals>, string]> = [[byProvider, provider], [byHarness, harness], [byDay, day], [byModelDay, `${day}\t${provider}\t${model}`]];
     // `<provider>#<key id>`, for the per-key view of a pool.
     if (e.keyId) groups.push([byKey, `${provider}#${e.keyId}`]);
     for (const [map, key] of groups) {
@@ -124,5 +127,9 @@ export function summarize(entries: GatewayLogEntry[], range: UsageRange, now = n
     byHarness: Object.fromEntries(byHarness),
     byKey: Object.fromEntries(byKey),
     days,
+    modelDays: [...byModelDay.entries()].map(([key, totals]) => {
+      const [day = "", provider = "", model = ""] = key.split("\t");
+      return { day, provider, model, ...totals };
+    }),
   };
 }

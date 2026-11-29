@@ -1011,6 +1011,7 @@ function renderUsage() {
       <button class="btn secondary" data-daily-usage-export ${usage ? "" : "disabled"}>导出每日 CSV</button>
       <button class="btn secondary" data-client-usage-export ${usage ? "" : "disabled"}>导出客户端 CSV</button>
       <button class="btn secondary" data-total-usage-export ${usage ? "" : "disabled"}>导出合计 CSV</button>
+      <button class="btn secondary" data-model-day-export ${usage ? "" : "disabled"}>导出模型明细 CSV</button>
     </div>
     <div class="card tiles">
       <div class="tile"><div class="v">${compact(t.inputTokens + t.outputTokens)}</div><div class="l">Token</div><div class="d">输入 ${compact(t.inputTokens)} · 输出 ${compact(t.outputTokens)}</div></div>
@@ -1085,6 +1086,39 @@ function totalUsageCsv(summary) {
   return "\uFEFF" + [["范围", "调用次数", "输入 Token", "输出 Token"], ["当前范围", calls, input, output]].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
 }
 globalThis.totalUsageCsv = totalUsageCsv;
+
+function modelDayUsageCsv(summary, providers) {
+  if (!Array.isArray(summary?.modelDays)) throw new Error("Invalid model usage");
+  const rows = summary.modelDays.flatMap(row => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(row?.day ?? "") || typeof row.provider !== "string" || typeof row.model !== "string" || !Number.isSafeInteger(row.calls) || row.calls < 0 || !Number.isFinite(row.inputTokens) || row.inputTokens < 0 || !Number.isFinite(row.outputTokens) || row.outputTokens < 0) throw new Error("Invalid model usage");
+    if (!row.calls && !row.inputTokens && !row.outputTokens) return [];
+    const matches = (providers ?? []).filter(provider => provider?.id === row.provider);
+    const source = matches.length === 1 && typeof matches[0].name === "string" ? matches[0].name : "历史来源";
+    return [[row.day, source, row.model, row.calls, row.inputTokens, row.outputTokens]];
+  }).sort((a, b) => String(a[0]).localeCompare(String(b[0])) || b[3] - a[3] || String(a[2]).localeCompare(String(b[2])));
+  return "\uFEFF" + [["日期", "来源", "模型", "调用次数", "输入 Token", "输出 Token"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
+}
+globalThis.modelDayUsageCsv = modelDayUsageCsv;
+
+function downloadModelDayUsageCsv() {
+  if (!usage) return;
+  let url, link;
+  try {
+    url = URL.createObjectURL(new Blob([modelDayUsageCsv(usage, state?.providers)], { type: "text/csv;charset=utf-8" }));
+    link = document.createElement("a");
+    link.href = url;
+    link.download = "easyswitch-model-day-usage.csv";
+    link.hidden = true;
+    document.body.append(link);
+    link.click();
+    toast("已请求下载模型明细 CSV。");
+  } catch {
+    toast("未能导出模型明细。");
+  } finally {
+    link?.remove();
+    if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
 
 function downloadTotalUsageCsv() {
   if (!usage) return;
@@ -1248,6 +1282,7 @@ document.addEventListener("click", async e => {
   if (t.closest("[data-daily-usage-export]")) { downloadDailyUsageCsv(); return; }
   if (t.closest("[data-client-usage-export]")) { downloadClientUsageCsv(); return; }
   if (t.closest("[data-total-usage-export]")) { downloadTotalUsageCsv(); return; }
+  if (t.closest("[data-model-day-export]")) { downloadModelDayUsageCsv(); return; }
   if (t.closest("#guard-chip")) { if (popover) closePopover(); else if (state) openGuard($("#guard-chip")); return; }
 
   const pick = t.closest("[data-pick]");
