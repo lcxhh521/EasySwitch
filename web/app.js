@@ -1010,6 +1010,7 @@ function renderUsage() {
       <button class="btn secondary" data-source-usage-export ${usage ? "" : "disabled"}>导出来源 CSV</button>
       <button class="btn secondary" data-daily-usage-export ${usage ? "" : "disabled"}>导出每日 CSV</button>
       <button class="btn secondary" data-client-usage-export ${usage ? "" : "disabled"}>导出客户端 CSV</button>
+      <button class="btn secondary" data-total-usage-export ${usage ? "" : "disabled"}>导出合计 CSV</button>
     </div>
     <div class="card tiles">
       <div class="tile"><div class="v">${compact(t.inputTokens + t.outputTokens)}</div><div class="l">Token</div><div class="d">输入 ${compact(t.inputTokens)} · 输出 ${compact(t.outputTokens)}</div></div>
@@ -1076,6 +1077,34 @@ function clientUsageCsv(summary, names) {
   return "\uFEFF" + [["客户端", "调用次数", "输入 Token", "输出 Token"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
 }
 globalThis.clientUsageCsv = clientUsageCsv;
+
+function totalUsageCsv(summary) {
+  const totals = summary?.totals;
+  const calls = totals?.calls, input = totals?.inputTokens, output = totals?.outputTokens;
+  if (!Number.isSafeInteger(calls) || calls < 0 || !Number.isFinite(input) || input < 0 || !Number.isFinite(output) || output < 0) throw new Error("Invalid usage totals");
+  return "\uFEFF" + [["范围", "调用次数", "输入 Token", "输出 Token"], ["当前范围", calls, input, output]].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
+}
+globalThis.totalUsageCsv = totalUsageCsv;
+
+function downloadTotalUsageCsv() {
+  if (!usage) return;
+  let url, link;
+  try {
+    url = URL.createObjectURL(new Blob([totalUsageCsv(usage)], { type: "text/csv;charset=utf-8" }));
+    link = document.createElement("a");
+    link.href = url;
+    link.download = "easyswitch-total-usage.csv";
+    link.hidden = true;
+    document.body.append(link);
+    link.click();
+    toast("已请求下载合计用量 CSV。");
+  } catch {
+    toast("未能导出合计用量。");
+  } finally {
+    link?.remove();
+    if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
 
 function downloadClientUsageCsv() {
   if (!usage) return;
@@ -1218,6 +1247,7 @@ document.addEventListener("click", async e => {
   if (t.closest("[data-source-usage-export]")) { downloadSourceUsageCsv(); return; }
   if (t.closest("[data-daily-usage-export]")) { downloadDailyUsageCsv(); return; }
   if (t.closest("[data-client-usage-export]")) { downloadClientUsageCsv(); return; }
+  if (t.closest("[data-total-usage-export]")) { downloadTotalUsageCsv(); return; }
   if (t.closest("#guard-chip")) { if (popover) closePopover(); else if (state) openGuard($("#guard-chip")); return; }
 
   const pick = t.closest("[data-pick]");
