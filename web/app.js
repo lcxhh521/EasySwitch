@@ -19,6 +19,12 @@ let page = PANEL ? "agents" : (location.hash.slice(1) || "agents");
 let usageRange = "7d";
 let chartMetric = "tokens"; // "tokens" | "cost"
 let usage = null;
+globalThis.__usageTest = {
+  get usage() { return usage; },
+  set usage(value) { usage = value; },
+  get state() { return state; },
+  set state(value) { state = value; },
+};
 let openProvider = null;
 let addForm = null; // { preset } while the add panel is open
 let chatgptInfo = null; // /api/chatgpt: installed, running, enhanced
@@ -990,10 +996,12 @@ function renderUsage() {
   const ranges = { today: "今天", "7d": "7 天", "30d": "30 天", all: "全部" };
   const providerRows = Object.entries(usage.byProvider).sort((a, b) => b[1].calls - a[1].calls).map(([id, v]) => {
     const p = providerById(id);
+    const details = (usage.modelDays ?? []).filter(row => row.provider === id && row.calls > 0).sort((a, b) => b.calls - a.calls || a.model.localeCompare(b.model));
+    const detailRows = details.map(row => `<tr><td></td><td colspan="6" class="hint">${esc(row.day)} · ${esc(row.model)} · ${thousands(row.calls)} 次 · 输入 ${compact(row.inputTokens)} · 输出 ${compact(row.outputTokens)}</td></tr>`).join("");
     return `<tr><td>${p ? icon(p.icon, "sm") : ""} ${esc(p?.name ?? id)}</td><td class="num">${thousands(v.calls)}</td>
       <td class="num">${compact(v.inputTokens)}</td><td class="num">${compact(v.outputTokens)}</td>
       <td class="num">${v.inputTokens ? `${Math.round((v.cachedTokens / v.inputTokens) * 100)}%` : "—"}</td><td class="num">${v.errors}</td>
-      <td class="num">${costCell(v, p)}</td></tr>`;
+      <td class="num">${costCell(v, p)}</td></tr>${detailRows}`;
   }).join("");
   const harnessRows = Object.entries(usage.byHarness).map(([h, v]) => `
     <tr><td>${icon(HARNESS[h]?.icon ?? "newapi-color", "sm")} ${HARNESS[h]?.name ?? esc(h)}</td><td class="num">${thousands(v.calls)}</td>

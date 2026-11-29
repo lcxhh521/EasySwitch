@@ -1,0 +1,15 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import vm from "node:vm";
+
+test("source usage rows show model and day detail without requiring a balance endpoint", () => {
+  const document = { body: { innerHTML: "" }, querySelector() { return null; }, addEventListener() {} };
+  const context = vm.createContext({ URLSearchParams, fetch() { return Promise.resolve(); }, setInterval() {}, location: { search: "", hash: "" }, window: { addEventListener() {} }, document });
+  vm.runInContext(readFileSync(new URL("../../web/app.js", import.meta.url), "utf8"), context);
+  context.__usageTest.state = { providers: [{ id: "relay", name: "普通中转", icon: "openai" }], display: { currency: "USD" } };
+  context.__usageTest.usage = { totals: { calls: 2, inputTokens: 7, outputTokens: 3, cachedTokens: 0, errors: 0, costUsd: 0 }, byProvider: { relay: { calls: 2, inputTokens: 7, outputTokens: 3, cachedTokens: 0, errors: 0, costUsd: 0 } }, byHarness: {}, days: [], modelDays: [{ day: "2026-11-30", provider: "relay", model: "demo", calls: 2, inputTokens: 7, outputTokens: 3 }] };
+  const html = context.renderUsage();
+  assert.match(html, /普通中转/);
+  assert.match(html, /2026-11-30 · demo · 2 次/);
+});
