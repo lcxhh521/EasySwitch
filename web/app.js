@@ -1009,6 +1009,7 @@ function renderUsage() {
         <nav class="seg" id="range">${Object.entries(ranges).map(([k, v]) => `<button data-range="${k}" class="${usageRange === k ? "on" : ""}">${v}</button>`).join("")}</nav></span>
       <button class="btn secondary" data-source-usage-export ${usage ? "" : "disabled"}>导出来源 CSV</button>
       <button class="btn secondary" data-daily-usage-export ${usage ? "" : "disabled"}>导出每日 CSV</button>
+      <button class="btn secondary" data-client-usage-export ${usage ? "" : "disabled"}>导出客户端 CSV</button>
     </div>
     <div class="card tiles">
       <div class="tile"><div class="v">${compact(t.inputTokens + t.outputTokens)}</div><div class="l">Token</div><div class="d">输入 ${compact(t.inputTokens)} · 输出 ${compact(t.outputTokens)}</div></div>
@@ -1061,6 +1062,40 @@ function dailyUsageCsv(summary) {
   return "\uFEFF" + [["日期", "调用次数", "输入 Token", "输出 Token"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
 }
 globalThis.dailyUsageCsv = dailyUsageCsv;
+
+function clientUsageCsv(summary, names) {
+  const groups = summary?.byHarness;
+  if (!groups || typeof groups !== "object" || Array.isArray(groups)) throw new Error("Invalid client usage");
+  const rows = Object.entries(groups).flatMap(([id, value]) => {
+    const calls = value?.calls, input = value?.inputTokens, output = value?.outputTokens;
+    if (!Number.isSafeInteger(calls) || calls < 0 || !Number.isFinite(input) || input < 0 || !Number.isFinite(output) || output < 0) throw new Error("Invalid client usage");
+    if (!calls && !input && !output) return [];
+    const name = typeof names?.[id]?.name === "string" ? names[id].name : "历史客户端";
+    return [[name, calls, input, output]];
+  }).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])));
+  return "\uFEFF" + [["客户端", "调用次数", "输入 Token", "输出 Token"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
+}
+globalThis.clientUsageCsv = clientUsageCsv;
+
+function downloadClientUsageCsv() {
+  if (!usage) return;
+  let url, link;
+  try {
+    url = URL.createObjectURL(new Blob([clientUsageCsv(usage, HARNESS)], { type: "text/csv;charset=utf-8" }));
+    link = document.createElement("a");
+    link.href = url;
+    link.download = "easyswitch-client-usage.csv";
+    link.hidden = true;
+    document.body.append(link);
+    link.click();
+    toast("已请求下载客户端用量 CSV。");
+  } catch {
+    toast("未能导出客户端用量。");
+  } finally {
+    link?.remove();
+    if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
 
 function downloadDailyUsageCsv() {
   if (!usage) return;
@@ -1182,6 +1217,7 @@ document.addEventListener("click", async e => {
   if (t.closest("#refresh")) { await refresh(true); toast("已刷新"); return; }
   if (t.closest("[data-source-usage-export]")) { downloadSourceUsageCsv(); return; }
   if (t.closest("[data-daily-usage-export]")) { downloadDailyUsageCsv(); return; }
+  if (t.closest("[data-client-usage-export]")) { downloadClientUsageCsv(); return; }
   if (t.closest("#guard-chip")) { if (popover) closePopover(); else if (state) openGuard($("#guard-chip")); return; }
 
   const pick = t.closest("[data-pick]");
