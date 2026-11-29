@@ -1,6 +1,5 @@
 // EasySwitch console. Plain JS, no build step; talks only to the local core.
-// Layout ideas from Magpie (agent rows, model picker, provider list, live routing,
-// usage tiles) and opencodex (overview figures, status chips); see PROVENANCE.md.
+// Console layout: agent rows, model picker, provider list, sessions, usage chart, and tasks.
 "use strict";
 
 const PANEL = new URLSearchParams(location.search).has("panel");
@@ -1043,7 +1042,7 @@ function render() {
     main.innerHTML = `<div class="card empty">连不上 EasySwitch 核心服务。从菜单栏启动它，或在终端运行 <code>node core/src/main.ts</code>。</div>`;
     return;
   }
-  const views = { agents: renderAgents, tasks: renderTasks, providers: renderProviders, accounts: renderAccounts, sessions: renderSessions, usage: renderUsage };
+  const views = { overview: renderOverview, agents: renderAgents, tasks: renderTasks, providers: renderProviders, accounts: renderAccounts, sessions: renderSessions, usage: renderUsage };
   main.innerHTML = (views[page] ?? renderAgents)();
   if (page === "sessions") requestAnimationFrame(drawFlowLines);
   if (page === "usage") requestAnimationFrame(drawChart);
@@ -1091,6 +1090,7 @@ async function refresh(force = false) {
     if (agentList) force = true;
   }
   if (page === "usage" && (force || !usage)) await loadUsage();
+  if (page === "overview" && (force || !usage)) await loadUsage();
   if (force || !busy()) render();
   else renderHeader();
 }
