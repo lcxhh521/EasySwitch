@@ -1008,6 +1008,7 @@ function renderUsage() {
         <nav class="seg" id="currency"><button data-currency="CNY" class="${state.display?.currency !== "USD" ? "on" : ""}">¥</button><button data-currency="USD" class="${state.display?.currency === "USD" ? "on" : ""}">$</button></nav>
         <nav class="seg" id="range">${Object.entries(ranges).map(([k, v]) => `<button data-range="${k}" class="${usageRange === k ? "on" : ""}">${v}</button>`).join("")}</nav></span>
       <button class="btn secondary" data-source-usage-export ${usage ? "" : "disabled"}>导出来源 CSV</button>
+      <button class="btn secondary" data-daily-usage-export ${usage ? "" : "disabled"}>导出每日 CSV</button>
     </div>
     <div class="card tiles">
       <div class="tile"><div class="v">${compact(t.inputTokens + t.outputTokens)}</div><div class="l">Token</div><div class="d">输入 ${compact(t.inputTokens)} · 输出 ${compact(t.outputTokens)}</div></div>
@@ -1049,6 +1050,37 @@ function sourceUsageCsv(summary, providers) {
   return "\uFEFF" + table.map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
 }
 globalThis.sourceUsageCsv = sourceUsageCsv;
+
+function dailyUsageCsv(summary) {
+  const days = summary?.days;
+  if (!Array.isArray(days)) throw new Error("Invalid daily usage");
+  const rows = days.map(day => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day?.day ?? "") || !Number.isSafeInteger(day.calls) || day.calls < 0 || !Number.isFinite(day.inputTokens) || day.inputTokens < 0 || !Number.isFinite(day.outputTokens) || day.outputTokens < 0) throw new Error("Invalid daily usage");
+    return [day.day, day.calls, day.inputTokens, day.outputTokens];
+  });
+  return "\uFEFF" + [["日期", "调用次数", "输入 Token", "输出 Token"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
+}
+globalThis.dailyUsageCsv = dailyUsageCsv;
+
+function downloadDailyUsageCsv() {
+  if (!usage) return;
+  let url, link;
+  try {
+    url = URL.createObjectURL(new Blob([dailyUsageCsv(usage)], { type: "text/csv;charset=utf-8" }));
+    link = document.createElement("a");
+    link.href = url;
+    link.download = "easyswitch-daily-usage.csv";
+    link.hidden = true;
+    document.body.append(link);
+    link.click();
+    toast("已请求下载每日用量 CSV。");
+  } catch {
+    toast("未能导出每日用量。");
+  } finally {
+    link?.remove();
+    if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
 
 function downloadSourceUsageCsv() {
   if (!usage) return;
@@ -1149,6 +1181,7 @@ document.addEventListener("click", async e => {
   }
   if (t.closest("#refresh")) { await refresh(true); toast("已刷新"); return; }
   if (t.closest("[data-source-usage-export]")) { downloadSourceUsageCsv(); return; }
+  if (t.closest("[data-daily-usage-export]")) { downloadDailyUsageCsv(); return; }
   if (t.closest("#guard-chip")) { if (popover) closePopover(); else if (state) openGuard($("#guard-chip")); return; }
 
   const pick = t.closest("[data-pick]");
