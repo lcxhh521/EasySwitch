@@ -1007,6 +1007,7 @@ function renderUsage() {
       <span style="display:flex;gap:10px;align-items:center">
         <nav class="seg" id="currency"><button data-currency="CNY" class="${state.display?.currency !== "USD" ? "on" : ""}">¥</button><button data-currency="USD" class="${state.display?.currency === "USD" ? "on" : ""}">$</button></nav>
         <nav class="seg" id="range">${Object.entries(ranges).map(([k, v]) => `<button data-range="${k}" class="${usageRange === k ? "on" : ""}">${v}</button>`).join("")}</nav></span>
+      <button class="btn secondary" data-source-usage-export ${usage ? "" : "disabled"}>导出来源 CSV</button>
     </div>
     <div class="card tiles">
       <div class="tile"><div class="v">${compact(t.inputTokens + t.outputTokens)}</div><div class="l">Token</div><div class="d">输入 ${compact(t.inputTokens)} · 输出 ${compact(t.outputTokens)}</div></div>
@@ -1031,6 +1032,42 @@ function renderUsage() {
 
 async function loadUsage() {
   try { usage = await call("GET", `/api/usage?range=${usageRange}`); } catch { usage = null; }
+}
+
+function sourceUsageCsv(summary, providers) {
+  const groups = summary?.byProvider;
+  if (!groups || typeof groups !== "object" || Array.isArray(groups)) throw new Error("Invalid source usage");
+  const rows = Object.entries(groups).flatMap(([id, value]) => {
+    const calls = value?.calls, input = value?.inputTokens, output = value?.outputTokens;
+    if (!Number.isSafeInteger(calls) || calls < 0 || !Number.isFinite(input) || input < 0 || !Number.isFinite(output) || output < 0) throw new Error("Invalid source usage");
+    if (!calls && !input && !output) return [];
+    const matches = (providers ?? []).filter(provider => provider?.id === id);
+    const name = matches.length === 1 && typeof matches[0].name === "string" ? matches[0].name : "历史来源";
+    return [[name, calls, input, output]];
+  }).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])));
+  const table = [["来源", "调用次数", "输入 Token", "输出 Token"], ...rows];
+  return "\uFEFF" + table.map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
+}
+globalThis.sourceUsageCsv = sourceUsageCsv;
+
+function downloadSourceUsageCsv() {
+  if (!usage) return;
+  let url, link;
+  try {
+    url = URL.createObjectURL(new Blob([sourceUsageCsv(usage, state?.providers)], { type: "text/csv;charset=utf-8" }));
+    link = document.createElement("a");
+    link.href = url;
+    link.download = "easyswitch-source-usage.csv";
+    link.hidden = true;
+    document.body.append(link);
+    link.click();
+    toast("已请求下载来源用量 CSV。");
+  } catch {
+    toast("未能导出来源用量。");
+  } finally {
+    link?.remove();
+    if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 }
 
 // ---------------------------------------------------------------- render loop
@@ -1111,6 +1148,7 @@ document.addEventListener("click", async e => {
     return;
   }
   if (t.closest("#refresh")) { await refresh(true); toast("已刷新"); return; }
+  if (t.closest("[data-source-usage-export]")) { downloadSourceUsageCsv(); return; }
   if (t.closest("#guard-chip")) { if (popover) closePopover(); else if (state) openGuard($("#guard-chip")); return; }
 
   const pick = t.closest("[data-pick]");
