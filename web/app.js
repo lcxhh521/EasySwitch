@@ -123,7 +123,7 @@ function agentMeta(id) {
 const POOL_PROVIDER = { id: "pool", name: "模型池", icon: "letter:池", models: [] };
 const providerById = id => (id === "pool" ? POOL_PROVIDER : state.providers.find(p => p.id === id));
 const modelsOf = p => (p.models.length ? p.models : p.defaultModel ? [p.defaultModel] : []);
-const sessionsOf = h => (state.sessionDetails ?? []).filter(s => s.harness === h);
+const sessionsOf = h => (state.sessionDetails ?? []).filter(s => s.harness === h).map(s => ({ ...s, recordedCostText: Number.isFinite(s.recordedCostUsd) && s.recordedCostUsd > 0 ? `已记录估算 ${money(s.recordedCostUsd)}` : "已记录估算暂无" }));
 
 function closePopover() {
   popover?.remove();
@@ -881,7 +881,7 @@ function renderSessions() {
       <svg id="flow-lines"></svg>
       <div class="col">${flowAgents.map(h => `
         <div class="node ${agentActive(h) ? "active" : "idle"}" data-node="a:${esc(h)}">${icon(agentMeta(h).icon, "lg")}
-          <div><div class="t">${esc(agentMeta(h).name)}</div><div class="s">${sessionsOf(h).length ? `${sessionsOf(h).length} 个增强会话` : agentActive(h) ? "正在用 EasySwitch" : "原生"}</div></div></div>`).join("")}
+          <div><div class="t">${esc(agentMeta(h).name)}</div><div class="s">${sessionsOf(h).length ? `${sessionsOf(h).length} 个增强会话 · ${sessionsOf(h)[0].recordedCostText}` : agentActive(h) ? "正在用 EasySwitch" : "原生"}</div></div></div>`).join("")}
       </div>
       <div class="col"><div class="node hub" data-node="hub"><span class="logo">⇄</span><div class="t">EasySwitch</div><div class="s">127.0.0.1:${state.port}</div></div></div>
       <div class="col">${providerIds.map(providerNode).join("") || `<div class="hint">还没有用到任何模型来源</div>`}</div>

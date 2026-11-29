@@ -190,6 +190,7 @@ export interface GatewayLogEntry {
   route: ProviderRoute | MessagesRoute;
   /** The agent that made the call: "codex", "claude", or another agent's id; "chat" when unknown. */
   harness?: string;
+  sessionId?: string;
   status: number;
   ms: number;
   /** Through a model pool: which pool, and which try this was out of how many. */
@@ -218,6 +219,7 @@ export interface SessionInfo {
   harness: Harness;
   model?: string;
   startedAt?: string;
+  recordedCostUsd?: number;
 }
 
 /** A provider the user can add with one click. */

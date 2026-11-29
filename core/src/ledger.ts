@@ -131,5 +131,10 @@ export function summarize(entries: GatewayLogEntry[], range: UsageRange, now = n
       const [day = "", provider = "", model = ""] = key.split("\t");
       return { day, provider, model, ...totals };
     }),
+    sessionCosts: Object.fromEntries([...entries.reduce((map, entry) => {
+      if (!entry.sessionId) return map;
+      map.set(entry.sessionId, (map.get(entry.sessionId) ?? 0) + (entry.costUsd ?? 0));
+      return map;
+    }, new Map<string, number>())]),
   };
 }

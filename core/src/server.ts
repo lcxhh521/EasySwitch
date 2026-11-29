@@ -366,7 +366,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
         profiles: store.profiles().map(p => ({ id: p.id, name: p.name, agents: p.bindings.length })),
         modelEfforts: Object.fromEntries(store.catalog().map(m => [`${m.providerId}/${m.model}`, m.efforts])),
         sessions: await augmentedSessions(),
-        sessionDetails: await sessionDetails(),
+        sessionDetails: (await sessionDetails()).map(session => ({ ...session, recordedCostUsd: log.filter(entry => entry.sessionId === String(session.pid)).reduce((sum, entry) => sum + (entry.costUsd ?? 0), 0) })),
         accounts: store.accounts().map(publicAccount),
         accountSettings: store.accountSettings(),
         display: store.display(),
