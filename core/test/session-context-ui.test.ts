@@ -9,6 +9,7 @@ test("session rows show recorded context and cache share", () => {
   context.__usageTest.state = { port: 1, providers: [], bindings: {}, log: [], display: { currency: "USD" }, sessionDetails: [{ pid: 10, harness: "codex", model: "demo", recordedCostUsd: 0.5, recordedModels: [{ model: "relay/demo", calls: 2, errors: 1, costUsd: 0.5, inputTokens: 100, outputTokens: 20, cachedTokens: 25, lastAt: "2026-11-30T01:02:00.000Z" }] }] };
   const html = context.renderSessions();
   assert.match(html, /已记录上下文 100/);
+  assert.match(html, /平均已记录上下文 50/);
   assert.match(html, /缓存占比 25%/);
   assert.match(html, /已记录上下文 100 · 输出 20 · 输出占比 20% · 缓存 25 · 缓存占比 25%/);
   assert.match(html, /最近请求/);
