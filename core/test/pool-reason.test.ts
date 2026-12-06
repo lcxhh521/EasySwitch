@@ -43,3 +43,18 @@ test("the choice reason names the rule and not the source", () => {
   assert.equal(rested?.members[0], "a/m");
   assert.equal(rested?.reason, "刚才的来源正在休息，先试下一个");
 });
+
+test("a strict session pin stays on the same source after it starts resting", () => {
+  clearRest();
+  const store = make("order");
+  const current = store.pool("p");
+  assert.ok(current);
+  store.upsertPool({ ...current, pin: "strict" });
+  assert.equal(poolChoice(store, "pool/p", "s1")?.members.length, 2);
+  rememberSessionMember("pool/p", "s1", "b/m");
+  markFailed("b/m");
+  const fixed = poolChoice(store, "pool/p", "s1");
+  assert.deepEqual(fixed?.members, ["b/m"]);
+  assert.equal(fixed?.reason, "这个会话固定使用刚才成功的来源，失败也不换");
+  assert.equal((fixed?.reason ?? "").includes("b/m"), false);
+});

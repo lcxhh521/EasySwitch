@@ -510,7 +510,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       json(res, 200, { pools: store.pools().map(p => ({ ...p, live: liveMembers(store, p), efforts: poolEfforts(store, p) })) });
       return;
     }
-    const poolBody = (): { name: string; strategy: "order" | "rotate" | "fastest" | "usage" | "week" | "weight" | "pace"; members: string[]; weights: Record<string, number>; pace: Record<string, number>; pattern: string; exclusive: string[]; intent?: { judge: string; rules: Array<{ text: string; member: string }> }; clearIntent: boolean } | string => {
+    const poolBody = (): { name: string; strategy: "order" | "rotate" | "fastest" | "usage" | "week" | "weight" | "pace"; members: string[]; weights: Record<string, number>; pace: Record<string, number>; pattern: string; exclusive: string[]; pin?: "strict"; intent?: { judge: string; rules: Array<{ text: string; member: string }> }; clearIntent: boolean } | string => {
       const name = String(body.name ?? "").trim();
       const strategy = body.strategy === "rotate" ? "rotate" : body.strategy === "fastest" ? "fastest" : body.strategy === "usage" ? "usage" : body.strategy === "week" ? "week" : body.strategy === "weight" ? "weight" : body.strategy === "pace" ? "pace" : "order";
       const have = new Set(store.catalog().filter(m => m.providerId !== "pool").map(m => `${m.providerId}/${m.model}`));
@@ -567,7 +567,8 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
         }
         intent = { judge, rules };
       }
-      return { name, strategy, members, weights, pace, pattern, exclusive, intent, clearIntent };
+      const pin = body.pin === "strict" ? "strict" as const : undefined;
+      return { name, strategy, members, weights, pace, pattern, exclusive, pin, intent, clearIntent };
     };
     if (path === "/api/pools" && method === "POST") {
       const made = poolBody();

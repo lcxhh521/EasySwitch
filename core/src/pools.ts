@@ -179,6 +179,15 @@ export function poolChoice(store: Store, name: string, sessionId?: string, reque
     fromIntent = true;
     reason = "按你写的意图，先试对应的来源";
   }
+  if (pool.pin === "strict" && sessionId) {
+    const fixed = sticky.get(name + "\n" + sessionId);
+    if (fixed && members.includes(fixed)) {
+      members = [fixed];
+      pinned = fixed;
+      fromIntent = false;
+      reason = "这个会话固定使用刚才成功的来源，失败也不换";
+    }
+  }
   const now = Date.now();
   const fresh = members.filter(m => (resting.get(m) ?? 0) <= now);
   const ordered = [...fresh, ...members.filter(m => (resting.get(m) ?? 0) > now)];

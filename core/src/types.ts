@@ -88,6 +88,8 @@ export interface Pool {
   pattern?: string;
   /** Model names this pool claims alone. Each item is exact or has one star, and beats other pools' patterns. */
   exclusive?: string[];
+  /** Once a session succeeds, keep that member even when it later fails. Absent means try it first, then move on. */
+  pin?: "strict";
   createdAt: string;
 }
 
