@@ -33,7 +33,7 @@ import { decryptBackup, encryptBackup, type BackupFile } from "./backup.ts";
 import { mappedModel, rememberClientModel, type ModelMap } from "./model-map.ts";
 import { normalizeParamRule, type ParamRule } from "./param-rules.ts";
 import { exportOtlp, otlpUrlAllowed } from "./otlp.ts";
-import { clientDecision, clientHash, clientId, clientToken, clientUsage, startOfDay } from "./client-keys.ts";
+import { clientDecision, clientHash, clientId, clientToken, clientWindows, startOfMonth } from "./client-keys.ts";
 import type { ClientAccess } from "./types.ts";
 import { mcpForAgent, normalizeMcp } from "./mcp-library.ts";
 import type { SavedMcp } from "./types.ts";
@@ -158,17 +158,28 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
     const found = store.clients().find(item => item.tokenHash === clientHash(token));
     if (!found) { json(res, 401, { error: "不认识这个客户端" }); return; }
     let entries = log;
-    if (ledger) { try { entries = ledger.read(startOfDay()); } catch { entries = log; } }
-    const decision = clientDecision(found, clientUsage(entries, found.name));
+    if (ledger) { try { entries = ledger.read(startOfMonth()); } catch { entries = log; } }
+    const decision = clientDecision(found, clientWindows(entries, found.name));
     if (!decision.ok) { json(res, 429, { error: decision.error }); return; }
     return { name: found.name };
   }
   function publicClients() {
     let entries = log;
-    if (ledger) { try { entries = ledger.read(startOfDay()); } catch { entries = log; } }
+    if (ledger) { try { entries = ledger.read(startOfMonth()); } catch { entries = log; } }
     return store.clients().map(item => {
-      const usage = clientUsage(entries, item.name);
-      return { id: item.id, name: item.name, createdAt: item.createdAt, ...(item.dailyTokens !== undefined ? { dailyTokens: item.dailyTokens } : {}), ...(item.dailyUsd !== undefined ? { dailyUsd: item.dailyUsd } : {}), tokens: usage.tokens, usd: usage.usd };
+      const usage = clientWindows(entries, item.name);
+      return {
+        id: item.id, name: item.name, createdAt: item.createdAt,
+        ...(item.dailyTokens !== undefined ? { dailyTokens: item.dailyTokens } : {}),
+        ...(item.dailyUsd !== undefined ? { dailyUsd: item.dailyUsd } : {}),
+        ...(item.weeklyTokens !== undefined ? { weeklyTokens: item.weeklyTokens } : {}),
+        ...(item.weeklyUsd !== undefined ? { weeklyUsd: item.weeklyUsd } : {}),
+        ...(item.monthlyTokens !== undefined ? { monthlyTokens: item.monthlyTokens } : {}),
+        ...(item.monthlyUsd !== undefined ? { monthlyUsd: item.monthlyUsd } : {}),
+        tokens: usage.day.tokens, usd: usage.day.usd,
+        weekTokens: usage.week.tokens, weekUsd: usage.week.usd,
+        monthTokens: usage.month.tokens, monthUsd: usage.month.usd,
+      };
     });
   }
   /** The executable for an agent: the two built-ins have their own finders, the rest come from detection. */
@@ -707,12 +718,28 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       const list = store.clients();
       if (list.length >= 20) { json(res, 400, { error: "最多 20 个客户端" }); return; }
       if (list.some(item => item.name === name)) { json(res, 400, { error: "客户端名称重复" }); return; }
-      const dailyTokens = body.dailyTokens === undefined || body.dailyTokens === null || body.dailyTokens === "" ? undefined : Number(body.dailyTokens);
-      const dailyUsd = body.dailyUsd === undefined || body.dailyUsd === null || body.dailyUsd === "" ? undefined : Number(body.dailyUsd);
-      if (dailyTokens !== undefined && (!Number.isFinite(dailyTokens) || dailyTokens < 0 || dailyTokens > 1e12)) { json(res, 400, { error: "每天 token 额度无效" }); return; }
-      if (dailyUsd !== undefined && (!Number.isFinite(dailyUsd) || dailyUsd < 0 || dailyUsd > 1_000_000)) { json(res, 400, { error: "每天花费额度无效" }); return; }
+      let invalid = "";
+      const limit = (key: string, max: number, label: string) => {
+        const value = (body as Record<string, unknown>)[key];
+        if (value === undefined || value === null || value === "") return undefined;
+        const n = Number(value);
+        if (!Number.isFinite(n) || n < 0 || n > max) { invalid = label; return undefined; }
+        return n;
+      };
+      const dailyTokens = limit("dailyTokens", 1e12, "每天 token 额度无效");
+      const dailyUsd = limit("dailyUsd", 1_000_000, "每天花费额度无效");
+      const weeklyTokens = limit("weeklyTokens", 1e12, "每周 token 额度无效");
+      const weeklyUsd = limit("weeklyUsd", 1_000_000, "每周花费额度无效");
+      const monthlyTokens = limit("monthlyTokens", 1e12, "每月 token 额度无效");
+      const monthlyUsd = limit("monthlyUsd", 1_000_000, "每月花费额度无效");
+      if (invalid) { json(res, 400, { error: invalid }); return; }
       const token = clientToken();
-      const client: ClientAccess = { id: clientId(), name, tokenHash: clientHash(token), createdAt: new Date().toISOString(), ...(dailyTokens !== undefined ? { dailyTokens } : {}), ...(dailyUsd !== undefined ? { dailyUsd } : {}) };
+      const client: ClientAccess = {
+        id: clientId(), name, tokenHash: clientHash(token), createdAt: new Date().toISOString(),
+        ...(dailyTokens !== undefined ? { dailyTokens } : {}), ...(dailyUsd !== undefined ? { dailyUsd } : {}),
+        ...(weeklyTokens !== undefined ? { weeklyTokens } : {}), ...(weeklyUsd !== undefined ? { weeklyUsd } : {}),
+        ...(monthlyTokens !== undefined ? { monthlyTokens } : {}), ...(monthlyUsd !== undefined ? { monthlyUsd } : {}),
+      };
       store.saveClients([...list, client]);
       json(res, 200, { id: client.id, name, token });
       return;

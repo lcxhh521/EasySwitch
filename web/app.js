@@ -806,13 +806,22 @@ function poolsCard() {
 let shownClientToken = "";
 function clientCard() {
   const items = state.clients ?? [];
-  const rows = items.map(item => `<div class="row"><div class="grow"><div class="title">${esc(item.name)}</div><div class="sub">今天 ${esc(String(item.tokens ?? 0))} token${item.dailyTokens !== undefined ? ` / ${esc(String(item.dailyTokens))}` : ""}${item.dailyUsd !== undefined ? `，花费额度 ${esc(String(item.dailyUsd))}` : ""}</div></div><button class="btn secondary" type="button" data-client-del="${esc(item.id)}">删除</button></div>`).join("");
-  return `<div class="section-head"><h2>客户端额度</h2><span class="aside">带上这个令牌的请求计入该客户端。不带令牌的本机请求不变。令牌只在创建时显示一次，状态里只留哈希</span></div>
+  const rows = items.map(item => {
+    const bits = [`今天 ${item.tokens ?? 0}${item.dailyTokens !== undefined ? "/" + item.dailyTokens : ""}`];
+    if (item.weeklyTokens !== undefined) bits.push(`本周 ${item.weekTokens ?? 0}/${item.weeklyTokens}`);
+    if (item.monthlyTokens !== undefined) bits.push(`本月 ${item.monthTokens ?? 0}/${item.monthlyTokens}`);
+    return `<div class="row"><div class="grow"><div class="title">${esc(item.name)}</div><div class="sub">${esc(bits.join(" · "))} token</div></div><button class="btn secondary" type="button" data-client-del="${esc(item.id)}">删除</button></div>`;
+  }).join("");
+  return `<div class="section-head"><h2>客户端额度</h2><span class="aside">带上这个令牌的请求计入该客户端。每周从周一开始，每月从 1 日开始。不带令牌的本机请求不变。令牌只在创建时显示一次</span></div>
     <div class="card" style="padding:16px 18px">
       <form class="form" data-client-form>
         <div class="field"><label>名称</label><input type="text" name="name" required maxlength="40"></div>
         <div class="field"><label>每天 token 上限，可空</label><input type="number" name="dailyTokens" min="0" step="1"></div>
         <div class="field"><label>每天花费上限（美元），可空</label><input type="number" name="dailyUsd" min="0" step="0.01"></div>
+        <div class="field"><label>每周 token 上限，可空</label><input type="number" name="weeklyTokens" min="0" step="1"></div>
+        <div class="field"><label>每周花费上限（美元），可空</label><input type="number" name="weeklyUsd" min="0" step="0.01"></div>
+        <div class="field"><label>每月 token 上限，可空</label><input type="number" name="monthlyTokens" min="0" step="1"></div>
+        <div class="field"><label>每月花费上限（美元），可空</label><input type="number" name="monthlyUsd" min="0" step="0.01"></div>
         <div class="controls"><button class="btn secondary" type="submit">创建客户端</button></div>
       </form>
       ${shownClientToken ? `<p class="hint">新令牌：<code>${esc(shownClientToken)}</code> <button class="btn secondary" type="button" data-client-hide>我已复制</button></p>` : ""}
@@ -2181,10 +2190,10 @@ document.addEventListener("submit", async e => {
     e.preventDefault();
     const data = new FormData(clientForm);
     const body = { name: String(data.get("name") ?? "") };
-    const tokens = String(data.get("dailyTokens") ?? "").trim();
-    const usd = String(data.get("dailyUsd") ?? "").trim();
-    if (tokens) body.dailyTokens = Number(tokens);
-    if (usd) body.dailyUsd = Number(usd);
+    for (const key of ["dailyTokens", "dailyUsd", "weeklyTokens", "weeklyUsd", "monthlyTokens", "monthlyUsd"]) {
+      const value = String(data.get(key) ?? "").trim();
+      if (value) body[key] = Number(value);
+    }
     try {
       const created = await call("POST", "/api/clients", body);
       shownClientToken = created.token ?? "";

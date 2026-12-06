@@ -212,6 +212,10 @@ export interface ClientAccess {
   createdAt: string;
   dailyTokens?: number;
   dailyUsd?: number;
+  weeklyTokens?: number;
+  weeklyUsd?: number;
+  monthlyTokens?: number;
+  monthlyUsd?: number;
 }
 
 export interface Settings {

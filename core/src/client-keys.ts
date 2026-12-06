@@ -17,8 +17,20 @@ export function startOfDay(now = new Date()): Date {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate());
 }
 
-export function clientUsage(entries: readonly GatewayLogEntry[], name: string, now = new Date()): { tokens: number; usd: number } {
-  const start = startOfDay(now).getTime();
+/** Monday at local midnight. */
+export function startOfWeek(now = new Date()): Date {
+  const day = startOfDay(now);
+  const weekday = day.getDay();
+  day.setDate(day.getDate() - (weekday === 0 ? 6 : weekday - 1));
+  return day;
+}
+
+export function startOfMonth(now = new Date()): Date {
+  return new Date(now.getFullYear(), now.getMonth(), 1);
+}
+
+export function clientUsage(entries: readonly GatewayLogEntry[], name: string, since: Date): { tokens: number; usd: number } {
+  const start = since.getTime();
   let tokens = 0;
   let usd = 0;
   for (const entry of entries) {
@@ -29,8 +41,20 @@ export function clientUsage(entries: readonly GatewayLogEntry[], name: string, n
   return { tokens, usd };
 }
 
-export function clientDecision(client: ClientAccess, usage: { tokens: number; usd: number }): { ok: true } | { ok: false; error: string } {
-  if (client.dailyTokens !== undefined && usage.tokens >= client.dailyTokens) return { ok: false, error: "这个客户端今天的 token 额度已经用完" };
-  if (client.dailyUsd !== undefined && usage.usd >= client.dailyUsd) return { ok: false, error: "这个客户端今天的花费额度已经用完" };
+export function clientWindows(entries: readonly GatewayLogEntry[], name: string, now = new Date()) {
+  return {
+    day: clientUsage(entries, name, startOfDay(now)),
+    week: clientUsage(entries, name, startOfWeek(now)),
+    month: clientUsage(entries, name, startOfMonth(now)),
+  };
+}
+
+export function clientDecision(client: ClientAccess, usage: { day: { tokens: number; usd: number }; week: { tokens: number; usd: number }; month: { tokens: number; usd: number } }): { ok: true } | { ok: false; error: string } {
+  if (client.dailyTokens !== undefined && usage.day.tokens >= client.dailyTokens) return { ok: false, error: "这个客户端今天的 token 额度已经用完" };
+  if (client.dailyUsd !== undefined && usage.day.usd >= client.dailyUsd) return { ok: false, error: "这个客户端今天的花费额度已经用完" };
+  if (client.weeklyTokens !== undefined && usage.week.tokens >= client.weeklyTokens) return { ok: false, error: "这个客户端本周的 token 额度已经用完" };
+  if (client.weeklyUsd !== undefined && usage.week.usd >= client.weeklyUsd) return { ok: false, error: "这个客户端本周的花费额度已经用完" };
+  if (client.monthlyTokens !== undefined && usage.month.tokens >= client.monthlyTokens) return { ok: false, error: "这个客户端本月的 token 额度已经用完" };
+  if (client.monthlyUsd !== undefined && usage.month.usd >= client.monthlyUsd) return { ok: false, error: "这个客户端本月的花费额度已经用完" };
   return { ok: true };
 }
