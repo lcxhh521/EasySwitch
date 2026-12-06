@@ -10,5 +10,5 @@ test("session rows show recorded context and cache share", () => {
   const html = context.renderSessions();
   assert.match(html, /已记录上下文 100/);
   assert.match(html, /缓存占比 25%/);
-  assert.match(html, /已记录上下文 100 · 输出 20 · 缓存 25 · 缓存占比 25%/);
+  assert.match(html, /已记录上下文 100 · 输出 20 · 输出占比 20% · 缓存 25 · 缓存占比 25%/);
 });

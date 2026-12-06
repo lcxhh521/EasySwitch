@@ -879,7 +879,7 @@ function renderSessions() {
   const contextInput = contextRows.reduce((sum, row) => sum + (row.inputTokens ?? 0), 0);
   const contextOutput = contextRows.reduce((sum, row) => sum + (row.outputTokens ?? 0), 0);
   const contextCached = contextRows.reduce((sum, row) => sum + (row.cachedTokens ?? 0), 0);
-  const contextSummary = contextRows.length ? `已记录上下文 ${compact(contextInput)} · 输出 ${compact(contextOutput)} · 缓存 ${compact(contextCached)}${contextInput > 0 ? ` · 缓存占比 ${Math.round((contextCached / contextInput) * 100)}%` : ""}` : "已记录上下文暂无";
+  const contextSummary = contextRows.length ? `已记录上下文 ${compact(contextInput)} · 输出 ${compact(contextOutput)}${contextInput > 0 ? ` · 输出占比 ${Math.round((contextOutput / contextInput) * 100)}%` : ""} · 缓存 ${compact(contextCached)}${contextInput > 0 ? ` · 缓存占比 ${Math.round((contextCached / contextInput) * 100)}%` : ""}` : "已记录上下文暂无";
   return `
     <div class="section-head"><h2>会话</h2><span class="aside"><span class="chip ok"><span class="dot"></span>实时</span></span></div>
     <div class="card"><div class="flow" id="flow">
@@ -901,8 +901,9 @@ function renderSessions() {
         <td class="num"><button class="btn secondary" data-stop="${s.pid}">结束</button></td></tr>
         ${(s.recordedModels ?? []).map(row => {
           const cached = row.cachedTokens ?? 0, input = row.inputTokens ?? 0;
-          const hit = input > 0 ? ` · 缓存占比 ${Math.round((cached / input) * 100)}%` : "";
-          return `<tr><td></td><td colspan="4" class="hint">${esc(row.model)} · ${row.calls} 次 · 已记录上下文 ${compact(input)} · 输出 ${compact(row.outputTokens ?? 0)} · 缓存 ${compact(cached)}${hit} · 已记录估算 ${row.costUsd > 0 ? money(row.costUsd) : "暂无"}</td></tr>`;
+          const output = row.outputTokens ?? 0;
+          const shares = input > 0 ? ` · 输出占比 ${Math.round((output / input) * 100)}% · 缓存占比 ${Math.round((cached / input) * 100)}%` : "";
+          return `<tr><td></td><td colspan="4" class="hint">${esc(row.model)} · ${row.calls} 次 · 已记录上下文 ${compact(input)} · 输出 ${compact(output)} · 缓存 ${compact(cached)}${shares} · 已记录估算 ${row.costUsd > 0 ? money(row.costUsd) : "暂无"}</td></tr>`;
         }).join("")}`).join("")}</table>`
       : `<div class="empty">没有运行中的增强会话；你的 agent 都在走原生</div>`}</div>
 
@@ -1147,9 +1148,9 @@ function sessionContextCsv(sessions) {
     if (!Number.isFinite(input) || input < 0 || !Number.isFinite(cached) || cached < 0 || !Number.isSafeInteger(row.calls) || row.calls < 0) throw new Error("Invalid session context");
     const output = row.outputTokens ?? 0;
     if (!Number.isFinite(output) || output < 0) throw new Error("Invalid session context");
-    return [session.pid, row.model, row.calls, input, output, cached, input > 0 ? Math.round((cached / input) * 100) : ""];
+    return [session.pid, row.model, row.calls, input, output, cached, input > 0 ? Math.round((output / input) * 100) : "", input > 0 ? Math.round((cached / input) * 100) : ""];
   }));
-  return "\uFEFF" + [["会话", "模型", "调用次数", "已记录输入 Token", "已记录输出 Token", "已记录缓存 Token", "缓存占比"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
+  return "\uFEFF" + [["会话", "模型", "调用次数", "已记录输入 Token", "已记录输出 Token", "已记录缓存 Token", "输出占比", "缓存占比"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
 }
 globalThis.sessionContextCsv = sessionContextCsv;
 
