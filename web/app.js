@@ -765,7 +765,7 @@ function poolsCard() {
   const row = p => `
     <div class="row">
       <span class="ic lg" style="display:grid;place-items:center;background:var(--pill);border-radius:10px;width:34px;height:34px">▦</span>
-      <div class="grow"><div class="title">${esc(p.name)} <span class="hint">pool/${esc(p.id)}</span> <span class="chip">${p.strategy === "rotate" ? "轮流用" : p.strategy === "fastest" ? "按速度" : "按顺序，前面的挂了再用后面的"}</span></div>
+      <div class="grow"><div class="title">${esc(p.name)} <span class="hint">pool/${esc(p.id)}</span> <span class="chip">${p.strategy === "rotate" ? "轮流用" : p.strategy === "fastest" ? "按速度" : p.strategy === "usage" ? "按用量" : "按顺序，前面的挂了再用后面的"}</span></div>
         <div class="sub">${p.members.map(m => esc(nameOf(m))).join(" → ")}${p.live.length < p.members.length ? " · <b>有来源已经不存在了</b>" : ""}</div></div>
       <button class="btn secondary" data-pool-edit="${esc(p.id)}">编辑</button>
       <button class="btn secondary" data-pool-del="${esc(p.id)}">${poolConfirmDel === p.id ? "再点一次删除" : "删除"}</button>
@@ -776,7 +776,7 @@ function poolsCard() {
   const form = poolForm ? `
     <form class="form" data-pool-form>
       <div class="field"><label>名字（agent 里会看到 pool/名字）</label><input type="text" name="name" value="${esc(poolForm.name)}" required placeholder="比如 sonnet"></div>
-      <div class="field"><label>怎么选</label><select name="strategy"><option value="order" ${poolForm.strategy === "order" ? "selected" : ""}>按顺序：先用勾在前面的，它挂了再用后面的</option><option value="rotate" ${poolForm.strategy === "rotate" ? "selected" : ""}>轮流：大家轮着来，分摊额度</option><option value="fastest" ${poolForm.strategy === "fastest" ? "selected" : ""}>按速度：最近成功更快的先用，还没成功过的排在后面</option></select></div>
+      <div class="field"><label>怎么选</label><select name="strategy"><option value="order" ${poolForm.strategy === "order" ? "selected" : ""}>按顺序：先用勾在前面的，它挂了再用后面的</option><option value="rotate" ${poolForm.strategy === "rotate" ? "selected" : ""}>轮流：大家轮着来，分摊额度</option><option value="fastest" ${poolForm.strategy === "fastest" ? "selected" : ""}>按速度：最近成功更快的先用，还没成功过的排在后面</option><option value="usage" ${poolForm.strategy === "usage" ? "selected" : ""}>按用量：最近用得少的先用，还没用过的排在前面</option></select></div>
       ${options}
       <div class="controls"><button class="btn" type="submit">保存</button><button class="btn secondary" type="button" data-pool-cancel>取消</button></div>
       ${poolForm.error ? `<p class="hint" style="color:var(--bad)">${esc(poolForm.error)}</p>` : ""}

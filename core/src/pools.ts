@@ -14,6 +14,8 @@ import type { Pool } from "./types.ts";
  *   rotate   members take turns, spreading the load (and the quota)
  *   fastest  the lowest recent successful latency goes first; a member with
  *            no successful sample yet stays after the ones that have one
+ *   usage    the fewest recently recorded tokens go first; a member that has
+ *            not answered yet stays ahead of the ones that have
  *
  * A session that already got a successful answer from one member tries that
  * member first on its next request, so a prompt cache can be reused. A member
@@ -28,6 +30,7 @@ const resting = new Map<string, number>();
 const turns = new Map<string, number>();
 const SPEED_SAMPLES = 8;
 const speeds = new Map<string, number[]>();
+const usage = new Map<string, number>();
 const sticky = new Map<string, string>();
 
 export function isPoolName(name: string): boolean {
@@ -67,6 +70,9 @@ export function poolMembers(store: Store, name: string, sessionId?: string): str
       return left === right ? 0 : left - right;
     });
   }
+  if (pool.strategy === "usage" && members.length > 1) {
+    members = [...members].sort((a, b) => (usage.get(a) ?? 0) - (usage.get(b) ?? 0));
+  }
   if (sessionId) {
     const pinned = sticky.get(name + "\n" + sessionId);
     if (pinned && members.includes(pinned)) members = [pinned, ...members.filter(member => member !== pinned)];
@@ -76,10 +82,11 @@ export function poolMembers(store: Store, name: string, sessionId?: string): str
   return [...fresh, ...members.filter(m => (resting.get(m) ?? 0) > now)];
 }
 
-/** Forget which members are resting, the latency samples, and which member a session was keeping. */
+/** Forget which members are resting, the latency and usage samples, and which member a session was keeping. */
 export function clearRest(): void {
   resting.clear();
   speeds.clear();
+  usage.clear();
   sticky.clear();
 }
 
@@ -90,6 +97,13 @@ export function recordSpeed(member: string, ms: number): void {
   samples.push(ms);
   while (samples.length > SPEED_SAMPLES) samples.shift();
   speeds.set(member, samples);
+}
+
+/** Remember tokens from one successful pool attempt. A call with no reported tokens still counts as one. */
+export function recordUsage(member: string, tokens: number): void {
+  if (!member.includes("/")) return;
+  const added = Number.isFinite(tokens) && tokens > 0 ? tokens : 1;
+  usage.set(member, (usage.get(member) ?? 0) + added);
 }
 
 /** Remember which member answered this session, so the next request can reuse it. */

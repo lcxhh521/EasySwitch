@@ -73,7 +73,7 @@ export interface Profile {
 export interface Pool {
   id: string;
   name: string;
-  strategy: "order" | "rotate" | "fastest";
+  strategy: "order" | "rotate" | "fastest" | "usage";
   /** `<provider>/<model>`, in the order they are tried under "order". */
   members: string[];
   createdAt: string;
