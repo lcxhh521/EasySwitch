@@ -48,8 +48,24 @@ export function liveMembers(store: Store, pool: Pool): string[] {
   return pool.members.filter(m => have.has(m));
 }
 
-/** The members to try for one request, in order; undefined when the name is not a pool. */
-export function poolMembers(store: Store, name: string, sessionId?: string): string[] | undefined {
+/** Why a pool tries its first live member. No source name, key, or token. */
+export interface PoolChoice {
+  members: string[];
+  reason: string;
+}
+
+function strategyReason(strategy: Pool["strategy"]): string {
+  switch (strategy) {
+    case "rotate": return "按轮流，这次换到下一位";
+    case "fastest": return "按速度，最近成功更快的先试";
+    case "usage": return "按用量，最近用得少的先试";
+    case "weight": return "按权重，数字更大的先试";
+    default: return "按顺序，先试排在前面的";
+  }
+}
+
+/** The members to try for one request, and why the first one is first. */
+export function poolChoice(store: Store, name: string, sessionId?: string): PoolChoice | undefined {
   const pool = poolOf(store, name);
   if (!pool) return undefined;
   let members = liveMembers(store, pool);
@@ -82,13 +98,32 @@ export function poolMembers(store: Store, name: string, sessionId?: string): str
     };
     members = [...members].sort((a, b) => weightOf(b) - weightOf(a));
   }
+  const preferred = members[0];
+  let reason = strategyReason(pool.strategy);
+  let pinned: string | undefined;
   if (sessionId) {
-    const pinned = sticky.get(name + "\n" + sessionId);
-    if (pinned && members.includes(pinned)) members = [pinned, ...members.filter(member => member !== pinned)];
+    pinned = sticky.get(name + "\n" + sessionId);
+    if (pinned && members.includes(pinned)) {
+      members = [pinned, ...members.filter(member => member !== pinned)];
+      reason = "这个会话继续用刚才成功的来源";
+    }
   }
   const now = Date.now();
   const fresh = members.filter(m => (resting.get(m) ?? 0) <= now);
-  return [...fresh, ...members.filter(m => (resting.get(m) ?? 0) > now)];
+  const ordered = [...fresh, ...members.filter(m => (resting.get(m) ?? 0) > now)];
+  if (ordered[0] && ordered[0] !== members[0]) {
+    reason = pinned && members[0] === pinned
+      ? "刚才的来源正在休息，先试下一个"
+      : strategyReason(pool.strategy) + "；排在最前的正在休息，先试下一个";
+  } else if (preferred && ordered[0] && ordered[0] !== preferred && !(pinned && ordered[0] === pinned)) {
+    reason = strategyReason(pool.strategy);
+  }
+  return { members: ordered, reason };
+}
+
+/** The members to try for one request, in order; undefined when the name is not a pool. */
+export function poolMembers(store: Store, name: string, sessionId?: string): string[] | undefined {
+  return poolChoice(store, name, sessionId)?.members;
 }
 
 /** Forget which members are resting, the latency and usage samples, and which member a session was keeping. */
@@ -188,6 +223,8 @@ export interface PoolContext {
   pool: string;
   attempt: number;
   attempts: number;
+  /** Why this ordering was chosen. No source name, key, or token. */
+  reason?: string;
 }
 
 export async function runWithPool(
@@ -195,12 +232,13 @@ export async function runWithPool(
   attempt: (res: ServerResponse, member: string | undefined, ctx?: PoolContext) => Promise<void>,
   sessionId?: string,
 ): Promise<void> {
-  const members = exposed ? poolMembers(store, exposed, sessionId) : undefined;
+  const choice = exposed ? poolChoice(store, exposed, sessionId) : undefined;
+  const members = choice?.members;
   if (!members?.length) { await attempt(res, undefined); return; }
   for (let i = 0; i < members.length; i++) {
     const gate = new Gate(res, i < members.length - 1);
     const settled = new Promise<void>(resolve => { gate.once("finish", resolve); gate.once("close", resolve); });
-    await attempt(gate as unknown as ServerResponse, members[i], { pool: exposed!, attempt: i + 1, attempts: members.length });
+    await attempt(gate as unknown as ServerResponse, members[i], { pool: exposed!, attempt: i + 1, attempts: members.length, reason: choice?.reason });
     await settled;
     if (!gate.retry) return;
     markFailed(members[i]!);

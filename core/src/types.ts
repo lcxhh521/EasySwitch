@@ -199,6 +199,8 @@ export interface GatewayLogEntry {
   pool?: string;
   attempt?: number;
   attempts?: number;
+  /** Why a pool ordered its sources this way. No source name, key, or token. */
+  poolReason?: string;
   /** Token usage when the upstream reported it; absent on passthrough routes. */
   inputTokens?: number;
   outputTokens?: number;

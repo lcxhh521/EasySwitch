@@ -124,8 +124,8 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
   const { store, secrets, port, ledger } = deps;
   const log: GatewayLogEntry[] = [];
   /** The log writer for one try: inside a pool it also says which pool and which try this is. */
-  const logFor = (ctx?: { pool: string; attempt: number; attempts: number }) => (entry: GatewayLogEntry) =>
-    pushLog(ctx ? { ...entry, pool: ctx.pool, attempt: ctx.attempt, attempts: ctx.attempts } : entry);
+  const logFor = (ctx?: { pool: string; attempt: number; attempts: number; reason?: string }) => (entry: GatewayLogEntry) =>
+    pushLog(ctx ? { ...entry, pool: ctx.pool, attempt: ctx.attempt, attempts: ctx.attempts, ...(ctx.reason ? { poolReason: ctx.reason } : {}) } : entry);
   const pushLog = (entry: GatewayLogEntry) => {
     priceEntry(store, entry);
     log.unshift(entry);

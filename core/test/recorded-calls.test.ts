@@ -24,6 +24,7 @@ test("recorded calls keep usage numbers and drop notes, key ids, and tool names"
       keyId: "k-secret",
       note: "prompt secret",
       keyNote: "上一把 Key 被限流，已经换下一把",
+      poolReason: "按权重，数字更大的先试",
     },
   ]);
   assert.equal(calls.length, 1);
@@ -32,7 +33,7 @@ test("recorded calls keep usage numbers and drop notes, key ids, and tool names"
   assert.equal(calls[0]?.dropped, 1);
   assert.equal(calls[0]?.inputTokens, 100);
   const encoded = JSON.stringify(calls);
-  assert.doesNotMatch(encoded, /prompt|secret|web_search|k-secret|note|keyId/i);
+  assert.doesNotMatch(encoded, /prompt|secret|web_search|k-secret|note|keyId|按权重/i);
 });
 
 test("recent calls are the newest safe rows and nothing else", () => {

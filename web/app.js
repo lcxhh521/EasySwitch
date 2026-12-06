@@ -840,7 +840,7 @@ function explain(e) {
   const provider = providerById(e.providerId ?? e.model.split("/")[0]);
   const pname = provider?.name ?? e.providerId ?? "未知来源";
   const parts = [];
-  if (e.pool) parts.push(`走的是模型池 ${e.pool}，第 ${e.attempt}/${e.attempts} 个来源${e.status >= 400 && e.attempt < e.attempts ? "，它没答上，已经换下一个" : ""}`);
+  if (e.pool) parts.push(`走的是模型池 ${e.pool}，第 ${e.attempt}/${e.attempts} 个来源${e.poolReason ? "：" + e.poolReason : ""}${e.status >= 400 && e.attempt < e.attempts ? "，它没答上，已经换下一个" : ""}`);
   if (e.keyNote) parts.push(e.keyNote);
   if (e.route === "chat-translate") parts.push(`这个来源不支持 ${harness.protocol} 协议，EasySwitch 把请求翻译成 Chat 协议转发`);
   else parts.push(`这个来源原生支持 ${harness.protocol} 协议，请求原样转发`);
