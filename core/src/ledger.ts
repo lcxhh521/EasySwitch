@@ -89,6 +89,50 @@ export function rangeStart(range: UsageRange, now = new Date()): Date | undefine
   return start;
 }
 
+
+export interface RecordedCall {
+  at: string;
+  model: string;
+  harness: string;
+  status: number;
+  ms: number;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  cachedTokens: number | null;
+  costUsd: number | null;
+  pricing: "subscription" | "unpriced" | "estimated" | "";
+  route: "translate" | "passthrough";
+  attempt: number | null;
+  attempts: number | null;
+  sessionId: string;
+  dropped: number;
+}
+
+/** Numbers and routing labels only. Notes, key ids, and dropped tool names stay out. */
+export function recordedCalls(entries: GatewayLogEntry[]): RecordedCall[] {
+  return entries.flatMap(entry => {
+    if (typeof entry.at !== "string" || typeof entry.model !== "string" || !Number.isSafeInteger(entry.status) || !Number.isFinite(entry.ms) || entry.ms < 0) return [];
+    const pricing = entry.costNote === "subscription" ? "subscription" : entry.costNote === "unpriced" ? "unpriced" : entry.costUsd != null ? "estimated" : "";
+    return [{
+      at: entry.at,
+      model: entry.model,
+      harness: entry.harness ?? "",
+      status: entry.status,
+      ms: entry.ms,
+      inputTokens: entry.inputTokens ?? null,
+      outputTokens: entry.outputTokens ?? null,
+      cachedTokens: entry.cachedTokens ?? null,
+      costUsd: entry.costUsd ?? null,
+      pricing,
+      route: entry.route === "chat-translate" ? "translate" : "passthrough",
+      attempt: entry.attempt ?? null,
+      attempts: entry.attempts ?? null,
+      sessionId: entry.sessionId ?? "",
+      dropped: entry.dropped?.length ?? 0,
+    }];
+  });
+}
+
 export function summarize(entries: GatewayLogEntry[], range: UsageRange, now = new Date()) {
   const totals = emptyTotals();
   const byProvider = new Map<string, Totals>();

@@ -1079,6 +1079,7 @@ function renderUsage() {
       <button class="btn secondary" data-model-day-export ${usage ? "" : "disabled"}>导出模型明细 CSV</button>
       <button class="btn secondary" data-key-usage-export ${usage ? "" : "disabled"}>导出 Key CSV</button>
       <button class="btn secondary" data-session-usage-export ${usage ? "" : "disabled"}>导出历史会话 CSV</button>
+      <button class="btn secondary" data-recorded-calls-export ${usage ? "" : "disabled"}>导出范围内调用 CSV</button>
     </div>
     <div class="card tiles">
       <div class="tile"><div class="v">${compact(t.inputTokens + t.outputTokens)}</div><div class="l">Token</div><div class="d">输入 ${compact(t.inputTokens)} · 输出 ${compact(t.outputTokens)}</div></div>
@@ -1155,6 +1156,44 @@ function downloadKeyUsageCsv() {
   }
 }
 
+
+
+function recordedCallsCsv(calls, names) {
+  if (!Array.isArray(calls)) throw new Error("Invalid recorded calls");
+  const rows = calls.map(call => {
+    if (typeof call?.at !== "string" || typeof call?.model !== "string" || !Number.isSafeInteger(call.status) || !Number.isFinite(call.ms) || call.ms < 0) throw new Error("Invalid recorded calls");
+    for (const value of [call.inputTokens, call.outputTokens, call.cachedTokens, call.costUsd]) {
+      if (value != null && (!Number.isFinite(value) || value < 0)) throw new Error("Invalid recorded calls");
+    }
+    const client = typeof names?.[call.harness]?.name === "string" ? names[call.harness].name : call.harness ? "历史客户端" : "";
+    const route = call.route === "translate" ? "翻译" : "原样";
+    const pricing = call.pricing === "subscription" ? "套餐内" : call.pricing === "unpriced" ? "没有价格" : call.pricing === "estimated" ? "已估算" : "";
+    return [call.at, client, call.sessionId ?? "", call.model, call.status, call.ms, call.inputTokens ?? "", call.outputTokens ?? "", call.cachedTokens ?? "", call.costUsd ?? "", route, pricing, call.attempt ?? "", call.attempts ?? "", call.dropped ?? 0];
+  });
+  return "\uFEFF" + [["请求时间", "客户端", "会话", "模型", "状态", "耗时", "已记录输入 Token", "已记录输出 Token", "已记录缓存 Token", "已记录估算费用", "路由", "费用说明", "尝试序号", "尝试总数", "丢弃数量"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
+}
+globalThis.recordedCallsCsv = recordedCallsCsv;
+
+async function downloadRecordedCallsCsv() {
+  if (!usage) return;
+  let url, link;
+  try {
+    const data = await call("GET", `/api/usage/calls?range=${usageRange}`);
+    url = URL.createObjectURL(new Blob([recordedCallsCsv(data.calls, { ...HARNESS, ...(agentList ? Object.fromEntries(agentList.map(agent => [agent.id, agent])) : {}) })], { type: "text/csv;charset=utf-8" }));
+    link = document.createElement("a");
+    link.href = url;
+    link.download = "easyswitch-recorded-calls.csv";
+    link.hidden = true;
+    document.body.append(link);
+    link.click();
+    toast("已请求下载范围内调用 CSV。");
+  } catch {
+    toast("未能导出范围内调用。");
+  } finally {
+    link?.remove();
+    if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
 
 function historicalSessionRows(summary) {
   const groups = summary?.sessionModels;
@@ -1553,6 +1592,7 @@ document.addEventListener("click", async e => {
   if (t.closest("[data-model-day-export]")) { downloadModelDayUsageCsv(); return; }
   if (t.closest("[data-key-usage-export]")) { downloadKeyUsageCsv(); return; }
   if (t.closest("[data-session-usage-export]")) { downloadHistoricalSessionCsv(); return; }
+  if (t.closest("[data-recorded-calls-export]")) { await downloadRecordedCallsCsv(); return; }
   if (t.closest("[data-session-context-export]")) { downloadSessionContextCsv(); return; }
   if (t.closest("[data-session-call-export]")) { downloadSessionCallCsv(); return; }
   if (t.closest("#guard-chip")) { if (popover) closePopover(); else if (state) openGuard($("#guard-chip")); return; }

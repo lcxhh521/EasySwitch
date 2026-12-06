@@ -13,7 +13,7 @@ import { handleMcp, mcpEndpoint, type McpDeps } from "./mcp.ts";
 import { handleResponses, listExposedModels, resolveModel } from "./gateway.ts";
 import { handleCountTokens, handleMessages } from "./gateway-messages.ts";
 import { augmentedSessions, claudeCapabilities, claudeLoggedIn, findClaude, findCodex, launchInTerminal, sessionDetails } from "./launch.ts";
-import { rangeStart, summarize, type Ledger, type UsageRange } from "./ledger.ts";
+import { rangeStart, recordedCalls, summarize, type Ledger, type UsageRange } from "./ledger.ts";
 import { iconForBaseUrl, PRESETS } from "./presets.ts";
 import { nameFromUrl, parsePaste } from "./import-parse.ts";
 import { importFromOpencodex, opencodexCandidates } from "./opencodex-import.ts";
@@ -956,7 +956,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       return;
     }
 
-    if (method === "GET" && path === "/api/usage") {
+    if (method === "GET" && (path === "/api/usage" || path === "/api/usage/calls")) {
       const range = (new URL(req.url ?? "", "http://x").searchParams.get("range") ?? "7d") as UsageRange;
       if (!["today", "7d", "30d", "all"].includes(range)) {
         json(res, 400, { error: "未知的时间范围" });
@@ -964,7 +964,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       }
       const since = rangeStart(range);
       const entries = ledger ? ledger.read(since) : [...log].reverse().filter(e => !since || new Date(e.at) >= since);
-      json(res, 200, summarize(entries, range));
+      json(res, 200, path === "/api/usage/calls" ? { calls: recordedCalls(entries) } : summarize(entries, range));
       return;
     }
 
