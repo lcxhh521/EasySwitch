@@ -83,6 +83,7 @@ export const PRESETS: ProviderPreset[] = [
   p("国内官方", "qianfan", "百度千帆", "https://qianfan.baidubce.com/v2", { key: "https://console.bce.baidu.com/iam/#/iam/apikey/list" }),
   p("国内官方", "stepfun", "阶跃星辰", "https://api.stepfun.com/v1", { model: "step-5-preview", key: "https://platform.stepfun.com/" }),
   p("国内官方", "siliconflow", "硅基流动", "https://api.siliconflow.cn/v1", { key: "https://cloud.siliconflow.cn/account/ak", note: "聚合平台：DeepSeek、Qwen、GLM 都有" }),
+  p("国内官方", "modelscope", "魔搭", "https://api-inference.modelscope.cn/v1", { model: "Qwen/Qwen3.5-35B-A3B", key: "https://modelscope.cn/my/myaccesstoken", note: "魔搭 API-Inference。模型名用魔搭上的 Model Id，令牌在访问令牌页" }),
   p("国内官方", "xiaomi", "小米 MiMo", "https://api.xiaomimimo.com/v1", { anthropic: "https://api.xiaomimimo.com/anthropic", model: "mimo-v2.6-flash" }),
 
   // 国际官方
@@ -129,6 +130,8 @@ export const PRESETS: ProviderPreset[] = [
   p("推理平台", "cerebras", "Cerebras", "https://api.cerebras.ai/v1", { model: "gpt-oss-120b" }),
   p("推理平台", "together", "Together", "https://api.together.xyz/v1"),
   p("推理平台", "fireworks", "Fireworks", "https://api.fireworks.ai/inference/v1"),
+  p("推理平台", "nous", "Nous Portal", "https://inference-api.nousresearch.com/v1", { model: "Hermes-4.3-36B", key: "https://portal.nousresearch.com", note: "官方 OpenAI 兼容接口。Key 在 Nous Portal 里创建" }),
+  p("推理平台", "voyage", "Voyage AI", "https://api.voyageai.com/v1", { model: "voyage-3.5", key: "https://docs.voyageai.com/docs/api-key-and-installation", note: "官方嵌入接口，不是聊天补全" }),
   p("推理平台", "deepinfra", "DeepInfra", "https://api.deepinfra.com/v1/openai"),
   p("推理平台", "sambanova", "SambaNova", "https://api.sambanova.ai/v1"),
   p("推理平台", "nebius", "Nebius Token Factory", "https://api.tokenfactory.nebius.com/v1"),
