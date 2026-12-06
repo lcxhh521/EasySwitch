@@ -1194,22 +1194,22 @@ globalThis.clientUsageCsv = clientUsageCsv;
 
 function totalUsageCsv(summary) {
   const totals = summary?.totals;
-  const calls = totals?.calls, input = totals?.inputTokens, output = totals?.outputTokens;
-  if (!Number.isSafeInteger(calls) || calls < 0 || !Number.isFinite(input) || input < 0 || !Number.isFinite(output) || output < 0) throw new Error("Invalid usage totals");
-  return "\uFEFF" + [["范围", "调用次数", "输入 Token", "输出 Token"], ["当前范围", calls, input, output]].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
+  const calls = totals?.calls, input = totals?.inputTokens, output = totals?.outputTokens, cached = totals?.cachedTokens, errors = totals?.errors, unmetered = totals?.unmetered, subscription = totals?.subscription, unpriced = totals?.unpriced;
+  if (!Number.isSafeInteger(calls) || calls < 0 || !Number.isFinite(input) || input < 0 || !Number.isFinite(output) || output < 0 || !Number.isFinite(cached) || cached < 0 || !Number.isSafeInteger(errors) || errors < 0 || !Number.isSafeInteger(unmetered) || unmetered < 0 || !Number.isSafeInteger(subscription) || subscription < 0 || !Number.isSafeInteger(unpriced) || unpriced < 0) throw new Error("Invalid usage totals");
+  return "\uFEFF" + [["范围", "调用次数", "输入 Token", "输出 Token", "缓存 Token", "失败次数", "未计量次数", "套餐内次数", "没有价格次数"], ["当前范围", calls, input, output, cached, errors, unmetered, subscription, unpriced]].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
 }
 globalThis.totalUsageCsv = totalUsageCsv;
 
 function modelDayUsageCsv(summary, providers) {
   if (!Array.isArray(summary?.modelDays)) throw new Error("Invalid model usage");
   const rows = summary.modelDays.flatMap(row => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(row?.day ?? "") || typeof row.provider !== "string" || typeof row.model !== "string" || !Number.isSafeInteger(row.calls) || row.calls < 0 || !Number.isFinite(row.inputTokens) || row.inputTokens < 0 || !Number.isFinite(row.outputTokens) || row.outputTokens < 0) throw new Error("Invalid model usage");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(row?.day ?? "") || typeof row.provider !== "string" || typeof row.model !== "string" || !Number.isSafeInteger(row.calls) || row.calls < 0 || !Number.isFinite(row.inputTokens) || row.inputTokens < 0 || !Number.isFinite(row.outputTokens) || row.outputTokens < 0 || !Number.isFinite(row.cachedTokens) || row.cachedTokens < 0 || !Number.isSafeInteger(row.errors) || row.errors < 0 || !Number.isSafeInteger(row.unmetered) || row.unmetered < 0 || !Number.isSafeInteger(row.subscription) || row.subscription < 0 || !Number.isSafeInteger(row.unpriced) || row.unpriced < 0) throw new Error("Invalid model usage");
     if (!row.calls && !row.inputTokens && !row.outputTokens) return [];
     const matches = (providers ?? []).filter(provider => provider?.id === row.provider);
     const source = matches.length === 1 && typeof matches[0].name === "string" ? matches[0].name : "历史来源";
-    return [[row.day, source, row.model, row.calls, row.inputTokens, row.outputTokens]];
+    return [[row.day, source, row.model, row.calls, row.inputTokens, row.outputTokens, row.cachedTokens, row.errors, row.unmetered, row.subscription, row.unpriced]];
   }).sort((a, b) => String(a[0]).localeCompare(String(b[0])) || b[3] - a[3] || String(a[2]).localeCompare(String(b[2])));
-  return "\uFEFF" + [["日期", "来源", "模型", "调用次数", "输入 Token", "输出 Token"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
+  return "\uFEFF" + [["日期", "来源", "模型", "调用次数", "输入 Token", "输出 Token", "缓存 Token", "失败次数", "未计量次数", "套餐内次数", "没有价格次数"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
 }
 globalThis.modelDayUsageCsv = modelDayUsageCsv;
 
