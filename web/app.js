@@ -1155,14 +1155,14 @@ function sourceUsageCsv(summary, providers) {
   const groups = summary?.byProvider;
   if (!groups || typeof groups !== "object" || Array.isArray(groups)) throw new Error("Invalid source usage");
   const rows = Object.entries(groups).flatMap(([id, value]) => {
-    const calls = value?.calls, input = value?.inputTokens, output = value?.outputTokens;
-    if (!Number.isSafeInteger(calls) || calls < 0 || !Number.isFinite(input) || input < 0 || !Number.isFinite(output) || output < 0) throw new Error("Invalid source usage");
+    const calls = value?.calls, input = value?.inputTokens, output = value?.outputTokens, cached = value?.cachedTokens, errors = value?.errors, unmetered = value?.unmetered, subscription = value?.subscription, unpriced = value?.unpriced;
+    if (!Number.isSafeInteger(calls) || calls < 0 || !Number.isFinite(input) || input < 0 || !Number.isFinite(output) || output < 0 || !Number.isFinite(cached) || cached < 0 || !Number.isSafeInteger(errors) || errors < 0 || !Number.isSafeInteger(unmetered) || unmetered < 0 || !Number.isSafeInteger(subscription) || subscription < 0 || !Number.isSafeInteger(unpriced) || unpriced < 0) throw new Error("Invalid source usage");
     if (!calls && !input && !output) return [];
     const matches = (providers ?? []).filter(provider => provider?.id === id);
     const name = matches.length === 1 && typeof matches[0].name === "string" ? matches[0].name : "历史来源";
-    return [[name, calls, input, output]];
+    return [[name, calls, input, output, cached, errors, unmetered, subscription, unpriced]];
   }).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])));
-  const table = [["来源", "调用次数", "输入 Token", "输出 Token"], ...rows];
+  const table = [["来源", "调用次数", "输入 Token", "输出 Token", "缓存 Token", "失败次数", "未计量次数", "套餐内次数", "没有价格次数"], ...rows];
   return "\uFEFF" + table.map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
 }
 globalThis.sourceUsageCsv = sourceUsageCsv;
@@ -1182,13 +1182,13 @@ function clientUsageCsv(summary, names) {
   const groups = summary?.byHarness;
   if (!groups || typeof groups !== "object" || Array.isArray(groups)) throw new Error("Invalid client usage");
   const rows = Object.entries(groups).flatMap(([id, value]) => {
-    const calls = value?.calls, input = value?.inputTokens, output = value?.outputTokens;
-    if (!Number.isSafeInteger(calls) || calls < 0 || !Number.isFinite(input) || input < 0 || !Number.isFinite(output) || output < 0) throw new Error("Invalid client usage");
+    const calls = value?.calls, input = value?.inputTokens, output = value?.outputTokens, cached = value?.cachedTokens, errors = value?.errors, unmetered = value?.unmetered, subscription = value?.subscription, unpriced = value?.unpriced;
+    if (!Number.isSafeInteger(calls) || calls < 0 || !Number.isFinite(input) || input < 0 || !Number.isFinite(output) || output < 0 || !Number.isFinite(cached) || cached < 0 || !Number.isSafeInteger(errors) || errors < 0 || !Number.isSafeInteger(unmetered) || unmetered < 0 || !Number.isSafeInteger(subscription) || subscription < 0 || !Number.isSafeInteger(unpriced) || unpriced < 0) throw new Error("Invalid client usage");
     if (!calls && !input && !output) return [];
     const name = typeof names?.[id]?.name === "string" ? names[id].name : "历史客户端";
-    return [[name, calls, input, output]];
+    return [[name, calls, input, output, cached, errors, unmetered, subscription, unpriced]];
   }).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])));
-  return "\uFEFF" + [["客户端", "调用次数", "输入 Token", "输出 Token"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
+  return "\uFEFF" + [["客户端", "调用次数", "输入 Token", "输出 Token", "缓存 Token", "失败次数", "未计量次数", "套餐内次数", "没有价格次数"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
 }
 globalThis.clientUsageCsv = clientUsageCsv;
 
