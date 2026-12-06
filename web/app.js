@@ -829,6 +829,28 @@ function instructionCard() {
     </form>`;
 }
 
+function subagentCard() {
+  const items = state.subagents ?? [];
+  const checks = (id, label) => {
+    if (!items.length) return "";
+    const on = new Set(state.prefs?.[id]?.subagentIds ?? []);
+    const boxes = items.map(item => `<label class="hint"><input type="checkbox" data-subagent="${esc(id)}" value="${esc(item.id)}" ${on.has(item.id) ? "checked" : ""}> ${esc(item.name)}</label>`).join(" ");
+    return `<div class="hint">${esc(label)}：${boxes}</div>`;
+  };
+  const rows = items.map(item => `<div class="row"><div class="grow"><div class="title">${esc(item.name)}</div><div class="sub">${esc(item.description)} · ${esc(item.text.slice(0, 80))}</div></div><button class="btn secondary" type="button" data-subagent-del="${esc(item.id)}">删除</button></div>`).join("");
+  return `<div class="section-head"><h2>子代理</h2><span class="aside">只是加在发往外接来源的增强请求里的角色说明，不写入 agent 自己的目录</span></div>
+    <div class="card" style="padding:16px 18px">
+      <form class="form" data-subagent-form>
+        <div class="field"><label>名称</label><input type="text" name="name" required maxlength="40"></div>
+        <div class="field"><label>什么时候用</label><input type="text" name="description" required maxlength="200"></div>
+        <div class="field"><label>角色说明</label><textarea name="text" rows="4" required></textarea></div>
+        <div class="controls"><button class="btn secondary" type="submit">保存一个子代理</button></div>
+      </form>
+      ${checks("codex", "ChatGPT")}${checks("claude", "Claude Code")}
+      ${rows}
+    </div>`;
+}
+
 function skillCard() {
   const items = state.skills ?? [];
   const checks = (id, label) => {
@@ -921,6 +943,7 @@ function renderProviders() {
     ${state.providers.length ? poolsCard() : ""}
     ${instructionCard()}
     ${skillCard()}
+    ${subagentCard()}
     ${modelMapCard()}
     ${thinkCard()}
     ${mcpCard()}
@@ -1704,6 +1727,17 @@ document.addEventListener("change", async e => {
     await refresh(true);
     return;
   }
+  const subagent = e.target.closest?.("[data-subagent]");
+  if (subagent) {
+    const agent = subagent.dataset.subagent;
+    const ids = [...document.querySelectorAll(`[data-subagent="${agent}"]:checked`)].map(el => el.value);
+    try {
+      await call("PUT", `/api/bindings/${agent}/subagents`, { ids });
+      toast(ids.length ? "这些角色说明会加在这个 agent 发往外接来源的请求里" : "已不再附加子代理");
+    } catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
   const skill = e.target.closest?.("[data-skill]");
   if (skill) {
     const agent = skill.dataset.skill;
@@ -1765,6 +1799,14 @@ document.addEventListener("click", async e => {
   if (mcpDel) {
     const servers = (state.mcpServers ?? []).filter(item => item.id !== mcpDel.dataset.mcpDel);
     try { await call("PUT", "/api/mcp-servers", { servers }); toast("已删除 MCP 服务器"); }
+    catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
+  const subagentDel = t.closest("[data-subagent-del]");
+  if (subagentDel) {
+    const subagents = (state.subagents ?? []).filter(item => item.id !== subagentDel.dataset.subagentDel);
+    try { await call("PUT", "/api/subagents", { subagents }); toast("已删除子代理"); }
     catch (error) { toast(error.message); }
     await refresh(true);
     return;
@@ -2133,6 +2175,16 @@ document.addEventListener("submit", async e => {
       return { from: parts[0] ?? "", to: parts[1] ?? "" };
     });
     try { await call("PUT", "/api/model-map", { maps }); toast(maps.length ? "模型映射已保存" : "已清空模型映射"); }
+    catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
+  const subagentForm = e.target.closest?.("form[data-subagent-form]");
+  if (subagentForm) {
+    e.preventDefault();
+    const data = new FormData(subagentForm);
+    const subagents = [...(state.subagents ?? []), { id: "a" + Date.now().toString(36), name: String(data.get("name") ?? ""), description: String(data.get("description") ?? ""), text: String(data.get("text") ?? "") }];
+    try { await call("PUT", "/api/subagents", { subagents }); toast("已保存子代理"); }
     catch (error) { toast(error.message); }
     await refresh(true);
     return;

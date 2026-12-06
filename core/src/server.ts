@@ -35,7 +35,7 @@ import { normalizeParamRule, type ParamRule } from "./param-rules.ts";
 import { mcpForAgent, normalizeMcp } from "./mcp-library.ts";
 import type { SavedMcp } from "./types.ts";
 import { instructionText, withChatInstruction, withMessagesInstruction, withResponsesInstruction } from "./instructions.ts";
-import type { Instruction, Skill } from "./types.ts";
+import type { Instruction, Skill, Subagent } from "./types.ts";
 import { TaskBook, type Task } from "./tasks.ts";
 import { sessionToken } from "./gateway-chat.ts";
 import { chatgptStatus, gatewayBase, prepareLauncher, restartChatgpt } from "./chatgpt.ts";
@@ -378,6 +378,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
         prefs: store.allPrefs(),
         instructions: store.instructions(),
         skills: store.skills(),
+        subagents: store.subagents(),
         mcpServers: store.mcps(),
         pools: store.pools().map(p => ({ ...p, live: liveMembers(store, p) })),
         profiles: store.profiles().map(p => ({ id: p.id, name: p.name, agents: p.bindings.length })),
@@ -1179,6 +1180,42 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
         if (ids.length > 8) { json(res, 400, { error: "一个 agent 最多附加 8 个技能" }); return; }
       }
       json(res, 200, store.setPrefs(id, { skillIds: ids }));
+      return;
+    }
+    if (path === "/api/subagents" && method === "PUT") {
+      if (!Array.isArray(body.subagents)) { json(res, 400, { error: "子代理需要是列表" }); return; }
+      const subagents: Subagent[] = [];
+      for (const item of body.subagents) {
+        if (!item || typeof item !== "object") { json(res, 400, { error: "子代理无效" }); return; }
+        const name = String((item as { name?: unknown }).name ?? "").trim();
+        const description = String((item as { description?: unknown }).description ?? "").trim();
+        const text = String((item as { text?: unknown }).text ?? "").trim();
+        const id = String((item as { id?: unknown }).id ?? "a" + (subagents.length + 1)).replace(/[^a-z0-9-]/gi, "").slice(0, 40) || "a" + (subagents.length + 1);
+        if (!name || !description || text.length < 1 || name.length > 40 || description.length > 200 || text.length > 8000) {
+          json(res, 400, { error: "子代理需要名称和用途，正文最多 8000 字" });
+          return;
+        }
+        if (subagents.some(saved => saved.id === id)) { json(res, 400, { error: "子代理编号重复" }); return; }
+        subagents.push({ id, name, description, text });
+        if (subagents.length > 20) { json(res, 400, { error: "最多 20 个子代理" }); return; }
+      }
+      store.saveSubagents(subagents);
+      json(res, 200, { subagents });
+      return;
+    }
+    const subagentPick = /^\/api\/bindings\/([a-z0-9-]+)\/subagents$/.exec(path);
+    if (subagentPick && method === "PUT") {
+      const id = subagentPick[1] ?? "";
+      if (!Array.isArray(body.ids)) { json(res, 400, { error: "子代理需要是列表" }); return; }
+      const known = new Set(store.subagents().map(item => item.id));
+      const ids: string[] = [];
+      for (const item of body.ids) {
+        const subagentId = String(item ?? "").trim();
+        if (!known.has(subagentId)) { json(res, 400, { error: "没有这个子代理" }); return; }
+        if (!ids.includes(subagentId)) ids.push(subagentId);
+        if (ids.length > 8) { json(res, 400, { error: "一个 agent 最多附加 8 个子代理" }); return; }
+      }
+      json(res, 200, store.setPrefs(id, { subagentIds: ids }));
       return;
     }
     if (path === "/api/model-map" && method === "PUT") {

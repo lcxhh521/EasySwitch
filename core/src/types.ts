@@ -67,7 +67,7 @@ export interface Profile {
   id: string;
   name: string;
   bindings: HarnessBinding[];
-  prefs: Record<string, { effort?: string; tiers?: Record<string, string>; instructionId?: string; skillIds?: string[]; mcpIds?: string[] }>;
+  prefs: Record<string, { effort?: string; tiers?: Record<string, string>; instructionId?: string; skillIds?: string[]; subagentIds?: string[]; mcpIds?: string[] }>;
   createdAt: string;
 }
 
@@ -174,6 +174,14 @@ export interface MaskRule {
 export interface Instruction {
   id: string;
   name: string;
+  text: string;
+}
+
+/** A role description carried only by augmented requests. It is not installed into an agent directory. */
+export interface Subagent {
+  id: string;
+  name: string;
+  description: string;
   text: string;
 }
 
