@@ -9,6 +9,7 @@ import { sessionFromHeaders } from "./session-id.ts";
 import { augmentedPreface, withChatInstruction } from "./instructions.ts";
 import { clientModelOf } from "./model-map.ts";
 import { ThinkFilter, applyThinkMessage, finishVisibleChunk, prepareVisibleDelta, thinkModeOf } from "./think.ts";
+import { requestPreface } from "./hooks.ts";
 import { outboundProxy } from "./proxy-fetch.ts";
 import { quirksFor, reasoningDelta, reasoningMemory, shapeChat } from "./quirks.ts";
 import type { GatewayLogEntry } from "./types.ts";
@@ -80,9 +81,15 @@ export async function handleGemini(req: IncomingMessage, res: ServerResponse, ma
   applyThinking(chat, deps.store, harness, undefined, provider, quirks);
   shapeChat(chat, { quirks });
   const abort = new AbortController();
+  const hooked = requestPreface(deps.store, harness, body);
+  if (hooked.block) {
+    geminiError(res, 400, `请求被钩子「${hooked.block}」拦住，没有发出`, "INVALID_ARGUMENT");
+    finish(400, "hook");
+    return;
+  }
   res.on("close", () => abort.abort());
   const { response: upstream, keyId, keyNote } = await withKey(deps.store, deps.secrets, provider, (apiKey, picked) =>
-    sendChat(provider, apiKey, withChatInstruction(chat, augmentedPreface(deps.store, harness)), abort.signal, outboundProxy(provider, picked), deps.store.settings().mask, deps.store.settings().paramRules));
+    sendChat(provider, apiKey, withChatInstruction(chat, hooked.text), abort.signal, outboundProxy(provider, picked), deps.store.settings().mask, deps.store.settings().paramRules));
   if (upstream instanceof Error) {
     geminiError(res, 502, `upstream unreachable: ${upstream.message}`, "UNAVAILABLE");
     finish(502, "unreachable");

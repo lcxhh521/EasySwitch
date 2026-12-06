@@ -888,6 +888,29 @@ function subagentCard() {
     </div>`;
 }
 
+function hookCard() {
+  const items = state.hooks ?? [];
+  const checks = (id, label) => {
+    if (!items.length) return "";
+    const on = new Set(state.prefs?.[id]?.hookIds ?? []);
+    const boxes = items.map(item => `<label class="hint"><input type="checkbox" data-hook="${esc(id)}" value="${esc(item.id)}" ${on.has(item.id) ? "checked" : ""}> ${esc(item.name)}</label>`).join(" ");
+    return `<div class="hint">${esc(label)}：${boxes}</div>`;
+  };
+  const rows = items.map(item => `<div class="row"><div class="grow"><div class="title">${esc(item.name)}</div><div class="sub">${esc(item.action === "block" ? "拦住" : "加说明")} · ${esc(item.match)}</div></div><button class="btn secondary" type="button" data-hook-del="${esc(item.id)}">删除</button></div>`).join("");
+  return `<div class="section-head"><h2>钩子</h2><span class="aside">只看用户原文。命中后拦住，或在发往外接来源的请求前加说明。不写 agent 的配置，原生原样转发不经过这里</span></div>
+    <div class="card" style="padding:16px 18px">
+      <form class="form" data-hook-form>
+        <div class="field"><label>名称</label><input type="text" name="name" required maxlength="40"></div>
+        <div class="field"><label>用户原文包含</label><input type="text" name="match" required minlength="2" maxlength="80"></div>
+        <div class="field"><label>怎么做</label><select name="action"><option value="note">加一句说明</option><option value="block">拦住，不发出</option></select></div>
+        <div class="field"><label>说明</label><textarea name="note" rows="2"></textarea></div>
+        <div class="controls"><button class="btn secondary" type="submit">保存一个钩子</button></div>
+      </form>
+      ${checks("codex", "ChatGPT")}${checks("claude", "Claude Code")}
+      ${rows}
+    </div>`;
+}
+
 function skillCard() {
   const items = state.skills ?? [];
   const checks = (id, label) => {
@@ -981,6 +1004,7 @@ function renderProviders() {
     ${instructionCard()}
     ${skillCard()}
     ${subagentCard()}
+    ${hookCard()}
     ${modelMapCard()}
     ${thinkCard()}
     ${mcpCard()}
@@ -1766,6 +1790,17 @@ document.addEventListener("change", async e => {
     await refresh(true);
     return;
   }
+  const hook = e.target.closest?.("[data-hook]");
+  if (hook) {
+    const agent = hook.dataset.hook;
+    const ids = [...document.querySelectorAll(`[data-hook="${agent}"]:checked`)].map(el => el.value);
+    try {
+      await call("PUT", `/api/bindings/${agent}/hooks`, { ids });
+      toast(ids.length ? "这些钩子会检查这个 agent 发往外接来源的请求" : "已不再使用钩子");
+    } catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
   const subagent = e.target.closest?.("[data-subagent]");
   if (subagent) {
     const agent = subagent.dataset.subagent;
@@ -1846,6 +1881,14 @@ document.addEventListener("click", async e => {
   if (mcpDel) {
     const servers = (state.mcpServers ?? []).filter(item => item.id !== mcpDel.dataset.mcpDel);
     try { await call("PUT", "/api/mcp-servers", { servers }); toast("已删除 MCP 服务器"); }
+    catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
+  const hookDel = t.closest("[data-hook-del]");
+  if (hookDel) {
+    const hooks = (state.hooks ?? []).filter(item => item.id !== hookDel.dataset.hookDel);
+    try { await call("PUT", "/api/hooks", { hooks }); toast("已删除钩子"); }
     catch (error) { toast(error.message); }
     await refresh(true);
     return;
@@ -2247,6 +2290,16 @@ document.addEventListener("submit", async e => {
       return { from: parts[0] ?? "", to: parts[1] ?? "" };
     });
     try { await call("PUT", "/api/model-map", { maps }); toast(maps.length ? "模型映射已保存" : "已清空模型映射"); }
+    catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
+  const hookForm = e.target.closest?.("form[data-hook-form]");
+  if (hookForm) {
+    e.preventDefault();
+    const data = new FormData(hookForm);
+    const hooks = [...(state.hooks ?? []), { id: "h" + Date.now().toString(36), name: String(data.get("name") ?? ""), match: String(data.get("match") ?? ""), action: String(data.get("action") ?? "note") === "block" ? "block" : "note", note: String(data.get("note") ?? "") }];
+    try { await call("PUT", "/api/hooks", { hooks }); toast("已保存钩子"); }
     catch (error) { toast(error.message); }
     await refresh(true);
     return;

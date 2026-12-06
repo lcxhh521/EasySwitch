@@ -39,7 +39,7 @@ import type { ClientAccess } from "./types.ts";
 import { mcpForAgent, normalizeMcp } from "./mcp-library.ts";
 import type { SavedMcp } from "./types.ts";
 import { instructionText, withChatInstruction, withMessagesInstruction, withResponsesInstruction } from "./instructions.ts";
-import type { Instruction, Skill, Subagent } from "./types.ts";
+import type { Instruction, RequestHook, Skill, Subagent } from "./types.ts";
 import { TaskBook, type Task } from "./tasks.ts";
 import { sessionToken } from "./gateway-chat.ts";
 import { chatgptStatus, gatewayBase, prepareLauncher, restartChatgpt } from "./chatgpt.ts";
@@ -416,6 +416,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
         instructions: store.instructions(),
         skills: store.skills(),
         subagents: store.subagents(),
+        hooks: store.hooks(),
         mcpServers: store.mcps(),
         pools: store.pools().map(p => ({ ...p, live: liveMembers(store, p) })),
         profiles: store.profiles().map(p => ({ id: p.id, name: p.name, agents: p.bindings.length })),
@@ -1299,6 +1300,41 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
         if (ids.length > 8) { json(res, 400, { error: "一个 agent 最多附加 8 个子代理" }); return; }
       }
       json(res, 200, store.setPrefs(id, { subagentIds: ids }));
+      return;
+    }
+    if (path === "/api/hooks" && method === "PUT") {
+      if (!Array.isArray(body.hooks)) { json(res, 400, { error: "钩子需要是列表" }); return; }
+      const hooks: RequestHook[] = [];
+      for (const item of body.hooks) {
+        if (!item || typeof item !== "object") { json(res, 400, { error: "钩子无效" }); return; }
+        const name = String((item as { name?: unknown }).name ?? "").trim();
+        const match = String((item as { match?: unknown }).match ?? "").trim();
+        const action = (item as { action?: unknown }).action === "block" ? "block" : "note";
+        const note = String((item as { note?: unknown }).note ?? "").trim();
+        const id = String((item as { id?: unknown }).id ?? "h" + (hooks.length + 1)).replace(/[^a-z0-9]/gi, "").slice(0, 40) || "h" + (hooks.length + 1);
+        if (!name || name.length > 40 || match.length < 2 || match.length > 80 || note.length > 500) { json(res, 400, { error: "钩子需要名称，匹配文字 2 到 80 个字符" }); return; }
+        if (action === "note" && !note) { json(res, 400, { error: "加说明的钩子需要说明文字" }); return; }
+        if (hooks.some(saved => saved.id === id)) { json(res, 400, { error: "钩子编号重复" }); return; }
+        hooks.push({ id, name, match, action, ...(note ? { note } : {}) });
+        if (hooks.length > 20) { json(res, 400, { error: "最多 20 个钩子" }); return; }
+      }
+      store.saveHooks(hooks);
+      json(res, 200, { hooks });
+      return;
+    }
+    const hookPick = /^\/api\/bindings\/([a-z0-9-]+)\/hooks$/.exec(path);
+    if (hookPick && method === "PUT") {
+      const id = hookPick[1] ?? "";
+      if (!Array.isArray(body.ids)) { json(res, 400, { error: "钩子需要是列表" }); return; }
+      const known = new Set(store.hooks().map(item => item.id));
+      const ids: string[] = [];
+      for (const item of body.ids) {
+        const hookId = String(item ?? "").trim();
+        if (!known.has(hookId)) { json(res, 400, { error: "没有这个钩子" }); return; }
+        if (!ids.includes(hookId)) ids.push(hookId);
+        if (ids.length > 8) { json(res, 400, { error: "一个 agent 最多附加 8 个钩子" }); return; }
+      }
+      json(res, 200, store.setPrefs(id, { hookIds: ids }));
       return;
     }
     if (path === "/api/model-map" && method === "PUT") {

@@ -11,6 +11,7 @@ import { augmentedPreface, withMessagesInstruction } from "./instructions.ts";
 import { clientModelOf, relayMapped } from "./model-map.ts";
 import { ThinkFilter, applyThinkMessage, finishVisibleChunk, prepareVisibleDelta, thinkModeOf } from "./think.ts";
 import { applyParamRules } from "./param-rules.ts";
+import { hookEffect, hooksFor, userText } from "./hooks.ts";
 import { outboundProxy, proxyFetch } from "./proxy-fetch.ts";
 import { maskBlockedResponse, maskText, restoreResponse } from "./mask.ts";
 import { quirksFor, reasoningDelta, reasoningMemory, shapeChat, upstreamModelId } from "./quirks.ts";
@@ -66,6 +67,7 @@ export async function handleMessages(req: IncomingMessage, res: ServerResponse, 
     anthropicError(res, 404, "not_found_error", `EasySwitch has no provider for model "${exposed}". Expected "<provider>/<model>".`);
     return;
   }
+  const effect = hookEffect(hooksFor(deps.store, agentOf(req.headers.authorization, "claude")), userText(body));
   const { provider, model } = resolved;
   const route = provider.messagesRoute ?? "chat-translate";
   const finish = (status: number, note?: string, extra: Partial<GatewayLogEntry> = {}) =>
@@ -76,6 +78,12 @@ export async function handleMessages(req: IncomingMessage, res: ServerResponse, 
       status, ms: Math.round(performance.now() - started), ...(note ? { note } : {}), ...extra,
     });
   const abort = new AbortController();
+  if (effect.block) {
+    anthropicError(res, 400, "invalid_request_error", `请求被钩子「${effect.block}」拦住，没有发出`);
+    finish(400, "hook");
+    return;
+  }
+  if (effect.note) body = withMessagesInstruction(body, effect.note);
   res.on("close", () => abort.abort());
 
   if (route === "anthropic-native") {

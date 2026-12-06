@@ -5,6 +5,7 @@ import { sessionFromHeaders } from "./session-id.ts";
 import { augmentedPreface, withChatInstruction } from "./instructions.ts";
 import { clientModelOf, restoreModel } from "./model-map.ts";
 import { ThinkFilter, applyThinkMessage, finishVisibleChunk, prepareVisibleDelta, thinkModeOf } from "./think.ts";
+import { requestPreface } from "./hooks.ts";
 import { outboundProxy } from "./proxy-fetch.ts";
 import { quirksFor, reasoningDelta, reasoningMemory, shapeChat } from "./quirks.ts";
 import { applyThinking } from "./gateway.ts";
@@ -102,9 +103,15 @@ export async function handleChatCompletions(req: IncomingMessage, res: ServerRes
   if (stream && provider.streamUsage && !(chat as unknown as Json).stream_options) chat.stream_options = { include_usage: true };
 
   const abort = new AbortController();
+  const hooked = requestPreface(deps.store, harness, body);
+  if (hooked.block) {
+    sendJson(res, 400, openaiError(`请求被钩子「${hooked.block}」拦住，没有发出`, "invalid_request_error"));
+    finish(400, "hook");
+    return;
+  }
   res.on("close", () => abort.abort());
   const { response: upstream, keyId, keyNote } = await withKey(deps.store, deps.secrets, provider, (apiKey, picked) =>
-    sendChat(provider, apiKey, withChatInstruction(chat, augmentedPreface(deps.store, harness)), abort.signal, outboundProxy(provider, picked), deps.store.settings().mask, deps.store.settings().paramRules));
+    sendChat(provider, apiKey, withChatInstruction(chat, hooked.text), abort.signal, outboundProxy(provider, picked), deps.store.settings().mask, deps.store.settings().paramRules));
   if (upstream instanceof Error) {
     sendJson(res, 502, openaiError(`upstream unreachable: ${upstream.message}`, "api_error"));
     finish(502, "unreachable");

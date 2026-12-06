@@ -67,7 +67,7 @@ export interface Profile {
   id: string;
   name: string;
   bindings: HarnessBinding[];
-  prefs: Record<string, { effort?: string; tiers?: Record<string, string>; instructionId?: string; skillIds?: string[]; subagentIds?: string[]; mcpIds?: string[] }>;
+  prefs: Record<string, { effort?: string; tiers?: Record<string, string>; instructionId?: string; skillIds?: string[]; subagentIds?: string[]; hookIds?: string[]; mcpIds?: string[] }>;
   createdAt: string;
 }
 
@@ -175,6 +175,15 @@ export interface Instruction {
   id: string;
   name: string;
   text: string;
+}
+
+/** A conditional check on user text. It is not written into an agent directory. */
+export interface RequestHook {
+  id: string;
+  name: string;
+  match: string;
+  action: "block" | "note";
+  note?: string;
 }
 
 /** A role description carried only by augmented requests. It is not installed into an agent directory. */

@@ -4,6 +4,7 @@ import { sessionFromHeaders } from "./session-id.ts";
 import { augmentedPreface, withChatInstruction, withResponsesInstruction } from "./instructions.ts";
 import { clientModelOf, relayMapped } from "./model-map.ts";
 import { ThinkFilter, finishVisibleChunk, prepareVisibleDelta, thinkModeOf } from "./think.ts";
+import { requestPreface } from "./hooks.ts";
 import { outboundProxy } from "./proxy-fetch.ts";
 import { applyEffort, quirksFor, reasoningMemory, shapeChat, upstreamModelId, type Quirks } from "./quirks.ts";
 import { agentOf } from "./gateway-chat.ts";
@@ -96,6 +97,12 @@ export async function handleResponses(req: IncomingMessage, res: ServerResponse,
     });
 
   const abort = new AbortController();
+  const hooked = requestPreface(deps.store, agentOf(req.headers.authorization, "codex"), body);
+  if (hooked.block) {
+    sendJson(res, 400, errorBody(`请求被钩子「${hooked.block}」拦住，没有发出`));
+    finish(400, "hook");
+    return;
+  }
   res.on("close", () => abort.abort());
 
   if (provider.route === "responses-native") {
@@ -106,7 +113,7 @@ export async function handleResponses(req: IncomingMessage, res: ServerResponse,
     const saved = deps.store.prefs(agentOf(req.headers.authorization, "codex")).effort;
     if (saved && modelEfforts(provider, model).includes(saved)) forwarded.reasoning = { ...((body.reasoning as Json | undefined) ?? {}), effort: saved };
     const { response: upstream, keyId, keyNote } = await withKey(deps.store, deps.secrets, provider, (apiKey, picked) =>
-      sendResponses(provider, apiKey, withResponsesInstruction(forwarded, augmentedPreface(deps.store, agentOf(req.headers.authorization, "codex"))), String(req.headers.accept ?? "text/event-stream"), abort.signal, outboundProxy(provider, picked), deps.store.settings().mask, deps.store.settings().paramRules));
+      sendResponses(provider, apiKey, withResponsesInstruction(forwarded, hooked.text), String(req.headers.accept ?? "text/event-stream"), abort.signal, outboundProxy(provider, picked), deps.store.settings().mask, deps.store.settings().paramRules));
     if (upstream instanceof Error) {
       sendJson(res, 502, errorBody(`upstream unreachable: ${upstream.message}`));
       finish(502, "unreachable");
@@ -132,7 +139,7 @@ export async function handleResponses(req: IncomingMessage, res: ServerResponse,
     ...(typeof body.prompt_cache_key === "string" ? { cacheKey: body.prompt_cache_key } : {}),
   });
   const { response: upstream, keyId, keyNote } = await withKey(deps.store, deps.secrets, provider, (apiKey, picked) =>
-    sendChat(provider, apiKey, withChatInstruction(chat, augmentedPreface(deps.store, agentOf(req.headers.authorization, "codex"))), abort.signal, outboundProxy(provider, picked), deps.store.settings().mask, deps.store.settings().paramRules));
+    sendChat(provider, apiKey, withChatInstruction(chat, hooked.text), abort.signal, outboundProxy(provider, picked), deps.store.settings().mask, deps.store.settings().paramRules));
   const droppedList = [...new Set(dropped)];
   const note = undefined;
   if (upstream instanceof Error) {

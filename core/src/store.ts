@@ -5,7 +5,7 @@ import { dataDir } from "./paths.ts";
 import type { SiwcAccount, SiwcStorage } from "./siwc.ts";
 import { catalogModels, type CatalogModel } from "./catalog.ts";
 import type { Profile } from "./types.ts";
-import type { Account, AccountSettings, ClientAccess, DisplaySettings, HarnessBinding, Instruction, Pool, Provider, SavedMcp, Settings, Skill, Subagent } from "./types.ts";
+import type { Account, AccountSettings, ClientAccess, DisplaySettings, HarnessBinding, Instruction, Pool, Provider, RequestHook, SavedMcp, Settings, Skill, Subagent } from "./types.ts";
 
 interface StateFile {
   version: 1;
@@ -23,6 +23,7 @@ interface StateFile {
   instructions?: Instruction[];
   skills?: Skill[];
   subagents?: Subagent[];
+  hooks?: RequestHook[];
   mcpServers?: SavedMcp[];
   clients?: ClientAccess[];
   /** Per agent, apart from its main model: thinking level and the other models it runs (sub-agent, small tasks). */
@@ -39,6 +40,8 @@ export interface AgentPrefs {
   skillIds?: string[];
   /** Saved subagent roles added to this agent's augmented requests. */
   subagentIds?: string[];
+  /** Conditional hooks for this agent's augmented requests. */
+  hookIds?: string[];
   /** Saved MCP servers attached to this agent's augmented launch. */
   mcpIds?: string[];
 }
@@ -263,13 +266,14 @@ export class Store {
   }
 
   /** Changes one agent's preferences. `effort: ""` clears the level; a tier set to `""` clears that tier. */
-  setPrefs(agent: string, patch: { effort?: string; tiers?: Record<string, string>; instructionId?: string; skillIds?: string[]; subagentIds?: string[]; mcpIds?: string[] }): AgentPrefs {
+  setPrefs(agent: string, patch: { effort?: string; tiers?: Record<string, string>; instructionId?: string; skillIds?: string[]; subagentIds?: string[]; hookIds?: string[]; mcpIds?: string[] }): AgentPrefs {
     const cur = this.prefs(agent);
     const next: AgentPrefs = { ...cur };
     if (patch.effort !== undefined) { if (patch.effort) next.effort = patch.effort; else delete next.effort; }
     if (patch.instructionId !== undefined) { if (patch.instructionId) next.instructionId = patch.instructionId; else delete next.instructionId; }
     if (patch.skillIds !== undefined) { if (patch.skillIds.length) next.skillIds = patch.skillIds; else delete next.skillIds; }
     if (patch.subagentIds !== undefined) { if (patch.subagentIds.length) next.subagentIds = patch.subagentIds; else delete next.subagentIds; }
+    if (patch.hookIds !== undefined) { if (patch.hookIds.length) next.hookIds = patch.hookIds; else delete next.hookIds; }
     if (patch.mcpIds !== undefined) { if (patch.mcpIds.length) next.mcpIds = patch.mcpIds; else delete next.mcpIds; }
     if (patch.tiers) {
       const tiers = { ...(cur.tiers ?? {}) };
@@ -288,6 +292,22 @@ export class Store {
 
   saveInstructions(list: Instruction[]): void {
     this.state.instructions = structuredClone(list);
+    this.save();
+  }
+
+  hooks(): RequestHook[] {
+    return structuredClone(this.state.hooks ?? []);
+  }
+
+  saveHooks(list: RequestHook[]): void {
+    const ids = new Set(list.map(item => item.id));
+    this.state.hooks = structuredClone(list);
+    for (const [agent, prefs] of Object.entries(this.state.prefs ?? {})) {
+      if (!prefs.hookIds) continue;
+      prefs.hookIds = prefs.hookIds.filter(id => ids.has(id));
+      if (!prefs.hookIds.length) delete prefs.hookIds;
+      if (!Object.keys(prefs).length) delete this.state.prefs?.[agent];
+    }
     this.save();
   }
 
