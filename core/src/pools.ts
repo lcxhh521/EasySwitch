@@ -10,8 +10,10 @@ import type { Pool } from "./types.ts";
  * member chosen by the pool's strategy, and when that member fails before answering (it is down,
  * out of quota, or refuses the key) the next member is tried, so the agent never notices.
  *
- *   order   the first member that works; the others are the fallback
- *   rotate  members take turns, spreading the load (and the quota)
+ *   order    the first member that works; the others are the fallback
+ *   rotate   members take turns, spreading the load (and the quota)
+ *   fastest  the lowest recent successful latency goes first; a member with
+ *            no successful sample yet stays after the ones that have one
  *
  * A member that has just failed rests for a minute and is tried last until then.
  */
@@ -20,6 +22,8 @@ export const POOL_PREFIX = "pool/";
 const REST_MS = 60_000;
 const resting = new Map<string, number>();
 const turns = new Map<string, number>();
+const SPEED_SAMPLES = 8;
+const speeds = new Map<string, number[]>();
 
 export function isPoolName(name: string): boolean {
   return name.startsWith(POOL_PREFIX);
@@ -46,14 +50,36 @@ export function poolMembers(store: Store, name: string): string[] | undefined {
     const at = turn % members.length;
     members = [...members.slice(at), ...members.slice(0, at)];
   }
+  if (pool.strategy === "fastest" && members.length > 1) {
+    const speedOf = (member: string): number => {
+      const samples = speeds.get(member);
+      if (!samples?.length) return Number.POSITIVE_INFINITY;
+      return samples.reduce((sum, ms) => sum + ms, 0) / samples.length;
+    };
+    members = [...members].sort((a, b) => {
+      const left = speedOf(a);
+      const right = speedOf(b);
+      return left === right ? 0 : left - right;
+    });
+  }
   const now = Date.now();
   const fresh = members.filter(m => (resting.get(m) ?? 0) <= now);
   return [...fresh, ...members.filter(m => (resting.get(m) ?? 0) > now)];
 }
 
-/** Forget which members are resting (tests, and a "try everything again" for the future). */
+/** Forget which members are resting, and the latency samples used by "fastest". */
 export function clearRest(): void {
   resting.clear();
+  speeds.clear();
+}
+
+/** Remember one successful pool attempt. Failures are not samples. */
+export function recordSpeed(member: string, ms: number): void {
+  if (!member.includes("/") || !Number.isFinite(ms) || ms < 0) return;
+  const samples = speeds.get(member) ?? [];
+  samples.push(ms);
+  while (samples.length > SPEED_SAMPLES) samples.shift();
+  speeds.set(member, samples);
 }
 
 export function markFailed(member: string): void {

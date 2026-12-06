@@ -26,7 +26,7 @@ import { nativeModels } from "./claude-native.ts";
 import { isMimoFree } from "./mimo-free.ts";
 import { discoverEfforts } from "./efforts.ts";
 import { levelsForAgentAndModel, modelEfforts } from "./model-efforts.ts";
-import { liveMembers, modelOfBody, poolEfforts, poolOf, runWithPool, withModel } from "./pools.ts";
+import { liveMembers, modelOfBody, poolEfforts, poolOf, recordSpeed, runWithPool, withModel } from "./pools.ts";
 import { TaskBook, type Task } from "./tasks.ts";
 import { sessionToken } from "./gateway-chat.ts";
 import { chatgptStatus, gatewayBase, prepareLauncher, restartChatgpt } from "./chatgpt.ts";
@@ -129,6 +129,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
     priceEntry(store, entry);
     log.unshift(entry);
     log.length = Math.min(log.length, 100);
+    if (entry.pool && entry.status < 400) recordSpeed(entry.model, entry.ms);
     ledger?.append(entry);
     console.log(`[gateway] ${entry.status} ${entry.route} ${entry.model} ${entry.ms}ms${entry.note ? ` (${entry.note})` : ""}`);
   };
@@ -431,9 +432,9 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       json(res, 200, { pools: store.pools().map(p => ({ ...p, live: liveMembers(store, p), efforts: poolEfforts(store, p) })) });
       return;
     }
-    const poolBody = (): { name: string; strategy: "order" | "rotate"; members: string[] } | string => {
+    const poolBody = (): { name: string; strategy: "order" | "rotate" | "fastest"; members: string[] } | string => {
       const name = String(body.name ?? "").trim();
-      const strategy = body.strategy === "rotate" ? "rotate" : "order";
+      const strategy = body.strategy === "rotate" ? "rotate" : body.strategy === "fastest" ? "fastest" : "order";
       const have = new Set(store.catalog().filter(m => m.providerId !== "pool").map(m => `${m.providerId}/${m.model}`));
       const members = [...new Set(((body.members as unknown[]) ?? []).map(String))].filter(m => have.has(m));
       if (!name) return "给这个池取个名字";
