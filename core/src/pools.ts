@@ -110,7 +110,7 @@ function materialize(member: string, requested?: string): string | undefined {
   return member.slice(0, -2) + "/" + requested;
 }
 
-export function poolChoice(store: Store, name: string, sessionId?: string, requested?: string, stack: string[] = []): PoolChoice | undefined {
+export function poolChoice(store: Store, name: string, sessionId?: string, requested?: string, stack: string[] = [], intentMember?: string): PoolChoice | undefined {
   const pool = poolOf(store, name);
   if (!pool || stack.includes(pool.id)) return undefined;
   let members = liveMembers(store, pool);
@@ -165,6 +165,7 @@ export function poolChoice(store: Store, name: string, sessionId?: string, reque
   const preferred = members[0];
   let reason = strategyReason(pool.strategy);
   let pinned: string | undefined;
+  let fromIntent = false;
   if (sessionId) {
     pinned = sticky.get(name + "\n" + sessionId);
     if (pinned && members.includes(pinned)) {
@@ -172,11 +173,19 @@ export function poolChoice(store: Store, name: string, sessionId?: string, reque
       reason = "这个会话继续用刚才成功的来源";
     }
   }
+  if (intentMember && members.includes(intentMember)) {
+    members = [intentMember, ...members.filter(member => member !== intentMember)];
+    pinned = intentMember;
+    fromIntent = true;
+    reason = "按你写的意图，先试对应的来源";
+  }
   const now = Date.now();
   const fresh = members.filter(m => (resting.get(m) ?? 0) <= now);
   const ordered = [...fresh, ...members.filter(m => (resting.get(m) ?? 0) > now)];
   if (ordered[0] && ordered[0] !== members[0]) {
-    reason = pinned && members[0] === pinned
+    reason = fromIntent && members[0] === intentMember
+      ? "按你写的意图选的来源正在休息，先试下一个"
+      : pinned && members[0] === pinned
       ? "刚才的来源正在休息，先试下一个"
       : strategyReason(pool.strategy) + "；排在最前的正在休息，先试下一个";
   } else if (preferred && ordered[0] && ordered[0] !== preferred && !(pinned && ordered[0] === pinned)) {
@@ -352,8 +361,9 @@ export async function runWithPool(
   attempt: (res: ServerResponse, member: string | undefined, ctx?: PoolContext) => Promise<void>,
   sessionId?: string,
   requested?: string,
+  intentMember?: string,
 ): Promise<void> {
-  const choice = exposed ? poolChoice(store, exposed, sessionId, requested) : undefined;
+  const choice = exposed ? poolChoice(store, exposed, sessionId, requested, [], intentMember) : undefined;
   const members = choice?.members;
   if (!members?.length) { await attempt(res, undefined); return; }
   for (let i = 0; i < members.length; i++) {

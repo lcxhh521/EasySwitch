@@ -82,6 +82,8 @@ export interface Pool {
   weights?: Record<string, number>;
   /** Weekly token budget the user set for the "pace" strategy. This is not a provider quota. */
   pace?: Record<string, number>;
+  /** A saved model reads the latest user message and names which member to try first. */
+  intent?: { judge: string; rules: Array<{ text: string; member: string }> };
   /** One-star model name pattern, such as claude-*. Empty means the pool is only addressed as pool/<id>. */
   pattern?: string;
   /** Model names this pool claims alone. Each item is exact or has one star, and beats other pools' patterns. */

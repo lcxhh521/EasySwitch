@@ -21,7 +21,9 @@ import { AGENTS, detectAgents, type DetectedAgent } from "./agents.ts";
 import { commandLine, effortsOf, hasLauncher, LAUNCHERS, materialize, newSessionDir, runHeadless, type LaunchSpec } from "./agent-launch.ts";
 import { catalogModels } from "./catalog.ts";
 import { accessToken, apiBase, beginCodexSignIn, beginCopilotSignIn, beginSignIn, codexBase, copilotDefaultBase, copilotHeaders, listCopilotModels, listModels as listPlanModels, signOut, type SiwcAccount } from "./siwc.ts";
-import { setPlanToken } from "./keypool.ts";
+import { pickKey, setPlanToken } from "./keypool.ts";
+import { sendChat } from "./upstream-chat.ts";
+import { intentChoice, textOfChat } from "./intent.ts";
 import { nativeModels } from "./claude-native.ts";
 import { isMimoFree } from "./mimo-free.ts";
 import { discoverEfforts } from "./efforts.ts";
@@ -155,7 +157,23 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
     if (otlp) void exportOtlp(otlp, entry);
     console.log(`[gateway] ${entry.status} ${entry.route} ${entry.model} ${entry.ms}ms${entry.note ? ` (${entry.note})` : ""}`);
   };
+  async function askIntent(judge: string, prompt: string): Promise<string | undefined> {
+    const slash = judge.indexOf("/");
+    if (slash <= 0) return undefined;
+    const provider = store.provider(judge.slice(0, slash));
+    const model = judge.slice(slash + 1);
+    if (!provider || !model || model.includes("/")) return undefined;
+    try {
+      const picked = await pickKey(secrets, provider);
+      const result = await sendChat(provider, picked.apiKey, { model, stream: false, messages: [{ role: "user", content: prompt }], max_tokens: 16 }, AbortSignal.timeout(8000));
+      if (result instanceof Error || !result.ok) return undefined;
+      return textOfChat(await result.text());
+    } catch {
+      return undefined;
+    }
+  }
   function admitClient(req: IncomingMessage, res: ServerResponse): { name?: string } | undefined {
+
     const raw = req.headers["x-easyswitch-client"];
     const token = (Array.isArray(raw) ? raw[0] : raw)?.trim();
     if (!token) return {};
@@ -491,7 +509,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       json(res, 200, { pools: store.pools().map(p => ({ ...p, live: liveMembers(store, p), efforts: poolEfforts(store, p) })) });
       return;
     }
-    const poolBody = (): { name: string; strategy: "order" | "rotate" | "fastest" | "usage" | "week" | "weight" | "pace"; members: string[]; weights: Record<string, number>; pace: Record<string, number>; pattern: string; exclusive: string[] } | string => {
+    const poolBody = (): { name: string; strategy: "order" | "rotate" | "fastest" | "usage" | "week" | "weight" | "pace"; members: string[]; weights: Record<string, number>; pace: Record<string, number>; pattern: string; exclusive: string[]; intent?: { judge: string; rules: Array<{ text: string; member: string }> }; clearIntent: boolean } | string => {
       const name = String(body.name ?? "").trim();
       const strategy = body.strategy === "rotate" ? "rotate" : body.strategy === "fastest" ? "fastest" : body.strategy === "usage" ? "usage" : body.strategy === "week" ? "week" : body.strategy === "weight" ? "weight" : body.strategy === "pace" ? "pace" : "order";
       const have = new Set(store.catalog().filter(m => m.providerId !== "pool").map(m => `${m.providerId}/${m.model}`));
@@ -526,13 +544,36 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       }
       if (!name) return "给这个池取个名字";
       if (members.length < 2) return "一个池至少要有两个来源，才谈得上切换";
-      return { name, strategy, members, weights, pace, pattern, exclusive };
+      let intent: { judge: string; rules: Array<{ text: string; member: string }> } | undefined;
+      const clearIntent = body.intent === null;
+      if (body.intent && typeof body.intent === "object" && !Array.isArray(body.intent)) {
+        const judge = String((body.intent as { judge?: unknown }).judge ?? "").trim();
+        const slash = judge.indexOf("/");
+        const providerId = slash > 0 ? judge.slice(0, slash) : "";
+        const model = slash > 0 ? judge.slice(slash + 1) : "";
+        const rawRules = (body.intent as { rules?: unknown }).rules;
+        if (!providerId || !model || model.includes("/") || !store.provider(providerId)) return "意图判断模型需要是已经添加的来源/模型";
+        if (!Array.isArray(rawRules) || rawRules.length === 0) return "意图规则至少要有一条";
+        const rules: Array<{ text: string; member: string }> = [];
+        for (const item of rawRules) {
+          if (!item || typeof item !== "object") return "意图规则无效";
+          const text = String((item as { text?: unknown }).text ?? "").trim();
+          const member = String((item as { member?: unknown }).member ?? "").trim();
+          if (!text || text.length > 80 || /[\n\r]/.test(text)) return "每条意图用 1 到 80 个字描述";
+          if (!members.includes(member)) return "意图规则里的来源必须是这个池的成员";
+          rules.push({ text, member });
+          if (rules.length > 8) return "意图规则最多 8 条";
+        }
+        intent = { judge, rules };
+      }
+      return { name, strategy, members, weights, pace, pattern, exclusive, intent, clearIntent };
     };
     if (path === "/api/pools" && method === "POST") {
       const made = poolBody();
       if (typeof made === "string") { json(res, 400, { error: made }); return; }
       const id = slugify(made.name, store.pools().map(p => p.id));
-      const pool = { id, ...made, members: made.members.filter(m => m !== `pool/${id}`), pattern: made.pattern || undefined, exclusive: made.exclusive.length ? made.exclusive : undefined, pace: Object.keys(made.pace).length ? made.pace : undefined, createdAt: new Date().toISOString() };
+      const { clearIntent, ...fields } = made;
+      const pool = { id, ...fields, members: fields.members.filter(m => m !== `pool/${id}`), pattern: fields.pattern || undefined, exclusive: fields.exclusive.length ? fields.exclusive : undefined, pace: Object.keys(fields.pace).length ? fields.pace : undefined, intent: fields.intent, createdAt: new Date().toISOString() };
       if (pool.members.length < 2) { json(res, 400, { error: "一个池至少要有两个来源，才谈得上切换" }); return; }
       store.upsertPool(pool);
       json(res, 200, pool);
@@ -546,7 +587,8 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       if (method === "PUT") {
         const made = poolBody();
         if (typeof made === "string") { json(res, 400, { error: made }); return; }
-        const pool = { ...current, ...made, members: made.members.filter(m => m !== `pool/${current.id}`), pattern: made.pattern || undefined, exclusive: made.exclusive.length ? made.exclusive : undefined, pace: Object.keys(made.pace).length ? made.pace : undefined };
+        const { clearIntent, ...fields } = made;
+        const pool = { ...current, ...fields, members: fields.members.filter(m => m !== `pool/${current.id}`), pattern: fields.pattern || undefined, exclusive: fields.exclusive.length ? fields.exclusive : undefined, pace: Object.keys(fields.pace).length ? fields.pace : undefined, intent: clearIntent ? undefined : (fields.intent ?? current.intent) };
         if (pool.members.length < 2) { json(res, 400, { error: "一个池至少要有两个来源，才谈得上切换" }); return; }
         store.upsertPool(pool);
         json(res, 200, pool);
@@ -1525,7 +1567,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
         if (!admitted) return;
         const raw = mappedRaw(await readBody(req));
         const responsesRoute = routeModel(store, modelOfBody(raw));
-        await runWithPool(store, responsesRoute.exposed, res, (r, member, ctx) => handleResponses(req, r, member ? withModel(raw, member) : raw, { store, secrets, log: logFor(ctx, admitted.name) }), sessionFromHeaders(req.headers), responsesRoute.requested);
+        await runWithPool(store, responsesRoute.exposed, res, (r, member, ctx) => handleResponses(req, r, member ? withModel(raw, member) : raw, { store, secrets, log: logFor(ctx, admitted.name) }), sessionFromHeaders(req.headers), responsesRoute.requested, await intentChoice(store, responsesRoute.exposed, raw, askIntent));
         return;
       }
       if (path === "/mcp") {
@@ -1551,7 +1593,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
           const m = rewrite ? Object.assign([...geminiMatch], { index: geminiMatch.index, input: geminiMatch.input }) as unknown as RegExpExecArray : geminiMatch;
           if (rewrite) m[2] = `models/${encodeURIComponent(rewrite)}`;
           return handleGemini(req, r, m, raw, { store, secrets, log: logFor(ctx, admitted.name) });
-        }, sessionFromHeaders(req.headers), geminiRoute.requested);
+        }, sessionFromHeaders(req.headers), geminiRoute.requested, await intentChoice(store, geminiRoute.exposed, raw, askIntent));
         return;
       }
       if (req.method === "POST" && (path === "/v1/chat/completions" || path === "/chat/completions")) {
@@ -1559,7 +1601,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
         if (!admitted) return;
         const raw = mappedRaw(await readBody(req));
         const chatRoute = routeModel(store, modelOfBody(raw));
-        await runWithPool(store, chatRoute.exposed, res, (r, member, ctx) => handleChatCompletions(req, r, member ? withModel(raw, member) : raw, { store, secrets, log: logFor(ctx, admitted.name) }), sessionFromHeaders(req.headers), chatRoute.requested);
+        await runWithPool(store, chatRoute.exposed, res, (r, member, ctx) => handleChatCompletions(req, r, member ? withModel(raw, member) : raw, { store, secrets, log: logFor(ctx, admitted.name) }), sessionFromHeaders(req.headers), chatRoute.requested, await intentChoice(store, chatRoute.exposed, raw, askIntent));
         return;
       }
       if (req.method === "POST" && (path === "/v1/messages/count_tokens" || path === "/messages/count_tokens")) {
@@ -1571,7 +1613,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
         if (!admitted) return;
         const raw = mappedRaw(await readBody(req));
         const messagesRoute = routeModel(store, modelOfBody(raw));
-        await runWithPool(store, messagesRoute.exposed, res, (r, member, ctx) => handleMessages(req, r, member ? withModel(raw, member) : raw, { store, secrets, log: logFor(ctx, admitted.name) }), sessionFromHeaders(req.headers), messagesRoute.requested);
+        await runWithPool(store, messagesRoute.exposed, res, (r, member, ctx) => handleMessages(req, r, member ? withModel(raw, member) : raw, { store, secrets, log: logFor(ctx, admitted.name) }), sessionFromHeaders(req.headers), messagesRoute.requested, await intentChoice(store, messagesRoute.exposed, raw, askIntent));
         return;
       }
       if (req.method === "GET" && (path === "/v1/models" || path === "/models")) {
