@@ -849,6 +849,17 @@ function searchCard() {
     </form>`;
 }
 
+function imageCard() {
+  const on = state.settings?.imageGen === true;
+  const model = state.settings?.imageModel ?? "";
+  return `<div class="section-head"><h2>生图</h2><span class="aside">开启后，增强会话可以用已经添加的来源生成一张 PNG。不另存 Key。提示词不写入设置或调用记录，图片放在 EasySwitch 自己的数据目录</span></div>
+    <form class="card form" data-image-form style="padding:16px 18px">
+      <div class="row"><div class="grow"><div class="title">${on ? "已开启" : "未开启"}</div><div class="sub">${model ? esc(model) : "还没有选择模型"}</div></div><button class="btn secondary" type="button" data-image="${on ? "off" : "on"}">${on ? "关闭" : "开启"}</button></div>
+      <div class="field"><label>来源/模型</label><input type="text" name="model" value="${esc(model)}" placeholder="openai/gpt-image-1" autocomplete="off"></div>
+      <div class="controls"><button class="btn secondary" type="submit">保存生图模型</button></div>
+    </form>`;
+}
+
 function otlpCard() {
   const url = state.settings?.otlpUrl ?? "";
   return `<div class="section-head"><h2>用量导出</h2><span class="aside">每次调用结束后把模型、状态和 token 发到这个地址。不发送提示词、密钥和工具名</span></div>
@@ -1043,6 +1054,7 @@ function renderProviders() {
     ${clientCard()}
     ${otlpCard()}
     ${searchCard()}
+    ${imageCard()}
     ${wakeCard()}
     ${backupCard()}`;
 }
@@ -1916,6 +1928,13 @@ document.addEventListener("click", async e => {
     return;
   }
   if (t.closest("[data-client-hide]")) { shownClientToken = ""; render(); return; }
+  const imageToggle = t.closest("[data-image]");
+  if (imageToggle) {
+    try { await call("PUT", "/api/settings", { imageGen: imageToggle.dataset.image === "on" }); toast(imageToggle.dataset.image === "on" ? "已开启生图" : "已关闭生图"); }
+    catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
   const clientDel = t.closest("[data-client-del]");
   if (clientDel) {
     try { await call("DELETE", `/api/clients/${clientDel.dataset.clientDel}`); toast("已删除客户端"); }
@@ -2315,6 +2334,14 @@ document.addEventListener("submit", async e => {
     return;
   }
   const contextForm = e.target.closest?.("form[data-context-form]");
+  const imageForm = e.target.closest?.("form[data-image-form]");
+  if (imageForm) {
+    e.preventDefault();
+    try { await call("PUT", "/api/settings", { imageModel: String(new FormData(imageForm).get("model") ?? "").trim() }); toast("已保存生图模型"); }
+    catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
   if (contextForm) {
     e.preventDefault();
     const contextWindows = {};

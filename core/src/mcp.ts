@@ -4,6 +4,7 @@ import { catalogModels } from "./catalog.ts";
 import type { GatewayDeps } from "./gateway.ts";
 import type { RunResult } from "./agent-launch.ts";
 import { extractEndpoint, extractWeb, formatExtract, formatSearchHits, searchEndpoint, searchFailure, searchWeb, WEB_SEARCH_SECRET } from "./web-search.ts";
+import { generateImage, imageFailure, saveImage } from "./image-gen.ts";
 
 /**
  * EasySwitch as an MCP server (streamable HTTP, JSON-RPC over POST /mcp), so that
@@ -95,10 +96,35 @@ const WEB_EXTRACT_TOOL = {
   annotations: { readOnlyHint: true, openWorldHint: true },
 } as const;
 
-async function visibleTools(deps: McpDeps): Promise<ReadonlyArray<(typeof TOOLS)[number] | typeof WEB_SEARCH_TOOL | typeof WEB_EXTRACT_TOOL>> {
-  if (deps.store.settings().webSearch !== true) return TOOLS;
-  if (!(await deps.secrets.get(WEB_SEARCH_SECRET))) return TOOLS;
-  return [...TOOLS, WEB_SEARCH_TOOL, WEB_EXTRACT_TOOL];
+const IMAGE_TOOL = {
+  name: "generate_image",
+  description: "Generate one PNG with the image model selected in EasySwitch. The prompt is not stored. The file is saved in EasySwitch's own data directory.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      prompt: { type: "string", description: "What the image should show." },
+    },
+    required: ["prompt"],
+    additionalProperties: false,
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+} as const;
+
+async function imageReady(deps: McpDeps): Promise<boolean> {
+  if (deps.store.settings().imageGen !== true) return false;
+  const named = deps.store.settings().imageModel ?? "";
+  const slash = named.indexOf("/");
+  if (slash <= 0) return false;
+  const provider = deps.store.provider(named.slice(0, slash));
+  if (!provider || !named.slice(slash + 1)) return false;
+  return Boolean(await deps.secrets.get(provider.id));
+}
+
+async function visibleTools(deps: McpDeps): Promise<ReadonlyArray<(typeof TOOLS)[number] | typeof WEB_SEARCH_TOOL | typeof WEB_EXTRACT_TOOL | typeof IMAGE_TOOL>> {
+  const tools: Array<(typeof TOOLS)[number] | typeof WEB_SEARCH_TOOL | typeof WEB_EXTRACT_TOOL | typeof IMAGE_TOOL> = [...TOOLS];
+  if (deps.store.settings().webSearch === true && await deps.secrets.get(WEB_SEARCH_SECRET)) tools.push(WEB_SEARCH_TOOL, WEB_EXTRACT_TOOL);
+  if (await imageReady(deps)) tools.push(IMAGE_TOOL);
+  return tools;
 }
 
 const text = (value: string, isError = false): Json => ({ content: [{ type: "text", text: value }], ...(isError ? { isError: true } : {}) });
@@ -158,6 +184,20 @@ async function callTool(name: string, args: Json, depth: number, caller: string,
       return text(formatExtract(await extractWeb(key, String(args.url ?? ""), extractEndpoint())));
     } catch (error) {
       return text(searchFailure(error), true);
+    }
+  }
+  if (name === "generate_image") {
+    if (!(await imageReady(deps))) return text("Image generation is off.", true);
+    const named = deps.store.settings().imageModel ?? "";
+    const slash = named.indexOf("/");
+    const provider = deps.store.provider(named.slice(0, slash));
+    const key = provider ? await deps.secrets.get(provider.id) : undefined;
+    if (!provider || !key) return text("Image generation is off.", true);
+    try {
+      const bytes = await generateImage(provider.baseUrl, key, named.slice(slash + 1), String(args.prompt ?? ""));
+      return text(`Saved one PNG at ${saveImage(deps.store.dir, bytes)}`);
+    } catch (error) {
+      return text(imageFailure(error), true);
     }
   }
   return text(`Unknown tool "${name}".`, true);

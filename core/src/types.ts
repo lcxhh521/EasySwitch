@@ -252,6 +252,10 @@ export interface Settings {
   keepAwake?: boolean;
   /** Augmented sessions may call web_search. The key is not stored here. */
   webSearch?: boolean;
+  /** Augmented sessions may call generate_image through a source that is already saved. */
+  imageGen?: boolean;
+  /** `provider/model` for that image call. Not a key. */
+  imageModel?: string;
 }
 
 /** How money is shown: USD as priced, or converted at the user's own rate. */

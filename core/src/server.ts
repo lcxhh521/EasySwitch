@@ -728,11 +728,18 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
     if (path === "/api/settings") {
       if (method === "GET") { json(res, 200, store.settings()); return; }
       if (method === "PUT") {
-        const patch: { agentCalls?: boolean; claudeNative?: boolean; mask?: Array<{ id: string; find: string; block?: boolean; redact?: boolean }>; think?: "keep" | "strip" | "show"; paramRules?: ParamRule[]; otlpUrl?: string; contextWindows?: Record<string, number>; keepAwake?: boolean; webSearch?: boolean } = {};
+        const patch: { agentCalls?: boolean; claudeNative?: boolean; mask?: Array<{ id: string; find: string; block?: boolean; redact?: boolean }>; think?: "keep" | "strip" | "show"; paramRules?: ParamRule[]; otlpUrl?: string; contextWindows?: Record<string, number>; keepAwake?: boolean; webSearch?: boolean; imageGen?: boolean; imageModel?: string } = {};
         if (typeof body.agentCalls === "boolean") patch.agentCalls = body.agentCalls;
         if (typeof body.claudeNative === "boolean") patch.claudeNative = body.claudeNative;
         if (typeof body.keepAwake === "boolean") patch.keepAwake = body.keepAwake;
         if (typeof body.webSearch === "boolean") patch.webSearch = body.webSearch;
+        if (typeof body.imageGen === "boolean") patch.imageGen = body.imageGen;
+        if (body.imageModel !== undefined) {
+          const imageModel = String(body.imageModel ?? "").trim();
+          if (imageModel && !/^[A-Za-z0-9._-]{1,40}\/[A-Za-z0-9._:-]{1,80}$/.test(imageModel)) { json(res, 400, { error: "生图模型要写成 来源/模型" }); return; }
+          if (imageModel && !store.provider(imageModel.slice(0, imageModel.indexOf("/")))) { json(res, 400, { error: "没有这个来源" }); return; }
+          patch.imageModel = imageModel;
+        }
         if (body.think === "keep" || body.think === "strip" || body.think === "show") patch.think = body.think;
         if (body.mask !== undefined) {
           if (!Array.isArray(body.mask)) { json(res, 400, { error: "脱敏规则需要是列表" }); return; }
