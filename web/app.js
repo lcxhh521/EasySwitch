@@ -1089,8 +1089,8 @@ function renderUsage() {
         <nav class="seg" id="metric"><button data-metric="tokens" class="${chartMetric === "tokens" ? "on" : ""}">Token</button><button data-metric="cost" class="${chartMetric === "cost" ? "on" : ""}">花费</button></nav></div>
       <div class="chart" id="chart"></div>
       <details data-keep="usage-days" ${keepOpen("usage-days")} style="padding:0 18px 12px"><summary class="hint">查看每日数据表</summary>
-        <table class="tbl"><tr><th>日期</th><th class="num">输入</th><th class="num">输出</th><th class="num">调用</th><th class="num">估算花费</th></tr>
-        ${usage.days.map(d => `<tr><td>${d.day}</td><td class="num">${thousands(d.inputTokens)}</td><td class="num">${thousands(d.outputTokens)}</td><td class="num">${d.calls}</td><td class="num">${d.costUsd ? money(d.costUsd) : "—"}</td></tr>`).join("")}</table>
+        <table class="tbl"><tr><th>日期</th><th class="num">输入</th><th class="num">输出</th><th class="num">缓存</th><th class="num">调用</th><th class="num">失败</th><th class="num">未计量</th><th class="num">估算花费</th></tr>
+        ${usage.days.map(d => `<tr><td>${d.day}</td><td class="num">${thousands(d.inputTokens)}</td><td class="num">${thousands(d.outputTokens)}</td><td class="num">${thousands(d.cachedTokens)}</td><td class="num">${d.calls}</td><td class="num">${d.errors}</td><td class="num">${d.unmetered}</td><td class="num">${d.costUsd ? money(d.costUsd) : "—"}</td></tr>`).join("")}</table>
       </details>
     </div>
     <div class="section-head"><h2>按模型来源</h2></div>
@@ -1171,10 +1171,10 @@ function dailyUsageCsv(summary) {
   const days = summary?.days;
   if (!Array.isArray(days)) throw new Error("Invalid daily usage");
   const rows = days.map(day => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(day?.day ?? "") || !Number.isSafeInteger(day.calls) || day.calls < 0 || !Number.isFinite(day.inputTokens) || day.inputTokens < 0 || !Number.isFinite(day.outputTokens) || day.outputTokens < 0) throw new Error("Invalid daily usage");
-    return [day.day, day.calls, day.inputTokens, day.outputTokens];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day?.day ?? "") || !Number.isSafeInteger(day.calls) || day.calls < 0 || !Number.isFinite(day.inputTokens) || day.inputTokens < 0 || !Number.isFinite(day.outputTokens) || day.outputTokens < 0 || !Number.isFinite(day.cachedTokens) || day.cachedTokens < 0 || !Number.isSafeInteger(day.errors) || day.errors < 0 || !Number.isSafeInteger(day.unmetered) || day.unmetered < 0) throw new Error("Invalid daily usage");
+    return [day.day, day.calls, day.inputTokens, day.outputTokens, day.cachedTokens, day.errors, day.unmetered];
   });
-  return "\uFEFF" + [["日期", "调用次数", "输入 Token", "输出 Token"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
+  return "\uFEFF" + [["日期", "调用次数", "输入 Token", "输出 Token", "缓存 Token", "失败次数", "未计量次数"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
 }
 globalThis.dailyUsageCsv = dailyUsageCsv;
 
