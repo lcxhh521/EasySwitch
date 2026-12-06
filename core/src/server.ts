@@ -29,6 +29,7 @@ import { levelsForAgentAndModel, modelEfforts } from "./model-efforts.ts";
 import { liveMembers, modelOfBody, poolEfforts, poolOf, recordSpeed, recordUsage, rememberSessionMember, routeModel, runWithPool, withModel } from "./pools.ts";
 import { sessionFromHeaders } from "./session-id.ts";
 import { normalizeProxy } from "./proxy-fetch.ts";
+import { decryptBackup, encryptBackup, type BackupFile } from "./backup.ts";
 import { TaskBook, type Task } from "./tasks.ts";
 import { sessionToken } from "./gateway-chat.ts";
 import { chatgptStatus, gatewayBase, prepareLauncher, restartChatgpt } from "./chatgpt.ts";
@@ -643,6 +644,32 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
         json(res, 200, store.setSettings(patch));
         return;
       }
+    }
+
+    if (path === "/api/backup" && method === "POST") {
+      const passphrase = String(body.passphrase ?? "");
+      try {
+        json(res, 200, encryptBackup(JSON.stringify(store.snapshot()), passphrase));
+      } catch (error) {
+        json(res, 400, { error: String((error as Error).message ?? error) });
+      }
+      return;
+    }
+    if (path === "/api/backup/restore" && method === "POST") {
+      const passphrase = String(body.passphrase ?? "");
+      const backup = body.backup as BackupFile;
+      try {
+        const parsed = JSON.parse(decryptBackup(backup, passphrase)) as { version?: number; providers?: unknown; bindings?: unknown };
+        if (parsed.version !== 1 || !Array.isArray(parsed.providers) || !Array.isArray(parsed.bindings)) {
+          json(res, 400, { error: "这份备份不是 EasySwitch 的状态" });
+          return;
+        }
+        store.restoreSnapshot(parsed as never);
+        json(res, 200, { ok: true });
+      } catch (error) {
+        json(res, 400, { error: "口令不对，或备份已损坏" });
+      }
+      return;
     }
 
     // --- billing: display currency, per-provider billing mode and prices ----

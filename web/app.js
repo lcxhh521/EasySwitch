@@ -803,6 +803,15 @@ function poolsCard() {
     </div>`;
 }
 
+function backupCard() {
+  return `<div class="section-head"><h2>备份</h2><span class="aside">加密下载当前设置。钥匙串里的 Key 不在备份里。恢复会覆盖这台电脑上的设置。</span></div>
+    <form class="card form" data-backup-form style="padding:16px 18px">
+      <div class="field"><label>口令（至少 8 个字符）</label><input type="password" name="passphrase" autocomplete="off" required minlength="8"></div>
+      <div class="field"><label>恢复用的备份文件</label><input type="file" name="file" accept="application/json"></div>
+      <div class="controls"><button class="btn secondary" type="submit">下载加密备份</button><button class="btn secondary" type="submit" data-restore="1">从所选文件恢复</button></div>
+    </form>`;
+}
+
 function maskCard() {
   const lines = (state.settings?.mask ?? []).map(rule => (rule.block ? "!" : "") + rule.find).join("\n");
   return `<div class="section-head"><h2>脱敏</h2><span class="aside">请求离开发送前替换这些原文，成功的回复再还原。失败记录里仍是替换后的文本。行首加 ! 表示命中就拦住，不发出。</span></div>
@@ -822,7 +831,8 @@ function renderProviders() {
       ${addForm ? renderAddForm() : `<button class="add-row" data-add>＋ 添加模型来源</button><button class="add-row" data-ocx-open>从 opencodex 导入</button>`}
     </div>
     ${state.providers.length ? poolsCard() : ""}
-    ${maskCard()}`;
+    ${maskCard()}
+    ${backupCard()}`;
 }
 
 async function submitAdd(form) {
@@ -2015,7 +2025,33 @@ document.addEventListener("submit", async e => {
     await refresh(true);
     return;
   }
-    const maskForm = e.target.closest("form[data-mask-form]");
+      const backupForm = e.target.closest("form[data-backup-form]");
+  if (backupForm) {
+    e.preventDefault();
+    const passphrase = String(new FormData(backupForm).get("passphrase") ?? "");
+    const restore = e.submitter?.dataset?.restore === "1";
+    try {
+      if (restore) {
+        const file = backupForm.querySelector("input[name=file]")?.files?.[0];
+        if (!file) { toast("先选择备份文件"); return; }
+        const backup = JSON.parse(await file.text());
+        await call("POST", "/api/backup/restore", { passphrase, backup });
+        toast("已恢复设置");
+      } else {
+        const data = await call("POST", "/api/backup", { passphrase });
+        const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "easyswitch-backup.json";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        toast("已请求下载备份");
+      }
+    } catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
+const maskForm = e.target.closest("form[data-mask-form]");
   if (maskForm) {
     e.preventDefault();
     const rules = String(new FormData(maskForm).get("rules") ?? "").split(/\n/).map(line => line.trim()).filter(Boolean).map((line, index) => {

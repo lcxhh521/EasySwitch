@@ -73,6 +73,20 @@ export class Store {
     renameSync(tmp, this.file);
   }
 
+  /** A copy of the on-disk state. Secrets are not in this file. */
+  snapshot(): StateFile {
+    return structuredClone(this.state);
+  }
+
+  /** Replace the saved state from a backup. The caller has already decrypted it. */
+  restoreSnapshot(next: StateFile): void {
+    if (next?.version !== 1 || !Array.isArray(next.providers) || !Array.isArray(next.bindings)) {
+      throw new Error("这份备份不是 EasySwitch 的状态");
+    }
+    this.state = structuredClone(next);
+    this.save();
+  }
+
   providers(): Provider[] {
     return structuredClone(this.state.providers);
   }
