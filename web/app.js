@@ -624,6 +624,7 @@ function keyList(p) {
     <form class="form" data-add-key>
       <div class="field"><label>备注（比如“主力订阅”）</label><input type="text" name="label" placeholder="Key ${keys.length + 1}"></div>
       <div class="field"><label>API Key（存进 macOS 钥匙串）</label><input type="password" name="apiKey" autocomplete="off" required></div>
+      <div class="field"><label>这把 Key 的代理（可选，不填用来源的）</label><input type="text" name="proxy" placeholder="http://127.0.0.1:7890"></div>
       <div class="controls"><button class="btn secondary" type="submit">添加 Key</button></div>
     </form>`;
 }
@@ -652,6 +653,11 @@ function providerRow(p) {
       </div>
       ${checks ? `<div class="checks">${checks}</div>` : ""}
       <div class="hint">OpenAI 兼容地址：<span class="mono">${esc(p.baseUrl)}</span>${p.anthropicBaseUrl ? ` · Anthropic 地址：<span class="mono">${esc(p.anthropicBaseUrl)}</span>` : ""}</div>
+      <form class="controls" data-proxy-form>
+        <label class="hint">代理</label>
+        <input type="text" name="proxy" value="${esc(p.proxy ?? "")}" placeholder="http://127.0.0.1:7890">
+        <button class="btn secondary" type="submit">保存代理</button>
+      </form>
       ${billingBlock(p)}
       ${keyList(p)}
       <div><button class="btn danger" data-remove>删除这个来源</button></div>
@@ -697,6 +703,7 @@ function renderAddForm() {
       <div class="field"><label>OpenAI 兼容地址</label><input type="text" name="baseUrl" required value="${esc(preset?.baseUrl ?? "")}" placeholder="https://relay.example.com/v1"></div>
       <div class="field"><label>Anthropic 地址（可选，给 Claude Code 原样转发用）</label><input type="text" name="anthropicBaseUrl" value="${esc(preset?.anthropicBaseUrl ?? "")}" placeholder="不填就用上面的地址"></div>
       <div class="field"><label>API Key（存进 macOS 钥匙串）${preset?.keyUrl ? ` · <a href="${esc(preset.keyUrl)}" target="_blank" rel="noopener">去哪里拿 Key</a>` : ""}</label><input type="password" name="apiKey" autocomplete="off"></div>
+      <div class="field"><label>代理（可选，http://，不要写账号密码）</label><input type="text" name="proxy" placeholder="http://127.0.0.1:7890"></div>
       <div class="controls"><button class="btn" type="submit">添加并测试</button><button class="btn secondary" type="button" data-cancel-add>取消</button></div>
       <p class="msg" id="add-msg"></p>
     </form>`;
@@ -1994,6 +2001,17 @@ document.addEventListener("submit", async e => {
     try {
       await call("POST", "/api/accounts", { harness: accForm.dataset.addAccount, label: new FormData(accForm).get("label") });
       toast("已添加；点「启动」，第一次在终端里登录一次");
+    } catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
+  const proxyForm = e.target.closest("form[data-proxy-form]");
+  if (proxyForm) {
+    e.preventDefault();
+    const id = proxyForm.closest(".detail")?.dataset.provider;
+    try {
+      await call("PUT", `/api/providers/${id}/proxy`, { proxy: new FormData(proxyForm).get("proxy") });
+      toast("已保存代理");
     } catch (error) { toast(error.message); }
     await refresh(true);
     return;

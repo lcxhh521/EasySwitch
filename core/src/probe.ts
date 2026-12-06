@@ -10,7 +10,7 @@ async function postJson(provider: Provider, apiKey: string | undefined, kind: Ca
     method: "POST",
     headers: { ...JSON_HEADERS, ...upstreamHeaders(provider, apiKey) },
     body: JSON.stringify(body),
-  });
+  }, 30_000, provider.proxy);
 }
 
 function messageText(json: Json): string {
@@ -23,7 +23,7 @@ function messageText(json: Json): string {
 export async function listModels(provider: Provider, apiKey: string | undefined): Promise<{ check: ProbeCheck; models: string[] }> {
   const label = "列出模型";
   try {
-    const { response, ms } = await timedFetch(endpointUrl(provider, "models"), { headers: upstreamHeaders(provider, apiKey) }, 15_000);
+    const { response, ms } = await timedFetch(endpointUrl(provider, "models"), { headers: upstreamHeaders(provider, apiKey) }, 15_000, provider.proxy);
     if (!response.ok) return { check: { id: "models", label, status: "fail", latencyMs: ms, detail: await describeFailure(response) }, models: [] };
     const json = (await response.json()) as Json;
     const models = (Array.isArray(json.data) ? json.data : [])
@@ -148,7 +148,7 @@ async function checkMessages(provider: Provider, apiKey: string | undefined, mod
       method: "POST",
       headers: anthropicHeaders(apiKey, provider),
       body: JSON.stringify({ model, max_tokens: 32, messages: [{ role: "user", content: "Reply with exactly the word: pong" }] }),
-    });
+    }, 30_000, provider.proxy);
     if (!response.ok) return { id: "messages", label, status: "fail", latencyMs: ms, detail: `不支持（${await describeFailure(response)}），Claude Code 将走协议转换` };
     const json = (await response.json()) as Json;
     const ok = Array.isArray(json.content) && json.content.some(b => (b as Json).type === "text");

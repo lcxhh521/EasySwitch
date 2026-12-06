@@ -125,15 +125,15 @@ export async function markResult(store: Store, provider: Provider, keyId: string
  */
 export async function withKey(
   store: Store, secrets: SecretStore, provider: Provider,
-  run: (apiKey?: string) => Promise<Response | Error>,
+  run: (apiKey?: string, keyId?: string) => Promise<Response | Error>,
 ): Promise<{ response: Response | Error; keyId?: string; keyNote?: string }> {
   const first = await pickKey(secrets, provider);
-  const response = await run(first.apiKey);
+  const response = await run(first.apiKey, first.keyId);
   if (response instanceof Error || !isKeyFailure(response.status)) return { response, keyId: first.keyId, keyNote: first.keyNote };
   const updated = await markResult(store, provider, first.keyId, response.status);
   const next = await pickKey(secrets, updated);
   if (!next.apiKey || next.keyId === first.keyId) return { response, keyId: first.keyId, keyNote: first.keyNote };
   await response.body?.cancel();
-  const retry = await run(next.apiKey);
+  const retry = await run(next.apiKey, next.keyId);
   return { response: retry, keyId: next.keyId, keyNote: keyRetryNote(response.status) };
 }

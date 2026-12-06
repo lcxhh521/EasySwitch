@@ -28,6 +28,7 @@ import { discoverEfforts } from "./efforts.ts";
 import { levelsForAgentAndModel, modelEfforts } from "./model-efforts.ts";
 import { liveMembers, modelOfBody, poolEfforts, poolOf, recordSpeed, recordUsage, rememberSessionMember, routeModel, runWithPool, withModel } from "./pools.ts";
 import { sessionFromHeaders } from "./session-id.ts";
+import { normalizeProxy } from "./proxy-fetch.ts";
 import { TaskBook, type Task } from "./tasks.ts";
 import { sessionToken } from "./gateway-chat.ts";
 import { chatgptStatus, gatewayBase, prepareLauncher, restartChatgpt } from "./chatgpt.ts";
@@ -110,8 +111,8 @@ function publicAccount(a: Account) {
 
 function publicProvider(p: Provider, hasKey: boolean, usedBy: Harness[] = []) {
   // Key metadata is public inside the console; the secrets themselves never leave the Keychain.
-  const keys = (p.keys ?? []).map(({ id, label, enabled, addedAt, lastUsedAt, restUntil, lastError }) =>
-    ({ id, label, enabled, addedAt, ...(lastUsedAt ? { lastUsedAt } : {}), ...(restUntil ? { restUntil } : {}), ...(lastError ? { lastError } : {}) }));
+  const keys = (p.keys ?? []).map(({ id, label, enabled, addedAt, lastUsedAt, restUntil, lastError, proxy }) =>
+    ({ id, label, enabled, addedAt, ...(lastUsedAt ? { lastUsedAt } : {}), ...(restUntil ? { restUntil } : {}), ...(lastError ? { lastError } : {}), ...(normalizeProxy(proxy) ? { proxy: normalizeProxy(proxy) } : {}) }));
   const sample = p.defaultModel ?? p.models[0];
   const priced = sample ? ratesFor(p, sample) : undefined;
   return {
@@ -828,6 +829,9 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       const baseUrl = String(body.baseUrl ?? "").trim().replace(/\/+$/, "");
       const apiKey = String(body.apiKey ?? "").trim();
       const anthropicBaseUrl = String(body.anthropicBaseUrl ?? "").trim().replace(/\/+$/, "");
+      const proxyText = String(body.proxy ?? "").trim();
+      const proxy = normalizeProxy(proxyText);
+      if (proxyText && !proxy) { json(res, 400, { error: "代理需要是不带账号密码的 http:// 地址" }); return; }
       if (!name || !/^https?:\/\//.test(baseUrl) || (anthropicBaseUrl && !/^https?:\/\//.test(anthropicBaseUrl))) {
         json(res, 400, { error: "需要名称和以 http(s):// 开头的地址" });
         return;
@@ -850,6 +854,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
         ...(preset && preset.id !== "relay" ? { icon: preset.icon } : {}),
         // Coding plans are flat monthly subscriptions: per-call cost would be fiction.
         ...(preset?.category === "编程套餐" ? { billing: "subscription" as const } : {}),
+        ...(proxy ? { proxy } : {}),
         createdAt: new Date().toISOString(),
       };
       try {
@@ -869,6 +874,19 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       return;
     }
 
+    const proxyMatch = /^\/api\/providers\/([a-z0-9-]+)\/proxy$/.exec(path);
+    if (proxyMatch && method === "PUT") {
+      const provider = store.provider(proxyMatch[1] ?? "");
+      if (!provider) { json(res, 404, { error: "没有这个模型来源" }); return; }
+      const proxyText = String(body.proxy ?? "").trim();
+      const proxy = normalizeProxy(proxyText);
+      if (proxyText && !proxy) { json(res, 400, { error: "代理需要是不带账号密码的 http:// 地址" }); return; }
+      if (proxy) provider.proxy = proxy; else delete provider.proxy;
+      store.upsertProvider(provider);
+      json(res, 200, publicProvider(provider, true));
+      return;
+    }
+
     // --- key pool ---------------------------------------------------------
     const keyMatch = /^\/api\/providers\/([a-z0-9-]+)\/keys(?:\/([a-z0-9-]+))?$/.exec(path);
     if (keyMatch) {
@@ -885,7 +903,11 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
           json(res, 400, { error: "Key 不能为空" });
           return;
         }
-        const key = { id: newKeyId(), label: label || `Key ${(provider.keys?.length ?? 0) + 1}`, enabled: true, addedAt: new Date().toISOString() };
+        const key: { id: string; label: string; enabled: boolean; addedAt: string; proxy?: string } = { id: newKeyId(), label: label || `Key ${(provider.keys?.length ?? 0) + 1}`, enabled: true, addedAt: new Date().toISOString() };
+        const keyProxyText = String(body.proxy ?? "").trim();
+        const keyProxy = normalizeProxy(keyProxyText);
+        if (keyProxyText && !keyProxy) { json(res, 400, { error: "代理需要是不带账号密码的 http:// 地址" }); return; }
+        if (keyProxy) key.proxy = keyProxy;
         await secrets.set(keySecretId(provider.id, key.id), apiKey);
         provider.keys = [...(provider.keys ?? []), key];
         store.upsertProvider(provider);

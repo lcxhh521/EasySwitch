@@ -7,6 +7,7 @@ import { fromClaudeModelId } from "./catalog.ts";
 import { createHash } from "node:crypto";
 import { keyLogFields, withKey } from "./keypool.ts";
 import { sessionFromHeaders } from "./session-id.ts";
+import { outboundProxy, proxyFetch } from "./proxy-fetch.ts";
 import { quirksFor, reasoningDelta, reasoningMemory, shapeChat, upstreamModelId } from "./quirks.ts";
 import { applyThinking, resolveModel } from "./gateway.ts";
 import { sendChat } from "./upstream-chat.ts";
@@ -74,13 +75,13 @@ export async function handleMessages(req: IncomingMessage, res: ServerResponse, 
     for (const field of CLAUDE_ONLY_FIELDS) delete forwarded[field];
     const thinking = forwarded.thinking as Json | undefined;
     if (thinking && thinking.type !== "enabled") delete forwarded.thinking;
-    const { response: upstream, keyId, keyNote } = await withKey(deps.store, deps.secrets, provider, apiKey =>
-      fetch(endpointUrl(provider, "messages"), {
+    const { response: upstream, keyId, keyNote } = await withKey(deps.store, deps.secrets, provider, (apiKey, picked) =>
+      proxyFetch(endpointUrl(provider, "messages"), {
         method: "POST",
         headers: { ...anthropicHeaders(apiKey, provider), accept: req.headers.accept ?? "application/json" },
         body: JSON.stringify(forwarded),
         signal: abort.signal,
-      }).catch((error: Error) => error));
+      }, outboundProxy(provider, picked)).catch((error: Error) => error));
     if (upstream instanceof Error) {
       anthropicError(res, 502, "api_error", `upstream unreachable: ${upstream.message}`);
       finish(502, "unreachable");
@@ -100,9 +101,9 @@ export async function handleMessages(req: IncomingMessage, res: ServerResponse, 
   const quirks = quirksFor(provider.baseUrl, model);
   applyThinking(chat, deps.store, agentOf(req.headers.authorization, "claude"), (body.output_config as Json | undefined)?.effort, provider, quirks);
   shapeChat(chat, { quirks, ...(sessionKey ? { cacheKey: sessionKey } : {}) });
-  const send = (payload: unknown, apiKey?: string): Promise<Response | Error> => sendChat(provider, apiKey, payload, abort.signal);
+  const send = (payload: unknown, apiKey?: string, picked?: string): Promise<Response | Error> => sendChat(provider, apiKey, payload, abort.signal, outboundProxy(provider, picked));
 
-  let { response: upstream, keyId, keyNote } = await withKey(deps.store, deps.secrets, provider, apiKey => send(chat, apiKey));
+  let { response: upstream, keyId, keyNote } = await withKey(deps.store, deps.secrets, provider, (apiKey, picked) => send(chat, apiKey, picked));
   const droppedList = [...new Set(dropped)];
   let note: string | undefined;
   if (!(upstream instanceof Error) && upstream.status === 400 && chat.max_tokens !== undefined) {

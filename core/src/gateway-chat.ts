@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { keyLogFields, withKey } from "./keypool.ts";
 import { sessionFromHeaders } from "./session-id.ts";
+import { outboundProxy } from "./proxy-fetch.ts";
 import { quirksFor, reasoningDelta, reasoningMemory, shapeChat } from "./quirks.ts";
 import { applyThinking } from "./gateway.ts";
 import type { ChatRequest } from "./translate.ts";
@@ -96,8 +97,8 @@ export async function handleChatCompletions(req: IncomingMessage, res: ServerRes
 
   const abort = new AbortController();
   res.on("close", () => abort.abort());
-  const { response: upstream, keyId, keyNote } = await withKey(deps.store, deps.secrets, provider, apiKey =>
-    sendChat(provider, apiKey, chat, abort.signal));
+  const { response: upstream, keyId, keyNote } = await withKey(deps.store, deps.secrets, provider, (apiKey, picked) =>
+    sendChat(provider, apiKey, chat, abort.signal, outboundProxy(provider, picked)));
   if (upstream instanceof Error) {
     sendJson(res, 502, openaiError(`upstream unreachable: ${upstream.message}`, "api_error"));
     finish(502, "unreachable");

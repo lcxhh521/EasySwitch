@@ -6,6 +6,7 @@ import { applyThinking, resolveModel, type GatewayDeps } from "./gateway.ts";
 import { chatToGemini, GeminiStream, geminiToChat } from "./gemini.ts";
 import { keyLogFields, withKey } from "./keypool.ts";
 import { sessionFromHeaders } from "./session-id.ts";
+import { outboundProxy } from "./proxy-fetch.ts";
 import { quirksFor, reasoningDelta, reasoningMemory, shapeChat } from "./quirks.ts";
 import type { GatewayLogEntry } from "./types.ts";
 import { describeFailure, endpointUrl, sseData, upstreamHeaders } from "./upstream.ts";
@@ -76,8 +77,8 @@ export async function handleGemini(req: IncomingMessage, res: ServerResponse, ma
   shapeChat(chat, { quirks });
   const abort = new AbortController();
   res.on("close", () => abort.abort());
-  const { response: upstream, keyId, keyNote } = await withKey(deps.store, deps.secrets, provider, apiKey =>
-    sendChat(provider, apiKey, chat, abort.signal));
+  const { response: upstream, keyId, keyNote } = await withKey(deps.store, deps.secrets, provider, (apiKey, picked) =>
+    sendChat(provider, apiKey, chat, abort.signal, outboundProxy(provider, picked)));
   if (upstream instanceof Error) {
     geminiError(res, 502, `upstream unreachable: ${upstream.message}`, "UNAVAILABLE");
     finish(502, "unreachable");

@@ -1,6 +1,7 @@
 /** Minimal HTTP helpers for talking to an OpenAI-compatible provider. */
 
 import type { Provider, WireConfig } from "./types.ts";
+import { proxyFetch } from "./proxy-fetch.ts";
 
 export function joinUrl(base: string, path: string): string {
   return `${base.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`;
@@ -64,9 +65,9 @@ export interface TimedResponse {
   ms: number;
 }
 
-export async function timedFetch(url: string, init: RequestInit, timeoutMs = 30_000): Promise<TimedResponse> {
+export async function timedFetch(url: string, init: RequestInit, timeoutMs = 30_000, proxy?: string): Promise<TimedResponse> {
   const started = performance.now();
-  const response = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+  const response = await proxyFetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) }, proxy);
   return { response, ms: Math.round(performance.now() - started) };
 }
 

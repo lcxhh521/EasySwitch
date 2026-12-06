@@ -13,6 +13,8 @@ export interface Provider {
   name: string;
   /** OpenAI-compatible base URL, e.g. https://relay.example.com/v1 */
   baseUrl: string;
+  /** Optional http proxy for this source. No username or password. */
+  proxy?: string;
   /** Model used for probing and as the default binding. */
   defaultModel?: string;
   /** Model ids the provider listed the last time we asked. */
@@ -117,6 +119,8 @@ export interface ProviderKey {
   /** After an auth, quota or rate-limit failure the key rests until then; others go first. */
   restUntil?: string;
   lastError?: { at: string; status: number; reason: string };
+  /** Optional http proxy for this key. It wins over the source proxy. */
+  proxy?: string;
 }
 
 export type ProbeStatus = "pass" | "fail" | "skip";
