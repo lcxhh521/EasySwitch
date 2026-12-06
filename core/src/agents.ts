@@ -84,6 +84,11 @@ export const AGENTS: AgentInfo[] = [
   A("claude-desktop", "Claude Desktop", "Anthropic", "desktop", "open", [], "claude-color", "桌面应用走自己的登录，没有按次覆盖的端点；只检测并打开，不改它的配置", { apps: ["Claude"] }),
   A("zed", "Zed", "Zed", "ide", "open", [], "letter:Z", "编辑器的模型配置不由 EasySwitch 写入；只检测并打开", { apps: ["Zed"], bins: ["zed"] }),
   A("vscode", "VS Code", "Microsoft", "ide", "open", [], "letter:V", "编辑器本身没有可按次覆盖的模型端点；只检测并打开", { apps: ["Visual Studio Code"], bins: ["code"] }),
+  A("vscode-insiders", "VS Code Insiders", "Microsoft", "ide", "open", [], "letter:V", "Insiders 版同样只检测并打开，不写它的设置", { apps: ["Visual Studio Code - Insiders"], bins: ["code-insiders"] }),
+  A("vscodium", "VSCodium", "VSCodium", "ide", "open", [], "letter:V", "只检测并打开，不写 VSCodium 的设置", { apps: ["VSCodium"], bins: ["codium"] }),
+  A("grok-app", "Grok", "xAI", "desktop", "open", [], "grok", "Grok 桌面应用走自己的登录；只检测并打开", { apps: ["Grok"] }),
+  A("raycast", "Raycast", "Raycast", "desktop", "open", [], "letter:R", "启动器里的 AI 没有可按次覆盖的端点；只检测并打开", { apps: ["Raycast"], bins: ["raycast"] }),
+  A("cherry-studio", "Cherry Studio", "Cherry Studio", "desktop", "open", [], "letter:C", "只检测并打开，不写 Cherry Studio 的配置", { apps: ["Cherry Studio"] }),
 ];
 
 export interface DetectedAgent extends AgentInfo {
