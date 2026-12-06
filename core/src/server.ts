@@ -26,7 +26,8 @@ import { nativeModels } from "./claude-native.ts";
 import { isMimoFree } from "./mimo-free.ts";
 import { discoverEfforts } from "./efforts.ts";
 import { levelsForAgentAndModel, modelEfforts } from "./model-efforts.ts";
-import { liveMembers, modelOfBody, poolEfforts, poolOf, recordSpeed, runWithPool, withModel } from "./pools.ts";
+import { liveMembers, modelOfBody, poolEfforts, poolOf, recordSpeed, rememberSessionMember, runWithPool, withModel } from "./pools.ts";
+import { sessionFromHeaders } from "./session-id.ts";
 import { TaskBook, type Task } from "./tasks.ts";
 import { sessionToken } from "./gateway-chat.ts";
 import { chatgptStatus, gatewayBase, prepareLauncher, restartChatgpt } from "./chatgpt.ts";
@@ -129,7 +130,10 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
     priceEntry(store, entry);
     log.unshift(entry);
     log.length = Math.min(log.length, 100);
-    if (entry.pool && entry.status < 400) recordSpeed(entry.model, entry.ms);
+    if (entry.pool && entry.status < 400) {
+      recordSpeed(entry.model, entry.ms);
+      if (entry.sessionId) rememberSessionMember(entry.pool, entry.sessionId, entry.model);
+    }
     ledger?.append(entry);
     console.log(`[gateway] ${entry.status} ${entry.route} ${entry.model} ${entry.ms}ms${entry.note ? ` (${entry.note})` : ""}`);
   };
@@ -1081,7 +1085,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       }
       if (req.method === "POST" && (path === "/v1/responses" || path === "/responses")) {
         const raw = await readBody(req);
-        await runWithPool(store, modelOfBody(raw), res, (r, member, ctx) => handleResponses(req, r, member ? withModel(raw, member) : raw, { store, secrets, log: logFor(ctx) }));
+        await runWithPool(store, modelOfBody(raw), res, (r, member, ctx) => handleResponses(req, r, member ? withModel(raw, member) : raw, { store, secrets, log: logFor(ctx) }), sessionFromHeaders(req.headers));
         return;
       }
       if (path === "/mcp") {
@@ -1101,12 +1105,12 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
           const m = member ? Object.assign([...geminiMatch], { index: geminiMatch.index, input: geminiMatch.input }) as unknown as RegExpExecArray : geminiMatch;
           if (member) m[2] = `models/${encodeURIComponent(member)}`;
           return handleGemini(req, r, m, raw, { store, secrets, log: logFor(ctx) });
-        });
+        }, sessionFromHeaders(req.headers));
         return;
       }
       if (req.method === "POST" && (path === "/v1/chat/completions" || path === "/chat/completions")) {
         const raw = await readBody(req);
-        await runWithPool(store, modelOfBody(raw), res, (r, member, ctx) => handleChatCompletions(req, r, member ? withModel(raw, member) : raw, { store, secrets, log: logFor(ctx) }));
+        await runWithPool(store, modelOfBody(raw), res, (r, member, ctx) => handleChatCompletions(req, r, member ? withModel(raw, member) : raw, { store, secrets, log: logFor(ctx) }), sessionFromHeaders(req.headers));
         return;
       }
       if (req.method === "POST" && (path === "/v1/messages/count_tokens" || path === "/messages/count_tokens")) {
@@ -1115,7 +1119,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       }
       if (req.method === "POST" && (path === "/v1/messages" || path === "/messages")) {
         const raw = await readBody(req);
-        await runWithPool(store, modelOfBody(raw), res, (r, member, ctx) => handleMessages(req, r, member ? withModel(raw, member) : raw, { store, secrets, log: logFor(ctx) }));
+        await runWithPool(store, modelOfBody(raw), res, (r, member, ctx) => handleMessages(req, r, member ? withModel(raw, member) : raw, { store, secrets, log: logFor(ctx) }), sessionFromHeaders(req.headers));
         return;
       }
       if (req.method === "GET" && (path === "/v1/models" || path === "/models")) {

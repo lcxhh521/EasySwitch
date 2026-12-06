@@ -15,6 +15,10 @@ import type { Pool } from "./types.ts";
  *   fastest  the lowest recent successful latency goes first; a member with
  *            no successful sample yet stays after the ones that have one
  *
+ * A session that already got a successful answer from one member tries that
+ * member first on its next request, so a prompt cache can be reused. A member
+ * that is resting is still tried last.
+ *
  * A member that has just failed rests for a minute and is tried last until then.
  */
 
@@ -24,6 +28,7 @@ const resting = new Map<string, number>();
 const turns = new Map<string, number>();
 const SPEED_SAMPLES = 8;
 const speeds = new Map<string, number[]>();
+const sticky = new Map<string, string>();
 
 export function isPoolName(name: string): boolean {
   return name.startsWith(POOL_PREFIX);
@@ -40,7 +45,7 @@ export function liveMembers(store: Store, pool: Pool): string[] {
 }
 
 /** The members to try for one request, in order; undefined when the name is not a pool. */
-export function poolMembers(store: Store, name: string): string[] | undefined {
+export function poolMembers(store: Store, name: string, sessionId?: string): string[] | undefined {
   const pool = poolOf(store, name);
   if (!pool) return undefined;
   let members = liveMembers(store, pool);
@@ -62,15 +67,20 @@ export function poolMembers(store: Store, name: string): string[] | undefined {
       return left === right ? 0 : left - right;
     });
   }
+  if (sessionId) {
+    const pinned = sticky.get(name + "\n" + sessionId);
+    if (pinned && members.includes(pinned)) members = [pinned, ...members.filter(member => member !== pinned)];
+  }
   const now = Date.now();
   const fresh = members.filter(m => (resting.get(m) ?? 0) <= now);
   return [...fresh, ...members.filter(m => (resting.get(m) ?? 0) > now)];
 }
 
-/** Forget which members are resting, and the latency samples used by "fastest". */
+/** Forget which members are resting, the latency samples, and which member a session was keeping. */
 export function clearRest(): void {
   resting.clear();
   speeds.clear();
+  sticky.clear();
 }
 
 /** Remember one successful pool attempt. Failures are not samples. */
@@ -80,6 +90,12 @@ export function recordSpeed(member: string, ms: number): void {
   samples.push(ms);
   while (samples.length > SPEED_SAMPLES) samples.shift();
   speeds.set(member, samples);
+}
+
+/** Remember which member answered this session, so the next request can reuse it. */
+export function rememberSessionMember(poolName: string, sessionId: string, member: string): void {
+  if (!poolName || !sessionId || !member.includes("/")) return;
+  sticky.set(poolName + "\n" + sessionId, member);
 }
 
 export function markFailed(member: string): void {
@@ -154,8 +170,9 @@ export interface PoolContext {
 export async function runWithPool(
   store: Store, exposed: string | undefined, res: ServerResponse,
   attempt: (res: ServerResponse, member: string | undefined, ctx?: PoolContext) => Promise<void>,
+  sessionId?: string,
 ): Promise<void> {
-  const members = exposed ? poolMembers(store, exposed) : undefined;
+  const members = exposed ? poolMembers(store, exposed, sessionId) : undefined;
   if (!members?.length) { await attempt(res, undefined); return; }
   for (let i = 0; i < members.length; i++) {
     const gate = new Gate(res, i < members.length - 1);
