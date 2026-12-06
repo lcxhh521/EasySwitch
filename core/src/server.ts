@@ -489,9 +489,9 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       json(res, 200, { pools: store.pools().map(p => ({ ...p, live: liveMembers(store, p), efforts: poolEfforts(store, p) })) });
       return;
     }
-    const poolBody = (): { name: string; strategy: "order" | "rotate" | "fastest" | "usage" | "weight"; members: string[]; weights: Record<string, number>; pattern: string; exclusive: string[] } | string => {
+    const poolBody = (): { name: string; strategy: "order" | "rotate" | "fastest" | "usage" | "week" | "weight"; members: string[]; weights: Record<string, number>; pattern: string; exclusive: string[] } | string => {
       const name = String(body.name ?? "").trim();
-      const strategy = body.strategy === "rotate" ? "rotate" : body.strategy === "fastest" ? "fastest" : body.strategy === "usage" ? "usage" : body.strategy === "weight" ? "weight" : "order";
+      const strategy = body.strategy === "rotate" ? "rotate" : body.strategy === "fastest" ? "fastest" : body.strategy === "usage" ? "usage" : body.strategy === "week" ? "week" : body.strategy === "weight" ? "weight" : "order";
       const have = new Set(store.catalog().filter(m => m.providerId !== "pool").map(m => `${m.providerId}/${m.model}`));
       const nested = new Set(store.pools().map(p => `pool/${p.id}`));
       const pattern = String(body.pattern ?? "").trim();

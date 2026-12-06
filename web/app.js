@@ -772,7 +772,7 @@ function poolsCard() {
   const row = p => `
     <div class="row">
       <span class="ic lg" style="display:grid;place-items:center;background:var(--pill);border-radius:10px;width:34px;height:34px">▦</span>
-      <div class="grow"><div class="title">${esc(p.name)} <span class="hint">pool/${esc(p.id)}</span> <span class="chip">${p.strategy === "rotate" ? "轮流用" : p.strategy === "fastest" ? "按速度" : p.strategy === "usage" ? "按用量" : p.strategy === "weight" ? "按权重" : "按顺序，前面的挂了再用后面的"}</span></div>
+      <div class="grow"><div class="title">${esc(p.name)} <span class="hint">pool/${esc(p.id)}</span> <span class="chip">${p.strategy === "rotate" ? "轮流用" : p.strategy === "fastest" ? "按速度" : p.strategy === "usage" ? "按用量" : p.strategy === "week" ? "按本周" : p.strategy === "weight" ? "按权重" : "按顺序，前面的挂了再用后面的"}</span></div>
         <div class="sub">${p.members.map(m => esc(nameOf(m))).join(" → ")}${p.live.length < p.members.length ? " · <b>有来源已经不存在了</b>" : ""}</div></div>
       <button class="btn secondary" data-pool-edit="${esc(p.id)}">编辑</button>
       <button class="btn secondary" data-pool-del="${esc(p.id)}">${poolConfirmDel === p.id ? "再点一次删除" : "删除"}</button>
@@ -788,7 +788,7 @@ function poolsCard() {
       <div class="field"><label>模型名通配（可选，只能有一个 *）</label><input type="text" name="pattern" value="${esc(poolForm.pattern ?? "")}" placeholder="比如 claude-*"></div>
       <div class="field"><label>通配来源（可选，写成 来源id/*）</label><input type="text" name="wild" value="${esc(poolForm.wild ?? "")}" placeholder="比如 relay/*"></div>
       <div class="field"><label>独占模型（可选，这些名字只进这个池）</label><input type="text" name="exclusive" value="${esc(poolForm.exclusive ?? "")}" placeholder="比如 claude-opus claude-opus-*"></div>
-      <div class="field"><label>怎么选</label><select name="strategy"><option value="order" ${poolForm.strategy === "order" ? "selected" : ""}>按顺序：先用勾在前面的，它挂了再用后面的</option><option value="rotate" ${poolForm.strategy === "rotate" ? "selected" : ""}>轮流：大家轮着来，分摊额度</option><option value="fastest" ${poolForm.strategy === "fastest" ? "selected" : ""}>按速度：最近成功更快的先用，还没成功过的排在后面</option><option value="usage" ${poolForm.strategy === "usage" ? "selected" : ""}>按用量：最近用得少的先用，还没用过的排在前面</option><option value="weight" ${poolForm.strategy === "weight" ? "selected" : ""}>按权重：数字大的先用，不填按 1</option></select></div>
+      <div class="field"><label>怎么选</label><select name="strategy"><option value="order" ${poolForm.strategy === "order" ? "selected" : ""}>按顺序：先用勾在前面的，它挂了再用后面的</option><option value="rotate" ${poolForm.strategy === "rotate" ? "selected" : ""}>轮流：大家轮着来，分摊额度</option><option value="fastest" ${poolForm.strategy === "fastest" ? "selected" : ""}>按速度：最近成功更快的先用，还没成功过的排在后面</option><option value="usage" ${poolForm.strategy === "usage" ? "selected" : ""}>按用量：最近用得少的先用，还没用过的排在前面</option><option value="week" ${poolForm.strategy === "week" ? "selected" : ""}>按本周：这周记下的用量少的先用。重启后只记得这次运行</option><option value="weight" ${poolForm.strategy === "weight" ? "selected" : ""}>按权重：数字大的先用，不填按 1</option></select></div>
       ${optionsWithPools}
       <div class="controls"><button class="btn" type="submit">保存</button><button class="btn secondary" type="button" data-pool-cancel>取消</button></div>
       ${poolForm.error ? `<p class="hint" style="color:var(--bad)">${esc(poolForm.error)}</p>` : ""}

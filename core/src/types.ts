@@ -75,7 +75,7 @@ export interface Profile {
 export interface Pool {
   id: string;
   name: string;
-  strategy: "order" | "rotate" | "fastest" | "usage" | "weight";
+  strategy: "order" | "rotate" | "fastest" | "usage" | "week" | "weight";
   /** `<provider>/<model>`, in the order they are tried under "order". */
   members: string[];
   /** Relative priority for the "weight" strategy. Missing members count as 1. */

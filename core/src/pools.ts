@@ -32,6 +32,7 @@ const turns = new Map<string, number>();
 const SPEED_SAMPLES = 8;
 const speeds = new Map<string, number[]>();
 const usage = new Map<string, number>();
+const weekUsage = new Map<string, Array<{ at: number; tokens: number }>>();
 const sticky = new Map<string, string>();
 
 export function isPoolName(name: string): boolean {
@@ -64,6 +65,7 @@ function strategyReason(strategy: Pool["strategy"]): string {
     case "rotate": return "按轮流，这次换到下一位";
     case "fastest": return "按速度，最近成功更快的先试";
     case "usage": return "按用量，最近用得少的先试";
+    case "week": return "按本周记录，这周用得少的先试";
     case "weight": return "按权重，数字更大的先试";
     default: return "按顺序，先试排在前面的";
   }
@@ -129,6 +131,9 @@ export function poolChoice(store: Store, name: string, sessionId?: string, reque
   if (pool.strategy === "usage" && members.length > 1) {
     members = [...members].sort((a, b) => (usage.get(a) ?? 0) - (usage.get(b) ?? 0));
   }
+  if (pool.strategy === "week" && members.length > 1) {
+    members = [...members].sort((a, b) => tokensThisWeek(a) - tokensThisWeek(b));
+  }
   if (pool.strategy === "weight" && members.length > 1) {
     const weightOf = (member: string): number => {
       const weights = pool.weights ?? {};
@@ -178,6 +183,7 @@ export function clearRest(): void {
   resting.clear();
   speeds.clear();
   usage.clear();
+  weekUsage.clear();
   sticky.clear();
 }
 
@@ -191,10 +197,28 @@ export function recordSpeed(member: string, ms: number): void {
 }
 
 /** Remember tokens from one successful pool attempt. A call with no reported tokens still counts as one. */
-export function recordUsage(member: string, tokens: number): void {
+export function recordUsage(member: string, tokens: number, at = Date.now()): void {
   if (!member.includes("/")) return;
   const added = Number.isFinite(tokens) && tokens > 0 ? tokens : 1;
   usage.set(member, (usage.get(member) ?? 0) + added);
+  const when = Number.isFinite(at) ? at : Date.now();
+  const samples = weekUsage.get(member) ?? [];
+  samples.push({ at: when, tokens: added });
+  weekUsage.set(member, samples);
+}
+
+function startOfThisWeek(now = new Date()): number {
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const weekday = day.getDay();
+  day.setDate(day.getDate() - (weekday === 0 ? 6 : weekday - 1));
+  return day.getTime();
+}
+
+function tokensThisWeek(member: string, now = Date.now()): number {
+  const start = startOfThisWeek(new Date(now));
+  const samples = (weekUsage.get(member) ?? []).filter(sample => sample.at >= start);
+  weekUsage.set(member, samples);
+  return samples.reduce((sum, sample) => sum + sample.tokens, 0);
 }
 
 /** Remember which member answered this session, so the next request can reuse it. */
