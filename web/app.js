@@ -1064,14 +1064,14 @@ function renderUsage() {
   const providerRows = Object.entries(usage.byProvider).sort((a, b) => b[1].calls - a[1].calls).map(([id, v]) => {
     const p = providerById(id);
     const details = (usage.modelDays ?? []).filter(row => row.provider === id && row.calls > 0).sort((a, b) => b.calls - a.calls || a.model.localeCompare(b.model));
-    const detailRows = details.map(row => `<tr><td></td><td colspan="9" class="hint">${esc(row.day)} · ${esc(row.model)} · ${thousands(row.calls)} 次 · 输入 ${compact(row.inputTokens)} · 输出 ${compact(row.outputTokens)} · 缓存 ${compact(row.cachedTokens ?? 0)} · 未计量 ${thousands(row.unmetered ?? 0)} 次 · 套餐内 ${thousands(row.subscription ?? 0)} 次 · 没有价格 ${thousands(row.unpriced ?? 0)} 次</td></tr>`).join("");
-    return `<tr><td>${p ? icon(p.icon, "sm") : ""} ${esc(p?.name ?? id)}</td><td class="num">${thousands(v.calls)}</td>
+    const detailRows = details.map(row => `<tr><td></td><td colspan="10" class="hint">${esc(row.day)} · ${esc(row.model)} · ${thousands(row.calls)} 次 · 输入 ${compact(row.inputTokens)} · 输出 ${compact(row.outputTokens)} · 缓存 ${compact(row.cachedTokens ?? 0)} · 未计量 ${thousands(row.unmetered ?? 0)} 次 · 套餐内 ${thousands(row.subscription ?? 0)} 次 · 没有价格 ${thousands(row.unpriced ?? 0)} 次</td></tr>`).join("");
+    return `<tr><td>${p ? icon(p.icon, "sm") : ""} ${esc(p?.name ?? id)}</td><td class="num">${thousands(v.calls)}</td><td class="num">${thousands(Math.max(0, v.calls - (v.errors ?? 0)))}</td>
       <td class="num">${compact(v.inputTokens)}</td><td class="num">${compact(v.outputTokens)}</td>
       <td class="num">${v.inputTokens ? `${Math.round((v.cachedTokens / v.inputTokens) * 100)}%` : "—"}</td><td class="num">${thousands(v.unmetered ?? 0)}</td><td class="num">${thousands(v.subscription ?? 0)}</td><td class="num">${thousands(v.unpriced ?? 0)}</td><td class="num">${v.errors}</td>
       <td class="num">${costCell(v, p)}</td></tr>${detailRows}`;
   }).join("");
   const harnessRows = Object.entries(usage.byHarness).map(([h, v]) => `
-    <tr><td>${icon(HARNESS[h]?.icon ?? "newapi-color", "sm")} ${HARNESS[h]?.name ?? esc(h)}</td><td class="num">${thousands(v.calls)}</td>
+    <tr><td>${icon(HARNESS[h]?.icon ?? "newapi-color", "sm")} ${HARNESS[h]?.name ?? esc(h)}</td><td class="num">${thousands(v.calls)}</td><td class="num">${thousands(Math.max(0, v.calls - (v.errors ?? 0)))}</td>
       <td class="num">${compact(v.inputTokens)}</td><td class="num">${compact(v.outputTokens)}</td><td class="num">${thousands(v.unmetered ?? 0)}</td><td class="num">${thousands(v.subscription ?? 0)}</td><td class="num">${thousands(v.unpriced ?? 0)}</td><td class="num">${v.errors}</td>
       <td class="num">${costCell(v)}</td></tr>`).join("");
   const costTile = t.subscription && !t.costUsd
@@ -1109,9 +1109,9 @@ function renderUsage() {
       </details>
     </div>
     <div class="section-head"><h2>按模型来源</h2></div>
-    <div class="card">${providerRows ? `<table class="tbl"><tr><th>来源</th><th class="num">调用</th><th class="num">输入</th><th class="num">输出</th><th class="num">缓存命中</th><th class="num">未计量</th><th class="num">套餐内</th><th class="num">没有价格</th><th class="num">失败</th><th class="num">估算花费</th></tr>${providerRows}</table>` : `<div class="empty">还没有用量</div>`}</div>
+    <div class="card">${providerRows ? `<table class="tbl"><tr><th>来源</th><th class="num">调用</th><th class="num">成功</th><th class="num">输入</th><th class="num">输出</th><th class="num">缓存命中</th><th class="num">未计量</th><th class="num">套餐内</th><th class="num">没有价格</th><th class="num">失败</th><th class="num">估算花费</th></tr>${providerRows}</table>` : `<div class="empty">还没有用量</div>`}</div>
     <div class="section-head"><h2>按 Agent</h2></div>
-    <div class="card">${harnessRows ? `<table class="tbl"><tr><th>Agent</th><th class="num">调用</th><th class="num">输入</th><th class="num">输出</th><th class="num">未计量</th><th class="num">套餐内</th><th class="num">没有价格</th><th class="num">失败</th><th class="num">估算花费</th></tr>${harnessRows}</table>` : `<div class="empty">还没有用量</div>`}</div>
+    <div class="card">${harnessRows ? `<table class="tbl"><tr><th>Agent</th><th class="num">调用</th><th class="num">成功</th><th class="num">输入</th><th class="num">输出</th><th class="num">未计量</th><th class="num">套餐内</th><th class="num">没有价格</th><th class="num">失败</th><th class="num">估算花费</th></tr>${harnessRows}</table>` : `<div class="empty">还没有用量</div>`}</div>
     <div class="section-head"><h2>按 Key</h2></div>
     <div class="card">${keyRows ? `<table class="tbl"><tr><th>来源</th><th>Key</th><th class="num">调用</th><th class="num">输入</th><th class="num">输出</th><th class="num">缓存</th><th class="num">失败</th><th class="num">未计量</th><th class="num">套餐内</th><th class="num">没有价格</th></tr>${keyRows}</table>` : `<div class="empty">还没有按 Key 分开的用量</div>`}</div>
     <div class="section-head"><h2>历史会话</h2></div>

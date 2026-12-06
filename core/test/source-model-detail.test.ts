@@ -14,5 +14,7 @@ test("source usage rows show model and day detail without requiring a balance en
   assert.match(html, /2026-11-30 · demo · 2 次/);
   assert.match(html, /缓存 4/);
   assert.match(html, /未计量 1 次/);
+  assert.match(html, />成功</);
+  assert.match(html, /<td class="num">2<\/td><td class="num">2<\/td>/);
   assert.match(html, /套餐内 1 次 · 没有价格 0 次/);
 });
