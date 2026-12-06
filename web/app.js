@@ -1311,9 +1311,14 @@ function sessionCallCsv(sessions, entries) {
     const unmetered = entry.inputTokens === undefined && entry.outputTokens === undefined ? "是" : "否";
     const pricing = entry.costNote === "subscription" ? "套餐内" : entry.costNote === "unpriced" ? "没有价格" : cost === "" ? "" : "已估算";
     const dropped = Array.isArray(entry.dropped) ? entry.dropped.length : 0;
-    return [[session.pid, startedAt, at, entry.model ?? "", entry.status, entry.ms, input, output, cached, cost, route, retry, unmetered, pricing, dropped]];
+    const client = HARNESS[session.harness]?.name ?? "历史客户端";
+    const attempt = entry.attempt ?? "";
+    const attempts = entry.attempts ?? "";
+    if (attempt !== "" && (!Number.isSafeInteger(attempt) || attempt < 1)) throw new Error("Invalid session calls");
+    if (attempts !== "" && (!Number.isSafeInteger(attempts) || attempts < 1)) throw new Error("Invalid session calls");
+    return [[session.pid, startedAt, at, entry.model ?? "", entry.status, entry.ms, input, output, cached, cost, route, retry, unmetered, pricing, dropped, client, attempt, attempts]];
   });
-  return "\uFEFF" + [["会话", "启动时间", "请求时间", "模型", "状态", "耗时", "已记录输入 Token", "已记录输出 Token", "已记录缓存 Token", "已记录估算费用", "路由", "重试", "未计量", "费用说明", "丢弃数量"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
+  return "\uFEFF" + [["会话", "启动时间", "请求时间", "模型", "状态", "耗时", "已记录输入 Token", "已记录输出 Token", "已记录缓存 Token", "已记录估算费用", "路由", "重试", "未计量", "费用说明", "丢弃数量", "客户端", "尝试序号", "尝试总数"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
 }
 globalThis.sessionCallCsv = sessionCallCsv;
 

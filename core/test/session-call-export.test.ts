@@ -7,7 +7,7 @@ test("session call CSV lists recorded calls without request content", () => {
   const context = vm.createContext({ URLSearchParams, fetch() { return Promise.resolve(); }, setInterval() {}, location: { search: "", hash: "" }, window: { addEventListener() {} }, document: { querySelector() { return null; }, addEventListener() {} } });
   vm.runInContext(readFileSync(new URL("../../web/app.js", import.meta.url), "utf8"), context);
   const csv = context.sessionCallCsv(
-    [{ pid: 10, startedAt: "2026-11-30T01:00:00.000Z" }],
+    [{ pid: 10, harness: "codex", startedAt: "2026-11-30T01:00:00.000Z" }],
     [{
       sessionId: "10",
       at: "2026-11-30T01:02:00.000Z",
@@ -16,6 +16,7 @@ test("session call CSV lists recorded calls without request content", () => {
       ms: 150,
       route: "chat-translate",
       attempt: 2,
+      attempts: 3,
       inputTokens: 100,
       outputTokens: 20,
       cachedTokens: 25,
@@ -32,6 +33,6 @@ test("session call CSV lists recorded calls without request content", () => {
       route: "responses-native",
     }],
   ) as string;
-  assert.match(csv, /10","2026-11-30T01:00:00.000Z","2026-11-30T01:02:00.000Z","relay\/demo","200","150","100","20","25","0.5","翻译","是","否","已估算","1"/);
+  assert.match(csv, /10","2026-11-30T01:00:00.000Z","2026-11-30T01:02:00.000Z","relay\/demo","200","150","100","20","25","0.5","翻译","是","否","已估算","1","ChatGPT","2","3"/);
   assert.doesNotMatch(csv, /other\/demo|prompt|secret|web_search|key-secret/i);
 });
