@@ -841,7 +841,7 @@ function wakeCard() {
 function searchCard() {
   const on = state.settings?.webSearch === true;
   const saved = state.settings?.webSearchKeySet === true;
-  return `<div class="section-head"><h2>网页搜索</h2><span class="aside">开启后，增强会话可以通过 EasySwitch 搜索公开网页。Key 只进钥匙串，搜索词不写入设置或调用记录</span></div>
+  return `<div class="section-head"><h2>网页搜索</h2><span class="aside">开启后，增强会话可以搜索公开网页，或读取一条公网链接。Key 只进钥匙串，搜索词和链接不写入设置或调用记录</span></div>
     <form class="card form" data-search-form style="padding:16px 18px">
       <div class="row"><div class="grow"><div class="title">${on ? "已开启" : "未开启"}</div><div class="sub">${saved ? "Key 已保存在钥匙串" : "还没有 Key"}</div></div><button class="btn secondary" type="button" data-search="${on ? "off" : "on"}">${on ? "关闭" : "开启"}</button></div>
       <div class="field"><label>Tavily API Key</label><input type="password" name="key" autocomplete="off" placeholder="${saved ? "已保存，留空则不改" : "tvly-…"}"></div>

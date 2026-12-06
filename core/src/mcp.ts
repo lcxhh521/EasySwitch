@@ -3,7 +3,7 @@ import { agentFromAuth } from "./gateway-chat.ts";
 import { catalogModels } from "./catalog.ts";
 import type { GatewayDeps } from "./gateway.ts";
 import type { RunResult } from "./agent-launch.ts";
-import { formatSearchHits, searchEndpoint, searchFailure, searchWeb, WEB_SEARCH_SECRET } from "./web-search.ts";
+import { extractEndpoint, extractWeb, formatExtract, formatSearchHits, searchEndpoint, searchFailure, searchWeb, WEB_SEARCH_SECRET } from "./web-search.ts";
 
 /**
  * EasySwitch as an MCP server (streamable HTTP, JSON-RPC over POST /mcp), so that
@@ -81,10 +81,24 @@ const WEB_SEARCH_TOOL = {
   annotations: { readOnlyHint: true, openWorldHint: true },
 } as const;
 
-async function visibleTools(deps: McpDeps): Promise<ReadonlyArray<(typeof TOOLS)[number] | typeof WEB_SEARCH_TOOL>> {
+const WEB_EXTRACT_TOOL = {
+  name: "web_extract",
+  description: "Read one public web page and return its text. Pass a link, preferably one returned by web_search. The address is not stored.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      url: { type: "string", description: "Public http or https address." },
+    },
+    required: ["url"],
+    additionalProperties: false,
+  },
+  annotations: { readOnlyHint: true, openWorldHint: true },
+} as const;
+
+async function visibleTools(deps: McpDeps): Promise<ReadonlyArray<(typeof TOOLS)[number] | typeof WEB_SEARCH_TOOL | typeof WEB_EXTRACT_TOOL>> {
   if (deps.store.settings().webSearch !== true) return TOOLS;
   if (!(await deps.secrets.get(WEB_SEARCH_SECRET))) return TOOLS;
-  return [...TOOLS, WEB_SEARCH_TOOL];
+  return [...TOOLS, WEB_SEARCH_TOOL, WEB_EXTRACT_TOOL];
 }
 
 const text = (value: string, isError = false): Json => ({ content: [{ type: "text", text: value }], ...(isError ? { isError: true } : {}) });
@@ -132,6 +146,16 @@ async function callTool(name: string, args: Json, depth: number, caller: string,
     try {
       const hits = await searchWeb(key, String(args.query ?? ""), searchEndpoint());
       return text(formatSearchHits(hits));
+    } catch (error) {
+      return text(searchFailure(error), true);
+    }
+  }
+  if (name === "web_extract") {
+    if (deps.store.settings().webSearch !== true) return text("Web search is off.", true);
+    const key = await deps.secrets.get(WEB_SEARCH_SECRET);
+    if (!key) return text("Web search has no key.", true);
+    try {
+      return text(formatExtract(await extractWeb(key, String(args.url ?? ""), extractEndpoint())));
     } catch (error) {
       return text(searchFailure(error), true);
     }

@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { createSecretStore } from "../src/secrets.ts";
 import { createEasySwitchServer } from "../src/server.ts";
 import { Store } from "../src/store.ts";
-import { formatSearchHits, searchEndpoint, searchWeb, TAVILY_SEARCH_URL } from "../src/web-search.ts";
+import { extractEndpoint, extractWeb, formatExtract, formatSearchHits, searchEndpoint, searchWeb, TAVILY_EXTRACT_URL, TAVILY_SEARCH_URL } from "../src/web-search.ts";
 
 process.env.EASYSWITCH_SECRETS = "memory";
 const KEY = "tvly-test-key-9f3a";
@@ -19,6 +19,9 @@ test("search endpoint stays on the official host unless a loopback test URL is g
   assert.equal(searchEndpoint("https://127.0.0.1:9/search"), TAVILY_SEARCH_URL);
   assert.equal(searchEndpoint("http://user:secret@127.0.0.1:9/search"), TAVILY_SEARCH_URL);
   assert.equal(searchEndpoint("http://127.0.0.1:9/search"), "http://127.0.0.1:9/search");
+  assert.equal(extractEndpoint(undefined), TAVILY_EXTRACT_URL);
+  assert.equal(extractEndpoint("https://example.com/search"), TAVILY_EXTRACT_URL);
+  assert.equal(extractEndpoint("http://127.0.0.1:9/search"), "http://127.0.0.1:9/extract");
 });
 
 test("search results keep only a title, link, and short extract", async () => {
@@ -47,15 +50,37 @@ test("search results keep only a title, link, and short extract", async () => {
   await assert.rejects(() => searchWeb(KEY, "", "http://127.0.0.1", async () => { throw new Error("fetch should not run"); }), /1-400 characters/);
 });
 
+test("extract reads one public page and refuses private addresses", async () => {
+  let called = false;
+  const refuse = async () => { called = true; throw new Error("fetch should not run"); };
+  await assert.rejects(() => extractWeb(KEY, "http://127.0.0.1/secret", "http://127.0.0.1", refuse), /public http/);
+  await assert.rejects(() => extractWeb(KEY, "https://192.168.1.20/a", "http://127.0.0.1", refuse), /public http/);
+  await assert.rejects(() => extractWeb(KEY, "file:///etc/passwd", "http://127.0.0.1", refuse), /public http/);
+  assert.equal(called, false);
+  let seen: unknown;
+  const page = await extractWeb(KEY, "https://example.com/page", "http://127.0.0.1", async (_url, init) => {
+    seen = JSON.parse(String(init?.body));
+    return new Response(JSON.stringify({ results: [{ url: "https://example.com/page", raw_content: "Page text" }], failed_results: [{ error: QUERY }] }), { status: 200 });
+  });
+  assert.deepEqual(seen, { urls: ["https://example.com/page"], extract_depth: "basic", format: "markdown" });
+  const text = formatExtract(page);
+  assert.equal(text.includes("Page text"), true);
+  assert.equal(text.includes(KEY), false);
+  assert.equal(text.includes(QUERY), false);
+});
+
 test("web search stays off until a key is saved, and neither is written to settings or the log", async () => {
-  const requests: Array<{ authorization?: string; body?: unknown }> = [];
+  const requests: Array<{ path?: string; authorization?: string; body?: unknown }> = [];
   let status = 200;
   const upstream = createServer(async (req, res) => {
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(chunk as Buffer);
-    requests.push({ authorization: req.headers.authorization, body: JSON.parse(Buffer.concat(chunks).toString() || "{}") });
+    requests.push({ path: req.url ?? "", authorization: req.headers.authorization, body: JSON.parse(Buffer.concat(chunks).toString() || "{}") });
     res.writeHead(status, { "content-type": "application/json" });
-    res.end(JSON.stringify({ query: QUERY, results: [{ title: "Example", url: "https://example.com/a", content: "A short extract" }] }));
+    const extract = (req.url ?? "").startsWith("/extract");
+    res.end(JSON.stringify(extract
+      ? { results: [{ url: "https://example.com/page", raw_content: "Page text" }] }
+      : { query: QUERY, results: [{ title: "Example", url: "https://example.com/a", content: "A short extract" }] }));
   });
   const upstreamPort = await listen(upstream);
   const dir = mkdtempSync(join(tmpdir(), "es-search-"));
@@ -92,7 +117,7 @@ test("web search stays off until a key is saved, and neither is written to setti
   const onDisk = readFileSync(join(dir, "state.json"), "utf8");
   assert.equal(onDisk.includes(KEY), false);
   assert.equal(onDisk.includes(QUERY), false);
-  assert.deepEqual(await tools(), ["list_agents", "run_agent", "list_models", "web_search"]);
+  assert.deepEqual(await tools(), ["list_agents", "run_agent", "list_models", "web_search", "web_extract"]);
 
   const answer = await call(QUERY);
   assert.equal(answer.result.isError, undefined);
@@ -105,6 +130,19 @@ test("web search stays off until a key is saved, and neither is written to setti
   assert.equal(logged.includes(QUERY), false);
   assert.equal(logged.includes(KEY), false);
 
+  const extracted = (await (await rpc({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "web_extract", arguments: { url: "https://example.com/page" } } })).json()) as { result: { content: Array<{ text: string }> } };
+  assert.equal(extracted.result.content[0]!.text.includes("Page text"), true);
+  assert.equal(requests[1]?.path, "/extract");
+  assert.deepEqual(requests[1]?.body, { urls: ["https://example.com/page"], extract_depth: "basic", format: "markdown" });
+  const privatePage = (await (await rpc({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "web_extract", arguments: { url: "http://127.0.0.1/secret" } } })).json()) as { result: { isError?: boolean; content: Array<{ text: string }> } };
+  assert.equal(privatePage.result.isError, true);
+  assert.equal(privatePage.result.content[0]!.text, "extract url must be a public http or https page");
+  assert.equal(requests.length, 2);
+  const afterExtract = await (await fetch(`http://127.0.0.1:${port}/api/state`)).text();
+  assert.equal(afterExtract.includes("https://example.com/page"), false);
+  assert.equal(afterExtract.includes("Page text"), false);
+  assert.equal(afterExtract.includes(KEY), false);
+
   status = 429;
   const failed = await call(QUERY);
   assert.equal(failed.result.isError, true);
@@ -115,6 +153,7 @@ test("web search stays off until a key is saved, and neither is written to setti
   const cleared = await (await fetch(`http://127.0.0.1:${port}/api/state`)).json() as { settings: { webSearchKeySet?: boolean } };
   assert.equal(cleared.settings.webSearchKeySet, false);
   assert.equal((await tools()).includes("web_search"), false);
+  assert.equal((await tools()).includes("web_extract"), false);
   const off = await call(QUERY);
   assert.equal(off.result.content[0]!.text, "Web search has no key.");
   } finally {
