@@ -13,4 +13,24 @@ test("closed clients are detected without claiming a config override", () => {
     assert.match(agent?.note ?? "", /只检测并打开/);
     assert.equal(agent?.paths, undefined);
   }
+  const found: Record<string, { bins?: string[]; apps?: string[] }> = {
+    "cc-haha": { bins: ["cc-haha"], apps: ["Claude Code Haha"] },
+    "claude-science": { bins: ["claude-science"], apps: ["Claude Science"] },
+    dim: { bins: ["dima"] },
+    openchamber: { bins: ["openchamber"], apps: ["OpenChamber"] },
+    "copilot-app": { apps: ["GitHub Copilot"] },
+    "t3-code": { apps: ["T3 Code", "T3 Code (Alpha)"] },
+    alma: { apps: ["Alma"] },
+    aionui: { apps: ["AionUi"] },
+  };
+  for (const [id, expect] of Object.entries(found)) {
+    const agent = AGENTS.find(item => item.id === id);
+    assert.ok(agent, id);
+    assert.equal(agent?.support, "open");
+    assert.equal(agent?.protocols.length, 0);
+    assert.match(agent?.note ?? "", /只检测并打开/);
+    assert.equal(agent?.paths, undefined);
+    assert.deepEqual(agent?.bins, expect.bins);
+    assert.deepEqual(agent?.apps, expect.apps);
+  }
 });

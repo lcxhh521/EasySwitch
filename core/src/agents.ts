@@ -89,6 +89,14 @@ export const AGENTS: AgentInfo[] = [
   A("grok-app", "Grok", "xAI", "desktop", "open", [], "grok", "Grok 桌面应用走自己的登录；只检测并打开", { apps: ["Grok"] }),
   A("raycast", "Raycast", "Raycast", "desktop", "open", [], "letter:R", "启动器里的 AI 没有可按次覆盖的端点；只检测并打开", { apps: ["Raycast"], bins: ["raycast"] }),
   A("cherry-studio", "Cherry Studio", "Cherry Studio", "desktop", "open", [], "letter:C", "只检测并打开，不写 Cherry Studio 的配置", { apps: ["Cherry Studio"] }),
+  A("cc-haha", "cc-haha", "社区", "desktop", "open", [], "claude-color", "只检测并打开，不写它的配置", { apps: ["Claude Code Haha"], bins: ["cc-haha"] }),
+  A("claude-science", "Claude Science", "Anthropic", "desktop", "open", [], "claude-color", "研究应用走自己的登录；只检测并打开，不改它的配置", { apps: ["Claude Science"], bins: ["claude-science"] }),
+  A("dim", "Dim", "arcships", "cli", "open", [], "letter:D", "命令行是 dima；只检测并打开，不写它的配置", { bins: ["dima"] }),
+  A("openchamber", "OpenChamber", "社区", "desktop", "open", [], "letter:O", "只检测并打开，不写它的配置", { apps: ["OpenChamber"], bins: ["openchamber"] }),
+  A("copilot-app", "GitHub Copilot", "GitHub", "desktop", "open", [], "github-copilot-color", "桌面应用和命令行分开检测；只检测并打开，不改它的配置", { apps: ["GitHub Copilot"] }),
+  A("t3-code", "T3 Code", "社区", "desktop", "open", [], "letter:T", "只检测并打开，不写它的配置", { apps: ["T3 Code", "T3 Code (Alpha)"] }),
+  A("alma", "Alma", "社区", "desktop", "open", [], "letter:A", "只检测并打开，不写它的配置", { apps: ["Alma"] }),
+  A("aionui", "AionUi", "社区", "desktop", "open", [], "letter:A", "只检测并打开，不写它的数据库", { apps: ["AionUi"] }),
 ];
 
 export interface DetectedAgent extends AgentInfo {
