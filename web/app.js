@@ -838,12 +838,14 @@ function otlpCard() {
     </form>`;
 }
 
+let backupNote = "";
 function backupCard() {
   return `<div class="section-head"><h2>备份</h2><span class="aside">加密下载当前设置。钥匙串里的 Key 不在备份里。恢复会覆盖这台电脑上的设置。</span></div>
     <form class="card form" data-backup-form style="padding:16px 18px">
       <div class="field"><label>口令（至少 8 个字符）</label><input type="password" name="passphrase" autocomplete="off" required minlength="8"></div>
       <div class="field"><label>恢复用的备份文件</label><input type="file" name="file" accept="application/json"></div>
-      <div class="controls"><button class="btn secondary" type="submit">下载加密备份</button><button class="btn secondary" type="submit" data-restore="1">从所选文件恢复</button></div>
+      <div class="controls"><button class="btn secondary" type="submit">下载加密备份</button><button class="btn secondary" type="submit" data-preview="1">先看会改什么</button><button class="btn secondary" type="submit" data-restore="1">从所选文件恢复</button></div>
+      ${backupNote ? `<p class="hint">${esc(backupNote)}</p>` : ""}
     </form>`;
 }
 
@@ -2369,13 +2371,20 @@ document.addEventListener("submit", async e => {
     e.preventDefault();
     const passphrase = String(new FormData(backupForm).get("passphrase") ?? "");
     const restore = e.submitter?.dataset?.restore === "1";
+    const previewing = e.submitter?.dataset?.preview === "1";
     try {
-      if (restore) {
+      if (restore || previewing) {
         const file = backupForm.querySelector("input[name=file]")?.files?.[0];
         if (!file) { toast("先选择备份文件"); return; }
         const backup = JSON.parse(await file.text());
-        await call("POST", "/api/backup/restore", { passphrase, backup });
-        toast("已恢复设置");
+        const out = await call("POST", "/api/backup/restore", { passphrase, backup, ...(previewing ? { preview: true } : {}) });
+        const added = out.preview?.providers?.added?.slice(0, 8).join("、") || "没有";
+        const removed = out.preview?.providers?.removed?.slice(0, 8).join("、") || "没有";
+        const counts = out.preview?.counts ?? {};
+        const change = (label, pair) => `${label} ${pair?.[0] ?? 0} → ${pair?.[1] ?? 0}`;
+        backupNote = `来源新增：${added}。移除：${removed}。${change("绑定", counts.bindings)}，${change("指令", counts.instructions)}，${change("技能", counts.skills)}，${change("子代理", counts.subagents)}，${change("MCP", counts.mcpServers)}，${change("客户端", counts.clients)}，${change("模型池", counts.pools)}。`;
+        toast(previewing ? "这是预览，设置还没改" : "已恢复设置");
+        if (!previewing) backupNote += "已经恢复。";
       } else {
         const data = await call("POST", "/api/backup", { passphrase });
         const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));

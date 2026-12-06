@@ -30,6 +30,7 @@ import { liveMembers, modelOfBody, poolEfforts, poolOf, recordSpeed, recordUsage
 import { sessionFromHeaders } from "./session-id.ts";
 import { normalizeProxy } from "./proxy-fetch.ts";
 import { decryptBackup, encryptBackup, type BackupFile } from "./backup.ts";
+import { previewBackup } from "./backup-preview.ts";
 import { mappedModel, rememberClientModel, type ModelMap } from "./model-map.ts";
 import { normalizeParamRule, type ParamRule } from "./param-rules.ts";
 import { exportOtlp, otlpUrlAllowed } from "./otlp.ts";
@@ -768,8 +769,10 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
           json(res, 400, { error: "这份备份不是 EasySwitch 的状态" });
           return;
         }
+        const preview = previewBackup(store.snapshot() as unknown as Record<string, unknown>, parsed as unknown as Record<string, unknown>);
+        if (body.preview === true) { json(res, 200, { preview }); return; }
         store.restoreSnapshot(parsed as never);
-        json(res, 200, { ok: true });
+        json(res, 200, { ok: true, preview });
       } catch (error) {
         json(res, 400, { error: "口令不对，或备份已损坏" });
       }
