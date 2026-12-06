@@ -45,7 +45,8 @@ export function poolOf(store: Store, name: string): Pool | undefined {
 /** Members that still exist, as `<provider>/<model>`. */
 export function liveMembers(store: Store, pool: Pool): string[] {
   const have = new Set(store.catalog().filter(m => m.providerId !== "pool").map(m => `${m.providerId}/${m.model}`));
-  return pool.members.filter(m => have.has(m));
+  const pools = new Set(store.pools().map(item => POOL_PREFIX + item.id));
+  return pool.members.filter(member => have.has(member) || (pools.has(member) && member !== POOL_PREFIX + pool.id));
 }
 
 /** Why a pool tries its first live member. No source name, key, or token. */
@@ -65,9 +66,9 @@ function strategyReason(strategy: Pool["strategy"]): string {
 }
 
 /** The members to try for one request, and why the first one is first. */
-export function poolChoice(store: Store, name: string, sessionId?: string): PoolChoice | undefined {
+export function poolChoice(store: Store, name: string, sessionId?: string, stack: string[] = []): PoolChoice | undefined {
   const pool = poolOf(store, name);
-  if (!pool) return undefined;
+  if (!pool || stack.includes(pool.id)) return undefined;
   let members = liveMembers(store, pool);
   if (pool.strategy === "rotate" && members.length > 1) {
     const turn = turns.get(pool.id) ?? 0;
@@ -118,7 +119,13 @@ export function poolChoice(store: Store, name: string, sessionId?: string): Pool
   } else if (preferred && ordered[0] && ordered[0] !== preferred && !(pinned && ordered[0] === pinned)) {
     reason = strategyReason(pool.strategy);
   }
-  return { members: ordered, reason };
+  const flat: string[] = [];
+  for (const member of ordered) {
+    if (!isPoolName(member)) { flat.push(member); continue; }
+    const inner = poolChoice(store, member, sessionId, [...stack, pool.id]);
+    if (inner) flat.push(...inner.members);
+  }
+  return { members: flat, reason };
 }
 
 /** The members to try for one request, in order; undefined when the name is not a pool. */

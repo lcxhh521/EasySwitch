@@ -206,7 +206,17 @@ export class Store {
         providerId: "pool", providerName: "模型池", model: pool.id,
         efforts: lists.length ? lists[0]!.filter(l => lists.every(x => x.includes(l))) : [],
       };
-    }).filter(p => this.state.pools!.find(x => x.id === p.model)!.members.some(m => have.has(m)));
+    }).filter(p => {
+      const seen = new Set<string>();
+      const reaches = (id: string): boolean => {
+        if (seen.has(id)) return false;
+        seen.add(id);
+        const pool = this.state.pools?.find(item => item.id === id);
+        if (!pool) return false;
+        return pool.members.some(member => have.has(member) || (member.startsWith("pool/") && reaches(member.slice(5))));
+      };
+      return reaches(p.model);
+    });
     return [...own, ...pools];
   }
 

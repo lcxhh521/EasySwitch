@@ -773,11 +773,13 @@ function poolsCard() {
   const options = state.providers.map(p => `
     <div class="field"><label>${esc(p.name)}</label>
       <div class="controls">${modelsOf(p).map(m => `<label style="display:flex;gap:4px;align-items:center"><input type="checkbox" name="members" value="${esc(`${p.id}/${m}`)}" ${poolForm?.members.includes(`${p.id}/${m}`) ? "checked" : ""}>${esc(m)}<input type="number" name="w:${esc(`${p.id}/${m}`)}" value="${poolForm?.weights?.[`${p.id}/${m}`] ?? 1}" min="1" max="100" step="1" style="width:4.2em" title="权重"></label>`).join("") || `<span class="hint">还没有模型</span>`}</div></div>`).join("");
+  const poolOptions = (state.pools ?? []).filter(p => p.id !== poolForm?.id).map(p => `<label style="display:flex;gap:4px;align-items:center"><input type="checkbox" name="members" value="${esc(`pool/${p.id}`)}" ${poolForm?.members.includes(`pool/${p.id}`) ? "checked" : ""}>${esc(p.name)}</label>`).join("");
+  const optionsWithPools = options + (poolOptions ? `<div class="field"><label>其他模型池</label><div class="controls">${poolOptions}</div></div>` : "");
   const form = poolForm ? `
     <form class="form" data-pool-form>
       <div class="field"><label>名字（agent 里会看到 pool/名字）</label><input type="text" name="name" value="${esc(poolForm.name)}" required placeholder="比如 sonnet"></div>
       <div class="field"><label>怎么选</label><select name="strategy"><option value="order" ${poolForm.strategy === "order" ? "selected" : ""}>按顺序：先用勾在前面的，它挂了再用后面的</option><option value="rotate" ${poolForm.strategy === "rotate" ? "selected" : ""}>轮流：大家轮着来，分摊额度</option><option value="fastest" ${poolForm.strategy === "fastest" ? "selected" : ""}>按速度：最近成功更快的先用，还没成功过的排在后面</option><option value="usage" ${poolForm.strategy === "usage" ? "selected" : ""}>按用量：最近用得少的先用，还没用过的排在前面</option><option value="weight" ${poolForm.strategy === "weight" ? "selected" : ""}>按权重：数字大的先用，不填按 1</option></select></div>
-      ${options}
+      ${optionsWithPools}
       <div class="controls"><button class="btn" type="submit">保存</button><button class="btn secondary" type="button" data-pool-cancel>取消</button></div>
       ${poolForm.error ? `<p class="hint" style="color:var(--bad)">${esc(poolForm.error)}</p>` : ""}
     </form>` : "";
