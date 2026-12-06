@@ -207,6 +207,8 @@ export interface Settings {
   modelMap?: Array<{ from: string; to: string }>;
   /** How translated replies present thinking. Absent means leave the reply unchanged. */
   think?: "keep" | "strip" | "show";
+  /** Fields set or removed on requests sent to an external source. */
+  paramRules?: Array<{ path: string; op: "set" | "delete"; value?: string | number | boolean | null }>;
 }
 
 /** How money is shown: USD as priced, or converted at the user's own rate. */

@@ -891,6 +891,15 @@ function mcpCard() {
     </div>`;
 }
 
+function paramCard() {
+  const lines = (state.settings?.paramRules ?? []).map(rule => rule.op === "delete" ? `delete ${rule.path}` : `set ${rule.path} ${rule.value}`).join("\n");
+  return `<div class="section-head"><h2>参数改写</h2><span class="aside">发出到外接来源之前改请求正文。一行一条：delete 字段，或 set 字段 值。不能改鉴权字段。原样转发的原生请求不动</span></div>
+    <form class="card form" data-param-form style="padding:16px 18px">
+      <textarea name="rules" rows="4" placeholder="delete temperature\nset user marked">${esc(lines)}</textarea>
+      <div class="controls"><button class="btn secondary" type="submit">保存参数规则</button></div>
+    </form>`;
+}
+
 function maskCard() {
   const lines = (state.settings?.mask ?? []).map(rule => (rule.block ? "!" : rule.redact ? "*" : "") + rule.find).join("\n");
   return `<div class="section-head"><h2>脱敏</h2><span class="aside">请求离开发送前替换这些原文，成功的回复再还原。失败记录里仍是替换后的文本。行首加 ! 拦住不发出。行首加 * 换成 ***，回复里也不还原。</span></div>
@@ -915,6 +924,7 @@ function renderProviders() {
     ${modelMapCard()}
     ${thinkCard()}
     ${mcpCard()}
+    ${paramCard()}
     ${maskCard()}
     ${backupCard()}`;
 }
@@ -2088,6 +2098,21 @@ document.addEventListener("input", e => {
   }
 });
 document.addEventListener("submit", async e => {
+  const paramForm = e.target.closest?.("form[data-param-form]");
+  if (paramForm) {
+    e.preventDefault();
+    const paramRules = String(new FormData(paramForm).get("rules") ?? "").split(/\n/).map(line => line.trim()).filter(Boolean).map(line => {
+      const [op, path, ...rest] = line.split(/\s+/);
+      if (op === "delete") return { path, op };
+      const raw = rest.join(" ");
+      const value = raw === "true" ? true : raw === "false" ? false : raw === "null" ? null : /^-?\d+(\.\d+)?$/.test(raw) ? Number(raw) : raw;
+      return { path, op: "set", value };
+    });
+    try { await call("PUT", "/api/settings", { paramRules }); toast("已保存参数规则"); }
+    catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
   const mcpForm = e.target.closest?.("form[data-mcp-form]");
   if (mcpForm) {
     e.preventDefault();

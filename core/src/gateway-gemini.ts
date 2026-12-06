@@ -82,7 +82,7 @@ export async function handleGemini(req: IncomingMessage, res: ServerResponse, ma
   const abort = new AbortController();
   res.on("close", () => abort.abort());
   const { response: upstream, keyId, keyNote } = await withKey(deps.store, deps.secrets, provider, (apiKey, picked) =>
-    sendChat(provider, apiKey, withChatInstruction(chat, augmentedPreface(deps.store, harness)), abort.signal, outboundProxy(provider, picked), deps.store.settings().mask));
+    sendChat(provider, apiKey, withChatInstruction(chat, augmentedPreface(deps.store, harness)), abort.signal, outboundProxy(provider, picked), deps.store.settings().mask, deps.store.settings().paramRules));
   if (upstream instanceof Error) {
     geminiError(res, 502, `upstream unreachable: ${upstream.message}`, "UNAVAILABLE");
     finish(502, "unreachable");

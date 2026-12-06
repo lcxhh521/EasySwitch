@@ -104,7 +104,7 @@ export async function handleChatCompletions(req: IncomingMessage, res: ServerRes
   const abort = new AbortController();
   res.on("close", () => abort.abort());
   const { response: upstream, keyId, keyNote } = await withKey(deps.store, deps.secrets, provider, (apiKey, picked) =>
-    sendChat(provider, apiKey, withChatInstruction(chat, augmentedPreface(deps.store, harness)), abort.signal, outboundProxy(provider, picked), deps.store.settings().mask));
+    sendChat(provider, apiKey, withChatInstruction(chat, augmentedPreface(deps.store, harness)), abort.signal, outboundProxy(provider, picked), deps.store.settings().mask, deps.store.settings().paramRules));
   if (upstream instanceof Error) {
     sendJson(res, 502, openaiError(`upstream unreachable: ${upstream.message}`, "api_error"));
     finish(502, "unreachable");

@@ -8,6 +8,7 @@ import type { Provider } from "./types.ts";
 import { endpointUrl, upstreamHeaders } from "./upstream.ts";
 import { proxyFetch } from "./proxy-fetch.ts";
 import { maskBlockedResponse, maskText, restoreResponse, type MaskRule } from "./mask.ts";
+import { applyParamRules, type ParamRule } from "./param-rules.ts";
 
 
 async function sendPrepared(url: string, headers: Record<string, string>, raw: string, signal: AbortSignal, via: string | undefined, mask?: readonly MaskRule[]): Promise<Response | Error> {
@@ -30,8 +31,9 @@ const mimoStateDir = (): string => join(dataDir(), "mimo");
  * the request is turned into a Responses request and the event stream that comes back into Chat
  * chunks; the handlers above never need to know the difference.
  */
-export async function sendChat(provider: Provider, apiKey: string | undefined, payload: unknown, signal: AbortSignal, proxy?: string, mask?: readonly MaskRule[]): Promise<Response | Error> {
+export async function sendChat(provider: Provider, apiKey: string | undefined, payload: unknown, signal: AbortSignal, proxy?: string, mask?: readonly MaskRule[], rules?: readonly ParamRule[]): Promise<Response | Error> {
   const via = proxy ?? provider.proxy;
+  payload = applyParamRules(payload, rules);
   const chat = payload as ChatRequest;
   if (provider.mimoFree) {
     // The free tier wants its own marker and a bootstrapped JWT instead of a stored key.
@@ -54,8 +56,9 @@ export async function sendChat(provider: Provider, apiKey: string | undefined, p
 }
 
 /** A Responses request forwarded as it is, to a provider that speaks Responses (the ChatGPT plan, or a relay). */
-export function sendResponses(provider: Provider, apiKey: string | undefined, body: Record<string, unknown>, accept: string, signal: AbortSignal, proxy?: string, mask?: readonly MaskRule[]): Promise<Response | Error> {
+export function sendResponses(provider: Provider, apiKey: string | undefined, body: Record<string, unknown>, accept: string, signal: AbortSignal, proxy?: string, mask?: readonly MaskRule[], rules?: readonly ParamRule[]): Promise<Response | Error> {
   const via = proxy ?? provider.proxy;
+  body = applyParamRules(body, rules);
   if (provider.plan && provider.plan.kind !== "copilot") {
     const shaped = shapePlanRequest(body).body;
     const target = planTarget(provider.plan.kind, apiKey ?? "", "/responses");

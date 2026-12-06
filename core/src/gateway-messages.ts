@@ -10,6 +10,7 @@ import { sessionFromHeaders } from "./session-id.ts";
 import { augmentedPreface, withMessagesInstruction } from "./instructions.ts";
 import { clientModelOf, relayMapped } from "./model-map.ts";
 import { ThinkFilter, applyThinkMessage, finishVisibleChunk, prepareVisibleDelta, thinkModeOf } from "./think.ts";
+import { applyParamRules } from "./param-rules.ts";
 import { outboundProxy, proxyFetch } from "./proxy-fetch.ts";
 import { maskBlockedResponse, maskText, restoreResponse } from "./mask.ts";
 import { quirksFor, reasoningDelta, reasoningMemory, shapeChat, upstreamModelId } from "./quirks.ts";
@@ -84,7 +85,7 @@ export async function handleMessages(req: IncomingMessage, res: ServerResponse, 
     if (thinking && thinking.type !== "enabled") delete forwarded.thinking;
     const { response: upstream, keyId, keyNote } = await withKey(deps.store, deps.secrets, provider, (apiKey, picked) =>
       Promise.resolve().then(async () => {
-        const masked = maskText(JSON.stringify(forwarded), deps.store.settings().mask);
+        const masked = maskText(JSON.stringify(applyParamRules(forwarded, deps.store.settings().paramRules)), deps.store.settings().mask);
         if (masked.blocked) return maskBlockedResponse();
         const upstream = await proxyFetch(endpointUrl(provider, "messages"), {
           method: "POST",
@@ -119,7 +120,7 @@ export async function handleMessages(req: IncomingMessage, res: ServerResponse, 
   const quirks = quirksFor(provider.baseUrl, model);
   applyThinking(chat, deps.store, agentOf(req.headers.authorization, "claude"), (body.output_config as Json | undefined)?.effort, provider, quirks);
   shapeChat(chat, { quirks, ...(sessionKey ? { cacheKey: sessionKey } : {}) });
-  const send = (payload: unknown, apiKey?: string, picked?: string): Promise<Response | Error> => sendChat(provider, apiKey, payload, abort.signal, outboundProxy(provider, picked), deps.store.settings().mask);
+  const send = (payload: unknown, apiKey?: string, picked?: string): Promise<Response | Error> => sendChat(provider, apiKey, payload, abort.signal, outboundProxy(provider, picked), deps.store.settings().mask, deps.store.settings().paramRules);
 
   let { response: upstream, keyId, keyNote } = await withKey(deps.store, deps.secrets, provider, (apiKey, picked) => send(chat, apiKey, picked));
   const droppedList = [...new Set(dropped)];

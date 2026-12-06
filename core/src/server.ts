@@ -31,6 +31,7 @@ import { sessionFromHeaders } from "./session-id.ts";
 import { normalizeProxy } from "./proxy-fetch.ts";
 import { decryptBackup, encryptBackup, type BackupFile } from "./backup.ts";
 import { mappedModel, rememberClientModel, type ModelMap } from "./model-map.ts";
+import { normalizeParamRule, type ParamRule } from "./param-rules.ts";
 import { mcpForAgent, normalizeMcp } from "./mcp-library.ts";
 import type { SavedMcp } from "./types.ts";
 import { instructionText, withChatInstruction, withMessagesInstruction, withResponsesInstruction } from "./instructions.ts";
@@ -633,7 +634,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
     if (path === "/api/settings") {
       if (method === "GET") { json(res, 200, store.settings()); return; }
       if (method === "PUT") {
-        const patch: { agentCalls?: boolean; claudeNative?: boolean; mask?: Array<{ id: string; find: string; block?: boolean; redact?: boolean }>; think?: "keep" | "strip" | "show" } = {};
+        const patch: { agentCalls?: boolean; claudeNative?: boolean; mask?: Array<{ id: string; find: string; block?: boolean; redact?: boolean }>; think?: "keep" | "strip" | "show"; paramRules?: ParamRule[] } = {};
         if (typeof body.agentCalls === "boolean") patch.agentCalls = body.agentCalls;
         if (typeof body.claudeNative === "boolean") patch.claudeNative = body.claudeNative;
         if (body.think === "keep" || body.think === "strip" || body.think === "show") patch.think = body.think;
@@ -651,6 +652,17 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
             if (mask.length > 30) { json(res, 400, { error: "最多 30 条脱敏规则" }); return; }
           }
           patch.mask = mask;
+        }
+        if (body.paramRules !== undefined) {
+          if (!Array.isArray(body.paramRules)) { json(res, 400, { error: "参数规则需要是列表" }); return; }
+          const paramRules: ParamRule[] = [];
+          for (const item of body.paramRules) {
+            const normalized = normalizeParamRule(item);
+            if ("error" in normalized) { json(res, 400, { error: normalized.error }); return; }
+            paramRules.push(normalized.rule);
+            if (paramRules.length > 20) { json(res, 400, { error: "最多 20 条参数规则" }); return; }
+          }
+          patch.paramRules = paramRules;
         }
         json(res, 200, store.setSettings(patch));
         return;
