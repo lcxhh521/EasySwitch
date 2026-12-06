@@ -914,7 +914,7 @@ function renderSessions() {
           const average = row.calls > 0 ? ` · 平均已记录上下文 ${compact(Math.round(input / row.calls))}` : "";
           const averageOutput = row.calls > 0 ? ` · 平均输出 ${compact(Math.round(output / row.calls))}` : "";
           const averageCached = row.calls > 0 ? ` · 平均缓存 ${compact(Math.round(cached / row.calls))}` : "";
-          return `<tr><td></td><td colspan="4" class="hint">${esc(row.model)} · ${row.calls} 次 · 成功 ${successes} 次${successShare} · 失败 ${errors} 次${errorShare} · 已记录上下文 ${compact(input)}${average} · 输出 ${compact(output)}${averageOutput} · 缓存 ${compact(cached)}${averageCached}${shares}${when} · 已记录估算 ${row.costUsd > 0 ? money(row.costUsd) : "暂无"}</td></tr>`;
+          return `<tr><td></td><td colspan="4" class="hint">${esc(row.model)} · ${row.calls} 次 · 成功 ${successes} 次${successShare} · 失败 ${errors} 次${errorShare} · 未计量 ${row.unmetered ?? 0} 次 · 已记录上下文 ${compact(input)}${average} · 输出 ${compact(output)}${averageOutput} · 缓存 ${compact(cached)}${averageCached}${shares}${when} · 已记录估算 ${row.costUsd > 0 ? money(row.costUsd) : "暂无"}</td></tr>`;
         }).join("")}`).join("")}</table>`
       : `<div class="empty">没有运行中的增强会话；你的 agent 都在走原生</div>`}</div>
 
@@ -1161,9 +1161,9 @@ function sessionContextCsv(sessions) {
     if (!Number.isFinite(output) || output < 0) throw new Error("Invalid session context");
     const lastAt = typeof row.lastAt === "string" && Number.isFinite(Date.parse(row.lastAt)) ? new Date(row.lastAt).toISOString() : "";
     const successes = Math.max(0, (row.calls ?? 0) - (row.errors ?? 0));
-    return [session.pid, row.model, row.calls, successes, row.calls > 0 ? Math.round((successes / row.calls) * 100) : "", row.errors ?? 0, row.calls > 0 ? Math.round(((row.errors ?? 0) / row.calls) * 100) : "", input, row.calls > 0 ? Math.round(input / row.calls) : "", output, row.calls > 0 ? Math.round(output / row.calls) : "", cached, row.calls > 0 ? Math.round(cached / row.calls) : "", input > 0 ? Math.round((output / input) * 100) : "", input > 0 ? Math.round((cached / input) * 100) : "", lastAt];
+    return [session.pid, row.model, row.calls, successes, row.calls > 0 ? Math.round((successes / row.calls) * 100) : "", row.errors ?? 0, row.calls > 0 ? Math.round(((row.errors ?? 0) / row.calls) * 100) : "", row.unmetered ?? 0, input, row.calls > 0 ? Math.round(input / row.calls) : "", output, row.calls > 0 ? Math.round(output / row.calls) : "", cached, row.calls > 0 ? Math.round(cached / row.calls) : "", input > 0 ? Math.round((output / input) * 100) : "", input > 0 ? Math.round((cached / input) * 100) : "", lastAt];
   }));
-  return "\uFEFF" + [["会话", "模型", "调用次数", "成功次数", "成功占比", "失败次数", "失败占比", "已记录输入 Token", "平均已记录输入 Token", "已记录输出 Token", "平均已记录输出 Token", "已记录缓存 Token", "平均已记录缓存 Token", "输出占比", "缓存占比", "最近请求时间"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
+  return "\uFEFF" + [["会话", "模型", "调用次数", "成功次数", "成功占比", "失败次数", "失败占比", "未计量次数", "已记录输入 Token", "平均已记录输入 Token", "已记录输出 Token", "平均已记录输出 Token", "已记录缓存 Token", "平均已记录缓存 Token", "输出占比", "缓存占比", "最近请求时间"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
 }
 globalThis.sessionContextCsv = sessionContextCsv;
 
