@@ -78,6 +78,8 @@ export interface Pool {
   members: string[];
   /** Relative priority for the "weight" strategy. Missing members count as 1. */
   weights?: Record<string, number>;
+  /** One-star model name pattern, such as claude-*. Empty means the pool is only addressed as pool/<id>. */
+  pattern?: string;
   createdAt: string;
 }
 

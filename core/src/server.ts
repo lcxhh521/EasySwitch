@@ -26,7 +26,7 @@ import { nativeModels } from "./claude-native.ts";
 import { isMimoFree } from "./mimo-free.ts";
 import { discoverEfforts } from "./efforts.ts";
 import { levelsForAgentAndModel, modelEfforts } from "./model-efforts.ts";
-import { liveMembers, modelOfBody, poolEfforts, poolOf, recordSpeed, recordUsage, rememberSessionMember, runWithPool, withModel } from "./pools.ts";
+import { liveMembers, modelOfBody, poolEfforts, poolOf, recordSpeed, recordUsage, rememberSessionMember, routeModel, runWithPool, withModel } from "./pools.ts";
 import { sessionFromHeaders } from "./session-id.ts";
 import { TaskBook, type Task } from "./tasks.ts";
 import { sessionToken } from "./gateway-chat.ts";
@@ -437,12 +437,14 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       json(res, 200, { pools: store.pools().map(p => ({ ...p, live: liveMembers(store, p), efforts: poolEfforts(store, p) })) });
       return;
     }
-    const poolBody = (): { name: string; strategy: "order" | "rotate" | "fastest" | "usage" | "weight"; members: string[]; weights: Record<string, number> } | string => {
+    const poolBody = (): { name: string; strategy: "order" | "rotate" | "fastest" | "usage" | "weight"; members: string[]; weights: Record<string, number>; pattern: string } | string => {
       const name = String(body.name ?? "").trim();
       const strategy = body.strategy === "rotate" ? "rotate" : body.strategy === "fastest" ? "fastest" : body.strategy === "usage" ? "usage" : body.strategy === "weight" ? "weight" : "order";
       const have = new Set(store.catalog().filter(m => m.providerId !== "pool").map(m => `${m.providerId}/${m.model}`));
       const nested = new Set(store.pools().map(p => `pool/${p.id}`));
-      const members = [...new Set(((body.members as unknown[]) ?? []).map(String))].filter(m => have.has(m) || nested.has(m));
+      const pattern = String(body.pattern ?? "").trim();
+      if (pattern && (pattern.includes("/") || pattern.split("*").length > 2)) return "通配只能有一个 *，并且不能带斜杠";
+      const members = [...new Set(((body.members as unknown[]) ?? []).map(String))].filter(m => have.has(m) || nested.has(m) || (m.endsWith("/*") && store.provider(m.slice(0, -2))));
       const weights: Record<string, number> = {};
       const given = body.weights;
       if (given && typeof given === "object" && !Array.isArray(given)) {
@@ -453,13 +455,13 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       }
       if (!name) return "给这个池取个名字";
       if (members.length < 2) return "一个池至少要有两个来源，才谈得上切换";
-      return { name, strategy, members, weights };
+      return { name, strategy, members, weights, pattern };
     };
     if (path === "/api/pools" && method === "POST") {
       const made = poolBody();
       if (typeof made === "string") { json(res, 400, { error: made }); return; }
       const id = slugify(made.name, store.pools().map(p => p.id));
-      const pool = { id, ...made, members: made.members.filter(m => m !== `pool/${id}`), createdAt: new Date().toISOString() };
+      const pool = { id, ...made, members: made.members.filter(m => m !== `pool/${id}`), pattern: made.pattern || undefined, createdAt: new Date().toISOString() };
       if (pool.members.length < 2) { json(res, 400, { error: "一个池至少要有两个来源，才谈得上切换" }); return; }
       store.upsertPool(pool);
       json(res, 200, pool);
@@ -473,7 +475,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       if (method === "PUT") {
         const made = poolBody();
         if (typeof made === "string") { json(res, 400, { error: made }); return; }
-        const pool = { ...current, ...made, members: made.members.filter(m => m !== `pool/${current.id}`) };
+        const pool = { ...current, ...made, members: made.members.filter(m => m !== `pool/${current.id}`), pattern: made.pattern || undefined };
         if (pool.members.length < 2) { json(res, 400, { error: "一个池至少要有两个来源，才谈得上切换" }); return; }
         store.upsertPool(pool);
         json(res, 200, pool);
@@ -1098,7 +1100,8 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       }
       if (req.method === "POST" && (path === "/v1/responses" || path === "/responses")) {
         const raw = await readBody(req);
-        await runWithPool(store, modelOfBody(raw), res, (r, member, ctx) => handleResponses(req, r, member ? withModel(raw, member) : raw, { store, secrets, log: logFor(ctx) }), sessionFromHeaders(req.headers));
+        const responsesRoute = routeModel(store, modelOfBody(raw));
+        await runWithPool(store, responsesRoute.exposed, res, (r, member, ctx) => handleResponses(req, r, member ? withModel(raw, member) : raw, { store, secrets, log: logFor(ctx) }), sessionFromHeaders(req.headers), responsesRoute.requested);
         return;
       }
       if (path === "/mcp") {
@@ -1113,17 +1116,19 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       if (geminiMatch) {
         const raw = await readBody(req);
         const named = decodeURIComponent(geminiMatch[2] ?? "").replace(/^models\//, "");
-        await runWithPool(store, named, res, (r, member, ctx) => {
+        const geminiRoute = routeModel(store, named);
+        await runWithPool(store, geminiRoute.exposed, res, (r, member, ctx) => {
           // The model is in the address, not the body.
           const m = member ? Object.assign([...geminiMatch], { index: geminiMatch.index, input: geminiMatch.input }) as unknown as RegExpExecArray : geminiMatch;
           if (member) m[2] = `models/${encodeURIComponent(member)}`;
           return handleGemini(req, r, m, raw, { store, secrets, log: logFor(ctx) });
-        }, sessionFromHeaders(req.headers));
+        }, sessionFromHeaders(req.headers), geminiRoute.requested);
         return;
       }
       if (req.method === "POST" && (path === "/v1/chat/completions" || path === "/chat/completions")) {
         const raw = await readBody(req);
-        await runWithPool(store, modelOfBody(raw), res, (r, member, ctx) => handleChatCompletions(req, r, member ? withModel(raw, member) : raw, { store, secrets, log: logFor(ctx) }), sessionFromHeaders(req.headers));
+        const chatRoute = routeModel(store, modelOfBody(raw));
+        await runWithPool(store, chatRoute.exposed, res, (r, member, ctx) => handleChatCompletions(req, r, member ? withModel(raw, member) : raw, { store, secrets, log: logFor(ctx) }), sessionFromHeaders(req.headers), chatRoute.requested);
         return;
       }
       if (req.method === "POST" && (path === "/v1/messages/count_tokens" || path === "/messages/count_tokens")) {
@@ -1132,7 +1137,8 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       }
       if (req.method === "POST" && (path === "/v1/messages" || path === "/messages")) {
         const raw = await readBody(req);
-        await runWithPool(store, modelOfBody(raw), res, (r, member, ctx) => handleMessages(req, r, member ? withModel(raw, member) : raw, { store, secrets, log: logFor(ctx) }), sessionFromHeaders(req.headers));
+        const messagesRoute = routeModel(store, modelOfBody(raw));
+        await runWithPool(store, messagesRoute.exposed, res, (r, member, ctx) => handleMessages(req, r, member ? withModel(raw, member) : raw, { store, secrets, log: logFor(ctx) }), sessionFromHeaders(req.headers), messagesRoute.requested);
         return;
       }
       if (req.method === "GET" && (path === "/v1/models" || path === "/models")) {

@@ -213,7 +213,14 @@ export class Store {
         seen.add(id);
         const pool = this.state.pools?.find(item => item.id === id);
         if (!pool) return false;
-        return pool.members.some(member => have.has(member) || (member.startsWith("pool/") && reaches(member.slice(5))));
+        return pool.members.some(member => {
+          if (have.has(member)) return true;
+          if (member.endsWith("/*")) {
+            const id = member.slice(0, -2);
+            return id.length > 0 && !id.includes("/") && this.state.providers.some(item => item.id === id);
+          }
+          return member.startsWith("pool/") && reaches(member.slice(5));
+        });
       };
       return reaches(p.model);
     });

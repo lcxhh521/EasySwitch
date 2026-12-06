@@ -46,7 +46,11 @@ export function poolOf(store: Store, name: string): Pool | undefined {
 export function liveMembers(store: Store, pool: Pool): string[] {
   const have = new Set(store.catalog().filter(m => m.providerId !== "pool").map(m => `${m.providerId}/${m.model}`));
   const pools = new Set(store.pools().map(item => POOL_PREFIX + item.id));
-  return pool.members.filter(member => have.has(member) || (pools.has(member) && member !== POOL_PREFIX + pool.id));
+  return pool.members.filter(member => {
+    if (have.has(member)) return true;
+    if (member.endsWith("/*") && store.provider(member.slice(0, -2))) return true;
+    return pools.has(member) && member !== POOL_PREFIX + pool.id;
+  });
 }
 
 /** Why a pool tries its first live member. No source name, key, or token. */
@@ -66,7 +70,35 @@ function strategyReason(strategy: Pool["strategy"]): string {
 }
 
 /** The members to try for one request, and why the first one is first. */
-export function poolChoice(store: Store, name: string, sessionId?: string, stack: string[] = []): PoolChoice | undefined {
+export function patternMatch(pattern: string, model: string): boolean {
+  const star = pattern.indexOf("*");
+  if (star < 0) return pattern === model;
+  if (pattern.indexOf("*", star + 1) >= 0) return false;
+  const head = pattern.slice(0, star);
+  const tail = pattern.slice(star + 1);
+  return model.startsWith(head) && model.endsWith(tail) && model.length >= head.length + tail.length;
+}
+
+/** Where a requested model should go. A real provider/model wins over a pattern. */
+export function routeModel(store: Store, model: string | undefined): { exposed?: string; requested?: string } {
+  if (!model) return {};
+  if (poolOf(store, model)) return { exposed: model, requested: model.slice(POOL_PREFIX.length) };
+  const slash = model.indexOf("/");
+  if (slash > 0 && store.provider(model.slice(0, slash))) return { exposed: model };
+  const matches = store.pools().filter(pool => pool.pattern && patternMatch(pool.pattern, model));
+  matches.sort((a, b) => (b.pattern!.replaceAll("*", "").length - a.pattern!.replaceAll("*", "").length) || a.id.localeCompare(b.id));
+  const found = matches[0];
+  if (!found) return { exposed: model };
+  return { exposed: POOL_PREFIX + found.id, requested: model };
+}
+
+function materialize(member: string, requested?: string): string | undefined {
+  if (!member.endsWith("/*")) return member;
+  if (!requested || requested.includes("/") || requested.includes("*")) return undefined;
+  return member.slice(0, -2) + "/" + requested;
+}
+
+export function poolChoice(store: Store, name: string, sessionId?: string, requested?: string, stack: string[] = []): PoolChoice | undefined {
   const pool = poolOf(store, name);
   if (!pool || stack.includes(pool.id)) return undefined;
   let members = liveMembers(store, pool);
@@ -121,16 +153,18 @@ export function poolChoice(store: Store, name: string, sessionId?: string, stack
   }
   const flat: string[] = [];
   for (const member of ordered) {
-    if (!isPoolName(member)) { flat.push(member); continue; }
-    const inner = poolChoice(store, member, sessionId, [...stack, pool.id]);
+    const concrete = materialize(member, requested);
+    if (!concrete) continue;
+    if (!isPoolName(concrete)) { flat.push(concrete); continue; }
+    const inner = poolChoice(store, concrete, sessionId, requested, [...stack, pool.id]);
     if (inner) flat.push(...inner.members);
   }
   return { members: flat, reason };
 }
 
 /** The members to try for one request, in order; undefined when the name is not a pool. */
-export function poolMembers(store: Store, name: string, sessionId?: string): string[] | undefined {
-  return poolChoice(store, name, sessionId)?.members;
+export function poolMembers(store: Store, name: string, sessionId?: string, requested?: string): string[] | undefined {
+  return poolChoice(store, name, sessionId, requested)?.members;
 }
 
 /** Forget which members are resting, the latency and usage samples, and which member a session was keeping. */
@@ -238,8 +272,9 @@ export async function runWithPool(
   store: Store, exposed: string | undefined, res: ServerResponse,
   attempt: (res: ServerResponse, member: string | undefined, ctx?: PoolContext) => Promise<void>,
   sessionId?: string,
+  requested?: string,
 ): Promise<void> {
-  const choice = exposed ? poolChoice(store, exposed, sessionId) : undefined;
+  const choice = exposed ? poolChoice(store, exposed, sessionId, requested) : undefined;
   const members = choice?.members;
   if (!members?.length) { await attempt(res, undefined); return; }
   for (let i = 0; i < members.length; i++) {
