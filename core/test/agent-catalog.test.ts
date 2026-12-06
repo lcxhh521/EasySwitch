@@ -45,6 +45,16 @@ test("closed clients are detected without claiming a config override", () => {
     tinycast: { apps: ["Tinycast"] },
     cindy: { apps: ["Cindy"] },
     "workbuddy-ai": { apps: ["WorkBuddy AI"] },
+    mimocode: { bins: ["mimo"] },
+    deveco: { bins: ["deveco"] },
+    aside: { bins: ["aside"] },
+    paimon: { bins: ["paimon"] },
+    "qoder-cn": { bins: ["qoderclicn", "qodercn"] },
+    bub: { bins: ["bub"] },
+    ante: { bins: ["ante"] },
+    pencil: { apps: ["Pencil", "pen.dev"] },
+    lody: { apps: ["Lody", "Lody OSS", "Lody Nightly"] },
+    paseo: { apps: ["Paseo"] },
   };
   for (const [id, expect] of Object.entries(found)) {
     const agent = AGENTS.find(item => item.id === id);

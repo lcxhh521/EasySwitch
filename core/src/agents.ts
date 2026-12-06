@@ -120,6 +120,16 @@ export const AGENTS: AgentInfo[] = [
   A("tinycast", "Tinycast", "社区", "desktop", "open", [], "letter:T", "只检测并打开，不写它的配置", { apps: ["Tinycast"] }),
   A("cindy", "Cindy", "社区", "desktop", "open", [], "letter:C", "只检测并打开，不写它的配置", { apps: ["Cindy"] }),
   A("workbuddy-ai", "WorkBuddy AI", "腾讯", "desktop", "open", [], "letter:W", "国际版只检测并打开，不写它的配置", { apps: ["WorkBuddy AI"] }),
+  A("mimocode", "MiMo Code", "小米", "cli", "open", [], "letter:M", "命令行是 mimo；只检测并打开，不写它的配置", { bins: ["mimo"] }),
+  A("deveco", "DevEco Code", "华为", "cli", "open", [], "letter:D", "只检测并打开，不写它的配置", { bins: ["deveco"] }),
+  A("aside", "Aside", "社区", "cli", "open", [], "letter:A", "只检测并打开，不写它的配置", { bins: ["aside"] }),
+  A("paimon", "Paimon", "社区", "cli", "open", [], "letter:P", "只检测并打开，不写它的配置", { bins: ["paimon"] }),
+  A("qoder-cn", "Qoder CN", "阿里", "cli", "open", [], "letter:Q", "国区命令行是 qoderclicn；只检测并打开，不写它的配置", { bins: ["qoderclicn", "qodercn"] }),
+  A("bub", "Bub", "社区", "cli", "open", [], "letter:B", "只检测并打开，不写它的配置", { bins: ["bub"] }),
+  A("ante", "Ante", "社区", "cli", "open", [], "letter:A", "只检测并打开，不写它的配置", { bins: ["ante"] }),
+  A("pencil", "Pencil", "社区", "desktop", "open", [], "letter:P", "只检测并打开，不写它的配置", { apps: ["Pencil", "pen.dev"] }),
+  A("lody", "Lody", "社区", "desktop", "open", [], "letter:L", "只检测并打开，不写它的配置", { apps: ["Lody", "Lody OSS", "Lody Nightly"] }),
+  A("paseo", "Paseo", "社区", "desktop", "open", [], "letter:P", "只检测并打开，不写它的配置", { apps: ["Paseo"] }),
 ];
 
 export interface DetectedAgent extends AgentInfo {
