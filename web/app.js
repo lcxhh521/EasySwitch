@@ -1149,9 +1149,10 @@ function sessionContextCsv(sessions) {
     if (!Number.isFinite(input) || input < 0 || !Number.isFinite(cached) || cached < 0 || !Number.isSafeInteger(row.calls) || row.calls < 0) throw new Error("Invalid session context");
     const output = row.outputTokens ?? 0;
     if (!Number.isFinite(output) || output < 0) throw new Error("Invalid session context");
-    return [session.pid, row.model, row.calls, input, output, cached, input > 0 ? Math.round((output / input) * 100) : "", input > 0 ? Math.round((cached / input) * 100) : ""];
+    const lastAt = typeof row.lastAt === "string" && Number.isFinite(Date.parse(row.lastAt)) ? new Date(row.lastAt).toISOString() : "";
+    return [session.pid, row.model, row.calls, input, output, cached, input > 0 ? Math.round((output / input) * 100) : "", input > 0 ? Math.round((cached / input) * 100) : "", lastAt];
   }));
-  return "\uFEFF" + [["会话", "模型", "调用次数", "已记录输入 Token", "已记录输出 Token", "已记录缓存 Token", "输出占比", "缓存占比"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
+  return "\uFEFF" + [["会话", "模型", "调用次数", "已记录输入 Token", "已记录输出 Token", "已记录缓存 Token", "输出占比", "缓存占比", "最近请求时间"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
 }
 globalThis.sessionContextCsv = sessionContextCsv;
 
