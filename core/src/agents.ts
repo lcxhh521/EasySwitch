@@ -81,6 +81,9 @@ export const AGENTS: AgentInfo[] = [
   A("amp", "Amp", "Sourcegraph", "cli", "open", [], "letter:A", "绑定账号，没有自定义端点；只能检测并打开", { bins: ["amp"] }),
   A("zcode", "Z Code", "智谱", "desktop", "open", ["anthropic"], "zcode", "只有全局配置文件，没有按次启动的覆盖办法；暂只检测并打开", { apps: ["Z Code", "ZCode"], paths: [join(homedir(), ".zcode")] }),
   A("doubao", "豆包", "字节跳动", "desktop", "open", [], "letter:豆", "聊天客户端，没有自定义端点入口；只能检测并打开（豆包的模型可通过火山方舟接入）", { apps: ["Doubao", "豆包"] }),
+  A("claude-desktop", "Claude Desktop", "Anthropic", "desktop", "open", [], "claude-color", "桌面应用走自己的登录，没有按次覆盖的端点；只检测并打开，不改它的配置", { apps: ["Claude"] }),
+  A("zed", "Zed", "Zed", "ide", "open", [], "letter:Z", "编辑器的模型配置不由 EasySwitch 写入；只检测并打开", { apps: ["Zed"], bins: ["zed"] }),
+  A("vscode", "VS Code", "Microsoft", "ide", "open", [], "letter:V", "编辑器本身没有可按次覆盖的模型端点；只检测并打开", { apps: ["Visual Studio Code"], bins: ["code"] }),
 ];
 
 export interface DetectedAgent extends AgentInfo {
