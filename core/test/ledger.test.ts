@@ -42,6 +42,19 @@ test("a 7-day summary has a slot for every day, quiet days included", () => {
   assert.deepEqual(Object.keys(summary.byHarness).sort(), ["claude", "codex"]);
 });
 
+test("usage totals keep duration, route, retry, and dropped counts", () => {
+  const summary = summarize([
+    entry("2026-10-05T09:00:00+08:00", { ms: 100, attempt: 2, dropped: ["tool:web_search"] }),
+    entry("2026-10-05T09:30:00+08:00", { ms: 50, route: "responses-native" }),
+  ], "today", NOW);
+  assert.equal(summary.totals.durationMs, 150);
+  assert.equal(summary.totals.translated, 1);
+  assert.equal(summary.totals.passthrough, 1);
+  assert.equal(summary.totals.retries, 1);
+  assert.equal(summary.totals.dropped, 1);
+  assert.equal(summary.byProvider.relay?.durationMs, 150);
+});
+
 test("provider icons follow the host; only Ollama's port on localhost reads as Ollama", () => {
   assert.equal(iconForBaseUrl("https://api.deepseek.com/v1"), "deepseek-color");
   assert.equal(iconForBaseUrl("https://api.moonshot.cn/v1"), "kimi-color");

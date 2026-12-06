@@ -57,10 +57,20 @@ interface Totals {
   unpriced: number;
   /** Calls on a flat subscription: tokens count, per-call cost does not. */
   subscription: number;
+  /** Sum of recorded request durations. */
+  durationMs: number;
+  /** Calls translated into another protocol. */
+  translated: number;
+  /** Calls forwarded in the inbound protocol. */
+  passthrough: number;
+  /** Calls that were not the first attempt. */
+  retries: number;
+  /** Calls that dropped at least one tool. */
+  dropped: number;
 }
 
 function emptyTotals(): Totals {
-  return { calls: 0, errors: 0, inputTokens: 0, outputTokens: 0, cachedTokens: 0, unmetered: 0, costUsd: 0, unpriced: 0, subscription: 0 };
+  return { calls: 0, errors: 0, inputTokens: 0, outputTokens: 0, cachedTokens: 0, unmetered: 0, costUsd: 0, unpriced: 0, subscription: 0, durationMs: 0, translated: 0, passthrough: 0, retries: 0, dropped: 0 };
 }
 
 function add(t: Totals, e: GatewayLogEntry): void {
@@ -73,6 +83,11 @@ function add(t: Totals, e: GatewayLogEntry): void {
   t.costUsd += e.costUsd ?? 0;
   if (e.costNote === "unpriced") t.unpriced += 1;
   if (e.costNote === "subscription") t.subscription += 1;
+  if (Number.isFinite(e.ms) && e.ms > 0) t.durationMs += e.ms;
+  if (e.route === "chat-translate") t.translated += 1;
+  else t.passthrough += 1;
+  if ((e.attempt ?? 1) > 1) t.retries += 1;
+  if (e.dropped?.length) t.dropped += 1;
 }
 
 function dayKey(at: string): string {

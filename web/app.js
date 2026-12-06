@@ -1096,7 +1096,7 @@ function renderUsage() {
     <div class="card tiles">
       <div class="tile"><div class="v">${compact(t.inputTokens + t.outputTokens)}</div><div class="l">Token</div><div class="d">输入 ${compact(t.inputTokens)} · 输出 ${compact(t.outputTokens)}</div></div>
       <div class="tile"><div class="v">${compact(t.cachedTokens)}</div><div class="l">缓存读取</div><div class="d">命中率 ${hit}</div></div>
-      <div class="tile"><div class="v">${thousands(t.calls)}</div><div class="l">调用次数</div><div class="d">${t.unmetered ? `${t.unmetered} 次原样转发未计量` : "全部已计量"}</div></div>
+      <div class="tile"><div class="v">${thousands(t.calls)}</div><div class="l">调用次数</div><div class="d">${[t.unmetered ? `${t.unmetered} 次原样转发未计量` : "全部已计量", t.calls ? `平均 ${Math.round((t.durationMs ?? 0) / t.calls)}ms` : "", t.calls ? `翻译 ${Math.round(((t.translated ?? 0) / t.calls) * 100)}%` : ""].filter(Boolean).join(" · ")}</div></div>
       ${costTile}
       <div class="tile"><div class="v">${thousands(t.errors)}</div><div class="l">失败</div><div class="d">${t.calls ? `占 ${Math.round((t.errors / t.calls) * 100)}%` : "—"}</div></div>
     </div>
@@ -1104,8 +1104,8 @@ function renderUsage() {
         <nav class="seg" id="metric"><button data-metric="tokens" class="${chartMetric === "tokens" ? "on" : ""}">Token</button><button data-metric="cost" class="${chartMetric === "cost" ? "on" : ""}">花费</button></nav></div>
       <div class="chart" id="chart"></div>
       <details data-keep="usage-days" ${keepOpen("usage-days")} style="padding:0 18px 12px"><summary class="hint">查看每日数据表</summary>
-        <table class="tbl"><tr><th>日期</th><th class="num">输入</th><th class="num">输出</th><th class="num">缓存</th><th class="num">调用</th><th class="num">失败</th><th class="num">未计量</th><th class="num">套餐内</th><th class="num">没有价格</th><th class="num">估算花费</th></tr>
-        ${usage.days.map(d => `<tr><td>${d.day}</td><td class="num">${thousands(d.inputTokens)}</td><td class="num">${thousands(d.outputTokens)}</td><td class="num">${thousands(d.cachedTokens)}</td><td class="num">${d.calls}</td><td class="num">${d.errors}</td><td class="num">${d.unmetered}</td><td class="num">${d.subscription ?? 0}</td><td class="num">${d.unpriced ?? 0}</td><td class="num">${d.costUsd ? money(d.costUsd) : "—"}</td></tr>`).join("")}</table>
+        <table class="tbl"><tr><th>日期</th><th class="num">输入</th><th class="num">输出</th><th class="num">缓存</th><th class="num">调用</th><th class="num">失败</th><th class="num">未计量</th><th class="num">套餐内</th><th class="num">没有价格</th><th class="num">平均耗时</th><th class="num">估算花费</th></tr>
+        ${usage.days.map(d => `<tr><td>${d.day}</td><td class="num">${thousands(d.inputTokens)}</td><td class="num">${thousands(d.outputTokens)}</td><td class="num">${thousands(d.cachedTokens)}</td><td class="num">${d.calls}</td><td class="num">${d.errors}</td><td class="num">${d.unmetered}</td><td class="num">${d.subscription ?? 0}</td><td class="num">${d.unpriced ?? 0}</td><td class="num">${d.calls ? Math.round((d.durationMs ?? 0) / d.calls) : "—"}</td><td class="num">${d.costUsd ? money(d.costUsd) : "—"}</td></tr>`).join("")}</table>
       </details>
     </div>
     <div class="section-head"><h2>按模型来源</h2></div>
@@ -1267,10 +1267,10 @@ function dailyUsageCsv(summary) {
   const days = summary?.days;
   if (!Array.isArray(days)) throw new Error("Invalid daily usage");
   const rows = days.map(day => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(day?.day ?? "") || !Number.isSafeInteger(day.calls) || day.calls < 0 || !Number.isFinite(day.inputTokens) || day.inputTokens < 0 || !Number.isFinite(day.outputTokens) || day.outputTokens < 0 || !Number.isFinite(day.cachedTokens) || day.cachedTokens < 0 || !Number.isSafeInteger(day.errors) || day.errors < 0 || !Number.isSafeInteger(day.unmetered) || day.unmetered < 0 || !Number.isSafeInteger(day.subscription) || day.subscription < 0 || !Number.isSafeInteger(day.unpriced) || day.unpriced < 0) throw new Error("Invalid daily usage");
-    return [day.day, day.calls, day.inputTokens, day.outputTokens, day.cachedTokens, day.errors, day.unmetered, day.subscription, day.unpriced];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day?.day ?? "") || !Number.isSafeInteger(day.calls) || day.calls < 0 || !Number.isFinite(day.inputTokens) || day.inputTokens < 0 || !Number.isFinite(day.outputTokens) || day.outputTokens < 0 || !Number.isFinite(day.cachedTokens) || day.cachedTokens < 0 || !Number.isSafeInteger(day.errors) || day.errors < 0 || !Number.isSafeInteger(day.unmetered) || day.unmetered < 0 || !Number.isSafeInteger(day.subscription) || day.subscription < 0 || !Number.isSafeInteger(day.unpriced) || day.unpriced < 0 || !Number.isFinite(day.durationMs) || day.durationMs < 0 || !Number.isSafeInteger(day.translated) || day.translated < 0 || !Number.isSafeInteger(day.passthrough) || day.passthrough < 0 || !Number.isSafeInteger(day.retries) || day.retries < 0 || !Number.isSafeInteger(day.dropped) || day.dropped < 0) throw new Error("Invalid daily usage");
+    return [day.day, day.calls, day.inputTokens, day.outputTokens, day.cachedTokens, day.errors, day.unmetered, day.subscription, day.unpriced, day.durationMs, day.calls > 0 ? Math.round(day.durationMs / day.calls) : "", day.translated, day.passthrough, day.retries, day.dropped];
   });
-  return "\uFEFF" + [["日期", "调用次数", "输入 Token", "输出 Token", "缓存 Token", "失败次数", "未计量次数", "套餐内次数", "没有价格次数"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
+  return "\uFEFF" + [["日期", "调用次数", "输入 Token", "输出 Token", "缓存 Token", "失败次数", "未计量次数", "套餐内次数", "没有价格次数", "总耗时", "平均耗时", "翻译次数", "原样次数", "重试次数", "有丢弃次数"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
 }
 globalThis.dailyUsageCsv = dailyUsageCsv;
 
@@ -1290,9 +1290,9 @@ globalThis.clientUsageCsv = clientUsageCsv;
 
 function totalUsageCsv(summary) {
   const totals = summary?.totals;
-  const calls = totals?.calls, input = totals?.inputTokens, output = totals?.outputTokens, cached = totals?.cachedTokens, errors = totals?.errors, unmetered = totals?.unmetered, subscription = totals?.subscription, unpriced = totals?.unpriced;
-  if (!Number.isSafeInteger(calls) || calls < 0 || !Number.isFinite(input) || input < 0 || !Number.isFinite(output) || output < 0 || !Number.isFinite(cached) || cached < 0 || !Number.isSafeInteger(errors) || errors < 0 || !Number.isSafeInteger(unmetered) || unmetered < 0 || !Number.isSafeInteger(subscription) || subscription < 0 || !Number.isSafeInteger(unpriced) || unpriced < 0) throw new Error("Invalid usage totals");
-  return "\uFEFF" + [["范围", "调用次数", "输入 Token", "输出 Token", "缓存 Token", "失败次数", "未计量次数", "套餐内次数", "没有价格次数"], ["当前范围", calls, input, output, cached, errors, unmetered, subscription, unpriced]].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
+  const calls = totals?.calls, input = totals?.inputTokens, output = totals?.outputTokens, cached = totals?.cachedTokens, errors = totals?.errors, unmetered = totals?.unmetered, subscription = totals?.subscription, unpriced = totals?.unpriced, duration = totals?.durationMs, translated = totals?.translated, passthrough = totals?.passthrough, retries = totals?.retries, dropped = totals?.dropped;
+  if (!Number.isSafeInteger(calls) || calls < 0 || !Number.isFinite(input) || input < 0 || !Number.isFinite(output) || output < 0 || !Number.isFinite(cached) || cached < 0 || !Number.isSafeInteger(errors) || errors < 0 || !Number.isSafeInteger(unmetered) || unmetered < 0 || !Number.isSafeInteger(subscription) || subscription < 0 || !Number.isSafeInteger(unpriced) || unpriced < 0 || !Number.isFinite(duration) || duration < 0 || !Number.isSafeInteger(translated) || translated < 0 || !Number.isSafeInteger(passthrough) || passthrough < 0 || !Number.isSafeInteger(retries) || retries < 0 || !Number.isSafeInteger(dropped) || dropped < 0) throw new Error("Invalid usage totals");
+  return "\uFEFF" + [["范围", "调用次数", "输入 Token", "输出 Token", "缓存 Token", "失败次数", "未计量次数", "套餐内次数", "没有价格次数", "总耗时", "翻译次数", "原样次数", "重试次数", "有丢弃次数"], ["当前范围", calls, input, output, cached, errors, unmetered, subscription, unpriced, duration, translated, passthrough, retries, dropped]].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
 }
 globalThis.totalUsageCsv = totalUsageCsv;
 
