@@ -167,6 +167,8 @@ export interface MaskRule {
   find: string;
   /** Stop the request instead of replacing the text. */
   block?: boolean;
+  /** Replace the text with *** and do not put it back in the reply. */
+  redact?: boolean;
 }
 
 export interface Instruction {

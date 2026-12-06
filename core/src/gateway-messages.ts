@@ -92,7 +92,7 @@ export async function handleMessages(req: IncomingMessage, res: ServerResponse, 
           signal: abort.signal,
         }, outboundProxy(provider, picked)).catch((error: Error) => error);
         if (upstream instanceof Error || !upstream.ok) return upstream;
-        return restoreResponse(upstream, masked.vault);
+        return restoreResponse(upstream, masked.vault, deps.store.settings().mask);
       }));
     if (upstream instanceof Error) {
       anthropicError(res, 502, "api_error", `upstream unreachable: ${upstream.message}`);

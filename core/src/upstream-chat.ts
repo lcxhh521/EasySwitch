@@ -16,7 +16,7 @@ async function sendPrepared(url: string, headers: Record<string, string>, raw: s
   try {
     const upstream = await proxyFetch(url, { method: "POST", headers, body: masked.text, signal }, via);
     if (!upstream.ok) return upstream;
-    return restoreResponse(upstream, masked.vault);
+    return restoreResponse(upstream, masked.vault, mask);
   } catch (error) {
     return error as Error;
   }
