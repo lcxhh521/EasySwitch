@@ -35,6 +35,7 @@ import { mappedModel, rememberClientModel, type ModelMap } from "./model-map.ts"
 import { normalizeParamRule, type ParamRule } from "./param-rules.ts";
 import { exportOtlp, otlpUrlAllowed } from "./otlp.ts";
 import { contextFill, normalizeContextWindows } from "./context-window.ts";
+import { modelsDevSupplements } from "./models-dev.ts";
 import { clientDecision, clientHash, clientId, clientToken, clientWindows, startOfMonth } from "./client-keys.ts";
 import type { ClientAccess } from "./types.ts";
 import { mcpForAgent, normalizeMcp } from "./mcp-library.ts";
@@ -818,6 +819,31 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       }
       store.upsertProvider(provider);
       json(res, 200, publicProvider(provider, Boolean(await secrets.get(provider.id))));
+      return;
+    }
+    const modelsDevMatch = /^\/api\/providers\/([a-z0-9-]+)\/models-dev$/.exec(path);
+    if (modelsDevMatch && method === "POST") {
+      const provider = store.provider(modelsDevMatch[1] ?? "");
+      if (!provider) { json(res, 404, { error: "没有这个模型来源" }); return; }
+      const dev = String(body.dev ?? provider.id).trim();
+      if (!/^[a-z0-9][a-z0-9-]{0,40}$/.test(dev)) { json(res, 400, { error: "models.dev 的名称无效" }); return; }
+      let catalog = body.catalog;
+      if (catalog === undefined) {
+        try {
+          const response = await fetch("https://models.dev/api.json", { signal: AbortSignal.timeout(8000) });
+          if (!response.ok) { json(res, 400, { error: "公开目录暂时读不到" }); return; }
+          catalog = await response.json();
+        } catch {
+          json(res, 400, { error: "公开目录暂时读不到" });
+          return;
+        }
+      }
+      const result = modelsDevSupplements(catalog, dev, provider.id, provider.models, provider.prices ?? {}, store.settings().contextWindows ?? {});
+      if ("error" in result) { json(res, 400, { error: result.error }); return; }
+      if (Object.keys(result.prices).length) provider.prices = { ...(provider.prices ?? {}), ...result.prices };
+      store.upsertProvider(provider);
+      if (Object.keys(result.windows).length) store.setSettings({ contextWindows: { ...(store.settings().contextWindows ?? {}), ...result.windows } });
+      json(res, 200, { filled: result.filled });
       return;
     }
 

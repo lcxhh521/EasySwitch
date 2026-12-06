@@ -605,7 +605,8 @@ function billingBlock(p) {
       <input type="number" step="any" min="0" name="output" placeholder="输出" value="${own?.output ?? ""}" style="width:90px">
       <input type="number" step="any" min="0" name="cacheRead" placeholder="缓存读" value="${own?.cacheRead ?? ""}" style="width:90px">
       <button class="btn secondary" type="submit">保存</button>${own ? `<button class="btn secondary" type="button" data-price-clear="${esc(s.model)}">清除</button>` : ""}
-    </form>` : ""}`}`;
+    </form>` : ""}`}
+    <form class="controls" data-models-dev="${esc(p.id)}"><span class="hint">models.dev</span><input name="dev" placeholder="${esc(p.id)}" style="width:140px"><button class="btn secondary" type="submit">补全窗口和价格</button></form>`;
 }
 
 /** The key pool of one provider: each row is a key (an account); the first enabled one answers next. */
@@ -2421,6 +2422,17 @@ document.addEventListener("submit", async e => {
     } catch (error) {
       taskNote = `没有派出去：${error.message}`;
     }
+    await refresh(true);
+    return;
+  }
+  const modelsDevForm = e.target.closest("form[data-models-dev]");
+  if (modelsDevForm) {
+    e.preventDefault();
+    const dev = String(new FormData(modelsDevForm).get("dev") ?? "").trim();
+    try {
+      const out = await call("POST", `/api/providers/${modelsDevForm.dataset.modelsDev}/models-dev`, dev ? { dev } : {});
+      toast(out.filled?.length ? `已补全 ${out.filled.length} 个模型` : "没有可补的空白项");
+    } catch (error) { toast(error.message); }
     await refresh(true);
     return;
   }
