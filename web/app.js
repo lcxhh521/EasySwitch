@@ -1127,8 +1127,8 @@ function keyUsageRows(summary, providers) {
   const groups = summary?.byKey;
   if (!groups || typeof groups !== "object" || Array.isArray(groups)) throw new Error("Invalid key usage");
   return Object.entries(groups).flatMap(([id, value]) => {
-    const calls = value?.calls, input = value?.inputTokens, output = value?.outputTokens, cached = value?.cachedTokens, errors = value?.errors, unmetered = value?.unmetered, subscription = value?.subscription, unpriced = value?.unpriced;
-    if (!Number.isSafeInteger(calls) || calls < 0 || !Number.isFinite(input) || input < 0 || !Number.isFinite(output) || output < 0 || !Number.isFinite(cached) || cached < 0 || !Number.isSafeInteger(errors) || errors < 0 || !Number.isSafeInteger(unmetered) || unmetered < 0 || !Number.isSafeInteger(subscription) || subscription < 0 || !Number.isSafeInteger(unpriced) || unpriced < 0) throw new Error("Invalid key usage");
+    const calls = value?.calls, input = value?.inputTokens, output = value?.outputTokens, cached = value?.cachedTokens, errors = value?.errors, unmetered = value?.unmetered, subscription = value?.subscription, unpriced = value?.unpriced, duration = value?.durationMs, translated = value?.translated, passthrough = value?.passthrough, retries = value?.retries, dropped = value?.dropped;
+    if (!Number.isSafeInteger(calls) || calls < 0 || !Number.isFinite(input) || input < 0 || !Number.isFinite(output) || output < 0 || !Number.isFinite(cached) || cached < 0 || !Number.isSafeInteger(errors) || errors < 0 || !Number.isSafeInteger(unmetered) || unmetered < 0 || !Number.isSafeInteger(subscription) || subscription < 0 || !Number.isSafeInteger(unpriced) || unpriced < 0 || !Number.isFinite(duration) || duration < 0 || !Number.isSafeInteger(translated) || translated < 0 || !Number.isSafeInteger(passthrough) || passthrough < 0 || !Number.isSafeInteger(retries) || retries < 0 || !Number.isSafeInteger(dropped) || dropped < 0) throw new Error("Invalid key usage");
     if (!calls && !input && !output) return [];
     const split = String(id).indexOf("#");
     const providerId = split >= 0 ? String(id).slice(0, split) : "";
@@ -1138,13 +1138,13 @@ function keyUsageRows(summary, providers) {
     const keys = matches.length === 1 && Array.isArray(matches[0].keys) ? matches[0].keys : [];
     const keyMatches = keys.filter(key => key?.id === keyId);
     const label = keyMatches.length === 1 && typeof keyMatches[0].label === "string" && keyMatches[0].label ? keyMatches[0].label : "历史 Key";
-    return [{ source, label, calls, input, output, cached, errors, unmetered, subscription, unpriced }];
+    return [{ source, label, calls, input, output, cached, errors, unmetered, subscription, unpriced, duration, translated, passthrough, retries, dropped }];
   }).sort((a, b) => b.calls - a.calls || a.source.localeCompare(b.source) || a.label.localeCompare(b.label));
 }
 
 function keyUsageCsv(summary, providers) {
-  const rows = keyUsageRows(summary, providers).map(row => [row.source, row.label, row.calls, row.input, row.output, row.cached, row.errors, row.unmetered, row.subscription, row.unpriced]);
-  return "\uFEFF" + [["来源", "Key", "调用次数", "输入 Token", "输出 Token", "缓存 Token", "失败次数", "未计量次数", "套餐内次数", "没有价格次数"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
+  const rows = keyUsageRows(summary, providers).map(row => [row.source, row.label, row.calls, row.input, row.output, row.cached, row.errors, row.unmetered, row.subscription, row.unpriced, row.duration, row.translated, row.passthrough, row.retries, row.dropped]);
+  return "\uFEFF" + [["来源", "Key", "调用次数", "输入 Token", "输出 Token", "缓存 Token", "失败次数", "未计量次数", "套餐内次数", "没有价格次数", "总耗时", "翻译次数", "原样次数", "重试次数", "有丢弃次数"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
 }
 globalThis.keyUsageCsv = keyUsageCsv;
 
@@ -1251,14 +1251,14 @@ function sourceUsageCsv(summary, providers) {
   const groups = summary?.byProvider;
   if (!groups || typeof groups !== "object" || Array.isArray(groups)) throw new Error("Invalid source usage");
   const rows = Object.entries(groups).flatMap(([id, value]) => {
-    const calls = value?.calls, input = value?.inputTokens, output = value?.outputTokens, cached = value?.cachedTokens, errors = value?.errors, unmetered = value?.unmetered, subscription = value?.subscription, unpriced = value?.unpriced;
-    if (!Number.isSafeInteger(calls) || calls < 0 || !Number.isFinite(input) || input < 0 || !Number.isFinite(output) || output < 0 || !Number.isFinite(cached) || cached < 0 || !Number.isSafeInteger(errors) || errors < 0 || !Number.isSafeInteger(unmetered) || unmetered < 0 || !Number.isSafeInteger(subscription) || subscription < 0 || !Number.isSafeInteger(unpriced) || unpriced < 0) throw new Error("Invalid source usage");
+    const calls = value?.calls, input = value?.inputTokens, output = value?.outputTokens, cached = value?.cachedTokens, errors = value?.errors, unmetered = value?.unmetered, subscription = value?.subscription, unpriced = value?.unpriced, duration = value?.durationMs, translated = value?.translated, passthrough = value?.passthrough, retries = value?.retries, dropped = value?.dropped;
+    if (!Number.isSafeInteger(calls) || calls < 0 || !Number.isFinite(input) || input < 0 || !Number.isFinite(output) || output < 0 || !Number.isFinite(cached) || cached < 0 || !Number.isSafeInteger(errors) || errors < 0 || !Number.isSafeInteger(unmetered) || unmetered < 0 || !Number.isSafeInteger(subscription) || subscription < 0 || !Number.isSafeInteger(unpriced) || unpriced < 0 || !Number.isFinite(duration) || duration < 0 || !Number.isSafeInteger(translated) || translated < 0 || !Number.isSafeInteger(passthrough) || passthrough < 0 || !Number.isSafeInteger(retries) || retries < 0 || !Number.isSafeInteger(dropped) || dropped < 0) throw new Error("Invalid source usage");
     if (!calls && !input && !output) return [];
     const matches = (providers ?? []).filter(provider => provider?.id === id);
     const name = matches.length === 1 && typeof matches[0].name === "string" ? matches[0].name : "历史来源";
-    return [[name, calls, input, output, cached, errors, unmetered, subscription, unpriced]];
+    return [[name, calls, input, output, cached, errors, unmetered, subscription, unpriced, duration, translated, passthrough, retries, dropped]];
   }).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])));
-  const table = [["来源", "调用次数", "输入 Token", "输出 Token", "缓存 Token", "失败次数", "未计量次数", "套餐内次数", "没有价格次数"], ...rows];
+  const table = [["来源", "调用次数", "输入 Token", "输出 Token", "缓存 Token", "失败次数", "未计量次数", "套餐内次数", "没有价格次数", "总耗时", "翻译次数", "原样次数", "重试次数", "有丢弃次数"], ...rows];
   return "\uFEFF" + table.map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
 }
 globalThis.sourceUsageCsv = sourceUsageCsv;
@@ -1278,13 +1278,13 @@ function clientUsageCsv(summary, names) {
   const groups = summary?.byHarness;
   if (!groups || typeof groups !== "object" || Array.isArray(groups)) throw new Error("Invalid client usage");
   const rows = Object.entries(groups).flatMap(([id, value]) => {
-    const calls = value?.calls, input = value?.inputTokens, output = value?.outputTokens, cached = value?.cachedTokens, errors = value?.errors, unmetered = value?.unmetered, subscription = value?.subscription, unpriced = value?.unpriced;
-    if (!Number.isSafeInteger(calls) || calls < 0 || !Number.isFinite(input) || input < 0 || !Number.isFinite(output) || output < 0 || !Number.isFinite(cached) || cached < 0 || !Number.isSafeInteger(errors) || errors < 0 || !Number.isSafeInteger(unmetered) || unmetered < 0 || !Number.isSafeInteger(subscription) || subscription < 0 || !Number.isSafeInteger(unpriced) || unpriced < 0) throw new Error("Invalid client usage");
+    const calls = value?.calls, input = value?.inputTokens, output = value?.outputTokens, cached = value?.cachedTokens, errors = value?.errors, unmetered = value?.unmetered, subscription = value?.subscription, unpriced = value?.unpriced, duration = value?.durationMs, translated = value?.translated, passthrough = value?.passthrough, retries = value?.retries, dropped = value?.dropped;
+    if (!Number.isSafeInteger(calls) || calls < 0 || !Number.isFinite(input) || input < 0 || !Number.isFinite(output) || output < 0 || !Number.isFinite(cached) || cached < 0 || !Number.isSafeInteger(errors) || errors < 0 || !Number.isSafeInteger(unmetered) || unmetered < 0 || !Number.isSafeInteger(subscription) || subscription < 0 || !Number.isSafeInteger(unpriced) || unpriced < 0 || !Number.isFinite(duration) || duration < 0 || !Number.isSafeInteger(translated) || translated < 0 || !Number.isSafeInteger(passthrough) || passthrough < 0 || !Number.isSafeInteger(retries) || retries < 0 || !Number.isSafeInteger(dropped) || dropped < 0) throw new Error("Invalid client usage");
     if (!calls && !input && !output) return [];
     const name = typeof names?.[id]?.name === "string" ? names[id].name : "历史客户端";
-    return [[name, calls, input, output, cached, errors, unmetered, subscription, unpriced]];
+    return [[name, calls, input, output, cached, errors, unmetered, subscription, unpriced, duration, translated, passthrough, retries, dropped]];
   }).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])));
-  return "\uFEFF" + [["客户端", "调用次数", "输入 Token", "输出 Token", "缓存 Token", "失败次数", "未计量次数", "套餐内次数", "没有价格次数"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
+  return "\uFEFF" + [["客户端", "调用次数", "输入 Token", "输出 Token", "缓存 Token", "失败次数", "未计量次数", "套餐内次数", "没有价格次数", "总耗时", "翻译次数", "原样次数", "重试次数", "有丢弃次数"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
 }
 globalThis.clientUsageCsv = clientUsageCsv;
 
@@ -1299,13 +1299,13 @@ globalThis.totalUsageCsv = totalUsageCsv;
 function modelDayUsageCsv(summary, providers) {
   if (!Array.isArray(summary?.modelDays)) throw new Error("Invalid model usage");
   const rows = summary.modelDays.flatMap(row => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(row?.day ?? "") || typeof row.provider !== "string" || typeof row.model !== "string" || !Number.isSafeInteger(row.calls) || row.calls < 0 || !Number.isFinite(row.inputTokens) || row.inputTokens < 0 || !Number.isFinite(row.outputTokens) || row.outputTokens < 0 || !Number.isFinite(row.cachedTokens) || row.cachedTokens < 0 || !Number.isSafeInteger(row.errors) || row.errors < 0 || !Number.isSafeInteger(row.unmetered) || row.unmetered < 0 || !Number.isSafeInteger(row.subscription) || row.subscription < 0 || !Number.isSafeInteger(row.unpriced) || row.unpriced < 0) throw new Error("Invalid model usage");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(row?.day ?? "") || typeof row.provider !== "string" || typeof row.model !== "string" || !Number.isSafeInteger(row.calls) || row.calls < 0 || !Number.isFinite(row.inputTokens) || row.inputTokens < 0 || !Number.isFinite(row.outputTokens) || row.outputTokens < 0 || !Number.isFinite(row.cachedTokens) || row.cachedTokens < 0 || !Number.isSafeInteger(row.errors) || row.errors < 0 || !Number.isSafeInteger(row.unmetered) || row.unmetered < 0 || !Number.isSafeInteger(row.subscription) || row.subscription < 0 || !Number.isSafeInteger(row.unpriced) || row.unpriced < 0 || !Number.isFinite(row.durationMs) || row.durationMs < 0 || !Number.isSafeInteger(row.translated) || row.translated < 0 || !Number.isSafeInteger(row.passthrough) || row.passthrough < 0 || !Number.isSafeInteger(row.retries) || row.retries < 0 || !Number.isSafeInteger(row.dropped) || row.dropped < 0) throw new Error("Invalid model usage");
     if (!row.calls && !row.inputTokens && !row.outputTokens) return [];
     const matches = (providers ?? []).filter(provider => provider?.id === row.provider);
     const source = matches.length === 1 && typeof matches[0].name === "string" ? matches[0].name : "历史来源";
-    return [[row.day, source, row.model, row.calls, row.inputTokens, row.outputTokens, row.cachedTokens, row.errors, row.unmetered, row.subscription, row.unpriced]];
+    return [[row.day, source, row.model, row.calls, row.inputTokens, row.outputTokens, row.cachedTokens, row.errors, row.unmetered, row.subscription, row.unpriced, row.durationMs, row.translated, row.passthrough, row.retries, row.dropped]];
   }).sort((a, b) => String(a[0]).localeCompare(String(b[0])) || b[3] - a[3] || String(a[2]).localeCompare(String(b[2])));
-  return "\uFEFF" + [["日期", "来源", "模型", "调用次数", "输入 Token", "输出 Token", "缓存 Token", "失败次数", "未计量次数", "套餐内次数", "没有价格次数"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
+  return "\uFEFF" + [["日期", "来源", "模型", "调用次数", "输入 Token", "输出 Token", "缓存 Token", "失败次数", "未计量次数", "套餐内次数", "没有价格次数", "总耗时", "翻译次数", "原样次数", "重试次数", "有丢弃次数"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
 }
 globalThis.modelDayUsageCsv = modelDayUsageCsv;
 

@@ -15,14 +15,14 @@ test("key usage CSV uses labels and omits key identifiers", () => {
     days: [],
     modelDays: [],
     byKey: {
-      "relay#k-secret": { calls: 2, inputTokens: 10, outputTokens: 4, cachedTokens: 6, errors: 1, unmetered: 1, subscription: 0, unpriced: 1 },
-      "old#k-hidden": { calls: 1, inputTokens: 3, outputTokens: 1, cachedTokens: 2, errors: 0, unmetered: 0, subscription: 1, unpriced: 0 },
-      "relay#k-idle": { calls: 0, inputTokens: 0, outputTokens: 0, cachedTokens: 0, errors: 0, unmetered: 0, subscription: 0, unpriced: 0 },
+      "relay#k-secret": { calls: 2, inputTokens: 10, outputTokens: 4, cachedTokens: 6, errors: 1, unmetered: 1, subscription: 0, unpriced: 1, durationMs: 300, translated: 1, passthrough: 1, retries: 1, dropped: 0 },
+      "old#k-hidden": { calls: 1, inputTokens: 3, outputTokens: 1, cachedTokens: 2, errors: 0, unmetered: 0, subscription: 1, unpriced: 0, durationMs: 40, translated: 1, passthrough: 0, retries: 0, dropped: 1 },
+      "relay#k-idle": { calls: 0, inputTokens: 0, outputTokens: 0, cachedTokens: 0, errors: 0, unmetered: 0, subscription: 0, unpriced: 0, durationMs: 0, translated: 0, passthrough: 0, retries: 0, dropped: 0 },
     },
   };
   const csv = context.keyUsageCsv(summary, providers) as string;
-  assert.match(csv, /普通中转","主 Key","2","10","4","6","1","1","0","1"/);
-  assert.match(csv, /历史来源","历史 Key","1","3","1","2","0","0","1","0"/);
+  assert.match(csv, /普通中转","主 Key","2","10","4","6","1","1","0","1","300","1","1","1","0"/);
+  assert.match(csv, /历史来源","历史 Key","1","3","1","2","0","0","1","0","40","1","0","0","1"/);
   assert.doesNotMatch(csv, /relay|k-secret|k-hidden|k-idle/);
   context.__usageTest.state = { providers, display: { currency: "USD" } };
   context.__usageTest.usage = summary;
