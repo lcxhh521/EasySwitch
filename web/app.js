@@ -1065,7 +1065,7 @@ function renderUsage() {
   const costTile = t.subscription && !t.costUsd
     ? `<div class="tile"><div class="v">包月</div><div class="l">估算花费</div><div class="d">${t.subscription} 次调用在套餐内</div></div>`
     : `<div class="tile"><div class="v">${t.costUsd || !t.unpriced ? money(t.costUsd) : "—"}</div><div class="l">估算花费</div><div class="d">${[t.unpriced ? `${t.unpriced} 次没有价格` : "", t.subscription ? `${t.subscription} 次在套餐内` : ""].filter(Boolean).join(" · ") || "按各家公开的按量价格估算"}</div></div>`;
-  const historyRows = usage.sessionModels ? historicalSessionRows(usage).map(row => `<tr><td class="mono">${esc(row.session)}</td><td class="mono">${esc(row.model)}</td><td class="num">${thousands(row.calls)}</td><td class="num">${row.cost > 0 ? money(row.cost) : "暂无"}</td></tr>`).join("") : "";
+  const historyRows = usage.sessionModels ? historicalSessionRows(usage).map(row => `<tr><td class="mono">${esc(row.session)}</td><td class="mono">${esc(row.model)}</td><td class="num">${thousands(row.calls)}</td><td class="num">${compact(row.input)}</td><td class="num">${compact(row.output)}</td><td class="num">${compact(row.cached)}</td><td class="num">${row.errors}</td><td class="num">${row.unmetered}</td><td class="num">${row.cost > 0 ? money(row.cost) : "暂无"}</td></tr>`).join("") : "";
   const keyRows = usage.byKey ? keyUsageRows(usage, state?.providers).map(row => `<tr><td>${esc(row.source)}</td><td>${esc(row.label)}</td><td class="num">${thousands(row.calls)}</td><td class="num">${compact(row.input)}</td><td class="num">${compact(row.output)}</td><td class="num">${compact(row.cached)}</td><td class="num">${row.errors}</td><td class="num">${row.unmetered}</td></tr>`).join("") : "";
   return `
     <div class="section-head"><h2>用量</h2>
@@ -1102,7 +1102,7 @@ function renderUsage() {
     <div class="section-head"><h2>按 Key</h2></div>
     <div class="card">${keyRows ? `<table class="tbl"><tr><th>来源</th><th>Key</th><th class="num">调用</th><th class="num">输入</th><th class="num">输出</th><th class="num">缓存</th><th class="num">失败</th><th class="num">未计量</th></tr>${keyRows}</table>` : `<div class="empty">还没有按 Key 分开的用量</div>`}</div>
     <div class="section-head"><h2>历史会话</h2></div>
-    <div class="card">${historyRows ? `<table class="tbl"><tr><th>会话</th><th>模型</th><th class="num">调用</th><th class="num">估算花费</th></tr>${historyRows}</table>` : `<div class="empty">这个范围里还没有历史会话用量</div>`}</div>`;
+    <div class="card">${historyRows ? `<table class="tbl"><tr><th>会话</th><th>模型</th><th class="num">调用</th><th class="num">输入</th><th class="num">输出</th><th class="num">缓存</th><th class="num">失败</th><th class="num">未计量</th><th class="num">估算花费</th></tr>${historyRows}</table>` : `<div class="empty">这个范围里还没有历史会话用量</div>`}</div>`;
 }
 
 async function loadUsage() {
@@ -1162,17 +1162,17 @@ function historicalSessionRows(summary) {
   return Object.entries(groups).flatMap(([session, models]) => {
     if (!Array.isArray(models)) throw new Error("Invalid session usage");
     return models.flatMap(row => {
-      const calls = row?.calls, cost = row?.costUsd ?? 0;
-      if (typeof row?.model !== "string" || !Number.isSafeInteger(calls) || calls < 0 || !Number.isFinite(cost) || cost < 0) throw new Error("Invalid session usage");
+      const calls = row?.calls, cost = row?.costUsd ?? 0, input = row?.inputTokens, output = row?.outputTokens, cached = row?.cachedTokens, errors = row?.errors, unmetered = row?.unmetered;
+      if (typeof row?.model !== "string" || !Number.isSafeInteger(calls) || calls < 0 || !Number.isFinite(cost) || cost < 0 || !Number.isFinite(input) || input < 0 || !Number.isFinite(output) || output < 0 || !Number.isFinite(cached) || cached < 0 || !Number.isSafeInteger(errors) || errors < 0 || !Number.isSafeInteger(unmetered) || unmetered < 0) throw new Error("Invalid session usage");
       if (!calls && !cost) return [];
-      return [{ session, model: row.model, calls, cost }];
+      return [{ session, model: row.model, calls, input, output, cached, errors, unmetered, cost }];
     });
   }).sort((a, b) => b.cost - a.cost || b.calls - a.calls || a.session.localeCompare(b.session) || a.model.localeCompare(b.model));
 }
 
 function historicalSessionCsv(summary) {
-  const rows = historicalSessionRows(summary).map(row => [row.session, row.model, row.calls, row.cost]);
-  return "\uFEFF" + [["会话", "模型", "调用次数", "已记录估算费用"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
+  const rows = historicalSessionRows(summary).map(row => [row.session, row.model, row.calls, row.input, row.output, row.cached, row.errors, row.unmetered, row.cost]);
+  return "\uFEFF" + [["会话", "模型", "调用次数", "输入 Token", "输出 Token", "缓存 Token", "失败次数", "未计量次数", "已记录估算费用"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
 }
 globalThis.historicalSessionCsv = historicalSessionCsv;
 

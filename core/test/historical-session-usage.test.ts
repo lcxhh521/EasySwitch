@@ -14,13 +14,13 @@ test("historical session usage lists recorded calls and cost without request con
     days: [],
     modelDays: [],
     sessionModels: {
-      "10": [{ model: "relay/demo", calls: 2, costUsd: 0.5 }, { model: "relay/idle", calls: 0, costUsd: 0 }],
-      "11": [{ model: "relay/other", calls: 1, costUsd: 1 }],
+      "10": [{ model: "relay/demo", calls: 2, inputTokens: 150, outputTokens: 20, cachedTokens: 50, errors: 0, unmetered: 0, costUsd: 0.5 }, { model: "relay/idle", calls: 0, inputTokens: 0, outputTokens: 0, cachedTokens: 0, errors: 0, unmetered: 0, costUsd: 0 }],
+      "11": [{ model: "relay/other", calls: 1, inputTokens: 0, outputTokens: 0, cachedTokens: 0, errors: 1, unmetered: 1, costUsd: 1 }],
     },
   };
   const csv = context.historicalSessionCsv(summary) as string;
-  assert.match(csv, /11","relay\/other","1","1"/);
-  assert.match(csv, /10","relay\/demo","2","0.5"/);
+  assert.match(csv, /11","relay\/other","1","0","0","0","1","1","1"/);
+  assert.match(csv, /10","relay\/demo","2","150","20","50","0","0","0.5"/);
   assert.doesNotMatch(csv, /idle|prompt|key/i);
   context.__usageTest.state = { providers: [], display: { currency: "USD" } };
   context.__usageTest.usage = summary;

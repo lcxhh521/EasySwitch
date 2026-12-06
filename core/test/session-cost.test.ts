@@ -13,4 +13,10 @@ test("session costs add only recorded costs for the same session", () => {
   const row = summary.sessionModels["10"]?.[0];
   assert.equal(row?.calls, 2);
   assert.equal(row?.costUsd, 0.5);
+  assert.equal(row?.inputTokens, 150);
+  assert.equal(row?.cachedTokens, 50);
+  assert.equal(row?.outputTokens, 0);
+  assert.equal(row?.errors, 0);
+  assert.equal(row?.unmetered, 0);
+  assert.equal(summary.sessionModels["11"]?.[0]?.unmetered, 1);
 });
