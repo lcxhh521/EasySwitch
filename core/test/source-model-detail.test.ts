@@ -8,8 +8,9 @@ test("source usage rows show model and day detail without requiring a balance en
   const context = vm.createContext({ URLSearchParams, fetch() { return Promise.resolve(); }, setInterval() {}, location: { search: "", hash: "" }, window: { addEventListener() {} }, document });
   vm.runInContext(readFileSync(new URL("../../web/app.js", import.meta.url), "utf8"), context);
   context.__usageTest.state = { providers: [{ id: "relay", name: "普通中转", icon: "openai" }], display: { currency: "USD" } };
-  context.__usageTest.usage = { totals: { calls: 2, inputTokens: 7, outputTokens: 3, cachedTokens: 0, errors: 0, costUsd: 0 }, byProvider: { relay: { calls: 2, inputTokens: 7, outputTokens: 3, cachedTokens: 0, errors: 0, costUsd: 0 } }, byHarness: {}, days: [], modelDays: [{ day: "2026-11-30", provider: "relay", model: "demo", calls: 2, inputTokens: 7, outputTokens: 3 }] };
+  context.__usageTest.usage = { totals: { calls: 2, inputTokens: 7, outputTokens: 3, cachedTokens: 0, errors: 0, unmetered: 1, costUsd: 0 }, byProvider: { relay: { calls: 2, inputTokens: 7, outputTokens: 3, cachedTokens: 0, errors: 0, unmetered: 1, costUsd: 0 } }, byHarness: { codex: { calls: 2, inputTokens: 7, outputTokens: 3, errors: 0, unmetered: 1, costUsd: 0 } }, days: [], modelDays: [{ day: "2026-11-30", provider: "relay", model: "demo", calls: 2, inputTokens: 7, outputTokens: 3, unmetered: 1 }] };
   const html = context.renderUsage();
   assert.match(html, /普通中转/);
   assert.match(html, /2026-11-30 · demo · 2 次/);
+  assert.match(html, /未计量 1 次/);
 });
