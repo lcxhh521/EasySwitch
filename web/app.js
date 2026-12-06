@@ -830,6 +830,12 @@ function clientCard() {
     </div>`;
 }
 
+function wakeCard() {
+  const on = state.settings?.keepAwake === true;
+  return `<div class="section-head"><h2>保持唤醒</h2><span class="aside">打开后，EasySwitch 运行期间用系统的 caffeinate 防止这台 Mac 因空闲休眠。关掉 EasySwitch 就停止。不改其他程序</span></div>
+    <div class="card" style="padding:16px 18px"><div class="row"><div class="grow"><div class="title">${on ? "已开启" : "未开启"}</div><div class="sub">只在 macOS 上有效</div></div><button class="btn secondary" type="button" data-wake="${on ? "off" : "on"}">${on ? "关闭" : "开启"}</button></div></div>`;
+}
+
 function otlpCard() {
   const url = state.settings?.otlpUrl ?? "";
   return `<div class="section-head"><h2>用量导出</h2><span class="aside">每次调用结束后把模型、状态和 token 发到这个地址。不发送提示词、密钥和工具名</span></div>
@@ -1023,6 +1029,7 @@ function renderProviders() {
     ${maskCard()}
     ${clientCard()}
     ${otlpCard()}
+    ${wakeCard()}
     ${backupCard()}`;
 }
 
@@ -1880,6 +1887,13 @@ async function refresh(force = false) {
 
 document.addEventListener("click", async e => {
   const t = e.target;
+  const wake = t.closest("[data-wake]");
+  if (wake) {
+    try { await call("PUT", "/api/settings", { keepAwake: wake.dataset.wake === "on" }); toast(wake.dataset.wake === "on" ? "已开启保持唤醒" : "已关闭保持唤醒"); }
+    catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
   if (t.closest("[data-client-hide]")) { shownClientToken = ""; render(); return; }
   const clientDel = t.closest("[data-client-del]");
   if (clientDel) {

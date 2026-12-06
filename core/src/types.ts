@@ -246,6 +246,8 @@ export interface Settings {
   otlpUrl?: string;
   /** Context window in tokens, keyed by provider/model. */
   contextWindows?: Record<string, number>;
+  /** Keep this Mac from idle sleep while EasySwitch is running. */
+  keepAwake?: boolean;
 }
 
 /** How money is shown: USD as priced, or converted at the user's own rate. */

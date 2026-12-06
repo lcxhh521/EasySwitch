@@ -36,6 +36,7 @@ import { normalizeParamRule, type ParamRule } from "./param-rules.ts";
 import { exportOtlp, otlpUrlAllowed } from "./otlp.ts";
 import { contextFill, normalizeContextWindows } from "./context-window.ts";
 import { modelsDevSupplements } from "./models-dev.ts";
+import { stopWake, syncWake } from "./wake.ts";
 import { clientDecision, clientHash, clientId, clientToken, clientWindows, startOfMonth } from "./client-keys.ts";
 import type { ClientAccess } from "./types.ts";
 import { mcpForAgent, normalizeMcp } from "./mcp-library.ts";
@@ -684,9 +685,10 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
     if (path === "/api/settings") {
       if (method === "GET") { json(res, 200, store.settings()); return; }
       if (method === "PUT") {
-        const patch: { agentCalls?: boolean; claudeNative?: boolean; mask?: Array<{ id: string; find: string; block?: boolean; redact?: boolean }>; think?: "keep" | "strip" | "show"; paramRules?: ParamRule[]; otlpUrl?: string; contextWindows?: Record<string, number> } = {};
+        const patch: { agentCalls?: boolean; claudeNative?: boolean; mask?: Array<{ id: string; find: string; block?: boolean; redact?: boolean }>; think?: "keep" | "strip" | "show"; paramRules?: ParamRule[]; otlpUrl?: string; contextWindows?: Record<string, number>; keepAwake?: boolean } = {};
         if (typeof body.agentCalls === "boolean") patch.agentCalls = body.agentCalls;
         if (typeof body.claudeNative === "boolean") patch.claudeNative = body.claudeNative;
+        if (typeof body.keepAwake === "boolean") patch.keepAwake = body.keepAwake;
         if (body.think === "keep" || body.think === "strip" || body.think === "show") patch.think = body.think;
         if (body.mask !== undefined) {
           if (!Array.isArray(body.mask)) { json(res, 400, { error: "脱敏规则需要是列表" }); return; }
@@ -724,7 +726,9 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
           if ("error" in normalized) { json(res, 400, { error: normalized.error }); return; }
           patch.contextWindows = normalized.windows;
         }
-        json(res, 200, store.setSettings(patch));
+        const saved = store.setSettings(patch);
+        syncWake(saved.keepAwake === true);
+        json(res, 200, saved);
         return;
       }
     }
@@ -1601,7 +1605,8 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
     }
   });
   allowBoundPort((server.address() as { port: number } | null)?.port);
-  server.on("listening", () => allowBoundPort((server.address() as { port: number } | null)?.port));
+  server.on("listening", () => { allowBoundPort((server.address() as { port: number } | null)?.port); if (store.settings().keepAwake === true) syncWake(true); });
+  server.on("close", () => { if (store.settings().keepAwake === true) stopWake(); });
   server.on("upgrade", (req, socket, head) => {
     const path = new URL(req.url ?? "/", "http://placeholder").pathname;
     // Only the ChatGPT app's WebSocket, and only from our own loopback authority.
