@@ -1065,6 +1065,7 @@ function renderUsage() {
   const costTile = t.subscription && !t.costUsd
     ? `<div class="tile"><div class="v">包月</div><div class="l">估算花费</div><div class="d">${t.subscription} 次调用在套餐内</div></div>`
     : `<div class="tile"><div class="v">${t.costUsd || !t.unpriced ? money(t.costUsd) : "—"}</div><div class="l">估算花费</div><div class="d">${[t.unpriced ? `${t.unpriced} 次没有价格` : "", t.subscription ? `${t.subscription} 次在套餐内` : ""].filter(Boolean).join(" · ") || "按各家公开的按量价格估算"}</div></div>`;
+  const keyRows = usage.byKey ? keyUsageRows(usage, state?.providers).map(row => `<tr><td>${esc(row.source)}</td><td>${esc(row.label)}</td><td class="num">${thousands(row.calls)}</td><td class="num">${compact(row.input)}</td><td class="num">${compact(row.output)}</td><td class="num">${row.errors}</td></tr>`).join("") : "";
   return `
     <div class="section-head"><h2>用量</h2>
       <span style="display:flex;gap:10px;align-items:center">
@@ -1075,6 +1076,7 @@ function renderUsage() {
       <button class="btn secondary" data-client-usage-export ${usage ? "" : "disabled"}>导出客户端 CSV</button>
       <button class="btn secondary" data-total-usage-export ${usage ? "" : "disabled"}>导出合计 CSV</button>
       <button class="btn secondary" data-model-day-export ${usage ? "" : "disabled"}>导出模型明细 CSV</button>
+      <button class="btn secondary" data-key-usage-export ${usage ? "" : "disabled"}>导出 Key CSV</button>
     </div>
     <div class="card tiles">
       <div class="tile"><div class="v">${compact(t.inputTokens + t.outputTokens)}</div><div class="l">Token</div><div class="d">输入 ${compact(t.inputTokens)} · 输出 ${compact(t.outputTokens)}</div></div>
@@ -1094,11 +1096,59 @@ function renderUsage() {
     <div class="section-head"><h2>按模型来源</h2></div>
     <div class="card">${providerRows ? `<table class="tbl"><tr><th>来源</th><th class="num">调用</th><th class="num">输入</th><th class="num">输出</th><th class="num">缓存命中</th><th class="num">失败</th><th class="num">估算花费</th></tr>${providerRows}</table>` : `<div class="empty">还没有用量</div>`}</div>
     <div class="section-head"><h2>按 Agent</h2></div>
-    <div class="card">${harnessRows ? `<table class="tbl"><tr><th>Agent</th><th class="num">调用</th><th class="num">输入</th><th class="num">输出</th><th class="num">失败</th><th class="num">估算花费</th></tr>${harnessRows}</table>` : `<div class="empty">还没有用量</div>`}</div>`;
+    <div class="card">${harnessRows ? `<table class="tbl"><tr><th>Agent</th><th class="num">调用</th><th class="num">输入</th><th class="num">输出</th><th class="num">失败</th><th class="num">估算花费</th></tr>${harnessRows}</table>` : `<div class="empty">还没有用量</div>`}</div>
+    <div class="section-head"><h2>按 Key</h2></div>
+    <div class="card">${keyRows ? `<table class="tbl"><tr><th>来源</th><th>Key</th><th class="num">调用</th><th class="num">输入</th><th class="num">输出</th><th class="num">失败</th></tr>${keyRows}</table>` : `<div class="empty">还没有按 Key 分开的用量</div>`}</div>`;
 }
 
 async function loadUsage() {
   try { usage = await call("GET", `/api/usage?range=${usageRange}`); } catch { usage = null; }
+}
+
+
+function keyUsageRows(summary, providers) {
+  const groups = summary?.byKey;
+  if (!groups || typeof groups !== "object" || Array.isArray(groups)) throw new Error("Invalid key usage");
+  return Object.entries(groups).flatMap(([id, value]) => {
+    const calls = value?.calls, input = value?.inputTokens, output = value?.outputTokens, errors = value?.errors ?? 0;
+    if (!Number.isSafeInteger(calls) || calls < 0 || !Number.isFinite(input) || input < 0 || !Number.isFinite(output) || output < 0 || !Number.isSafeInteger(errors) || errors < 0) throw new Error("Invalid key usage");
+    if (!calls && !input && !output) return [];
+    const split = String(id).indexOf("#");
+    const providerId = split >= 0 ? String(id).slice(0, split) : "";
+    const keyId = split >= 0 ? String(id).slice(split + 1) : "";
+    const matches = (providers ?? []).filter(provider => provider?.id === providerId);
+    const source = matches.length === 1 && typeof matches[0].name === "string" ? matches[0].name : "历史来源";
+    const keys = matches.length === 1 && Array.isArray(matches[0].keys) ? matches[0].keys : [];
+    const keyMatches = keys.filter(key => key?.id === keyId);
+    const label = keyMatches.length === 1 && typeof keyMatches[0].label === "string" && keyMatches[0].label ? keyMatches[0].label : "历史 Key";
+    return [{ source, label, calls, input, output, errors }];
+  }).sort((a, b) => b.calls - a.calls || a.source.localeCompare(b.source) || a.label.localeCompare(b.label));
+}
+
+function keyUsageCsv(summary, providers) {
+  const rows = keyUsageRows(summary, providers).map(row => [row.source, row.label, row.calls, row.input, row.output, row.errors]);
+  return "\uFEFF" + [["来源", "Key", "调用次数", "输入 Token", "输出 Token", "失败次数"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
+}
+globalThis.keyUsageCsv = keyUsageCsv;
+
+function downloadKeyUsageCsv() {
+  if (!usage) return;
+  let url, link;
+  try {
+    url = URL.createObjectURL(new Blob([keyUsageCsv(usage, state?.providers)], { type: "text/csv;charset=utf-8" }));
+    link = document.createElement("a");
+    link.href = url;
+    link.download = "easyswitch-key-usage.csv";
+    link.hidden = true;
+    document.body.append(link);
+    link.click();
+    toast("已请求下载 Key 用量 CSV。");
+  } catch {
+    toast("未能导出 Key 用量。");
+  } finally {
+    link?.remove();
+    if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 }
 
 function sourceUsageCsv(summary, providers) {
@@ -1451,6 +1501,7 @@ document.addEventListener("click", async e => {
   if (t.closest("[data-client-usage-export]")) { downloadClientUsageCsv(); return; }
   if (t.closest("[data-total-usage-export]")) { downloadTotalUsageCsv(); return; }
   if (t.closest("[data-model-day-export]")) { downloadModelDayUsageCsv(); return; }
+  if (t.closest("[data-key-usage-export]")) { downloadKeyUsageCsv(); return; }
   if (t.closest("[data-session-context-export]")) { downloadSessionContextCsv(); return; }
   if (t.closest("[data-session-call-export]")) { downloadSessionCallCsv(); return; }
   if (t.closest("#guard-chip")) { if (popover) closePopover(); else if (state) openGuard($("#guard-chip")); return; }
