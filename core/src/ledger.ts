@@ -136,5 +136,15 @@ export function summarize(entries: GatewayLogEntry[], range: UsageRange, now = n
       map.set(entry.sessionId, (map.get(entry.sessionId) ?? 0) + (entry.costUsd ?? 0));
       return map;
     }, new Map<string, number>())]),
+    sessionModels: Object.fromEntries([...entries.reduce((map, entry) => {
+      if (!entry.sessionId || !entry.model) return map;
+      const row = map.get(entry.sessionId) ?? new Map<string, { calls: number; costUsd: number }>();
+      const current = row.get(entry.model) ?? { calls: 0, costUsd: 0 };
+      current.calls += 1;
+      current.costUsd += entry.costUsd ?? 0;
+      row.set(entry.model, current);
+      map.set(entry.sessionId, row);
+      return map;
+    }, new Map<string, Map<string, { calls: number; costUsd: number }>>())].map(([id, models]) => [id, [...models.entries()].map(([model, totals]) => ({ model, ...totals }))])),
   };
 }

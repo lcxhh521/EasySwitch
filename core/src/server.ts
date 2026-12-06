@@ -366,7 +366,17 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
         profiles: store.profiles().map(p => ({ id: p.id, name: p.name, agents: p.bindings.length })),
         modelEfforts: Object.fromEntries(store.catalog().map(m => [`${m.providerId}/${m.model}`, m.efforts])),
         sessions: await augmentedSessions(),
-        sessionDetails: (await sessionDetails()).map(session => ({ ...session, recordedCostUsd: log.filter(entry => entry.sessionId === String(session.pid)).reduce((sum, entry) => sum + (entry.costUsd ?? 0), 0) })),
+        sessionDetails: (await sessionDetails()).map(session => {
+          const rows = log.filter(entry => entry.sessionId === String(session.pid));
+          const models = [...rows.reduce((map, entry) => {
+            const current = map.get(entry.model) ?? { calls: 0, costUsd: 0 };
+            current.calls += 1;
+            current.costUsd += entry.costUsd ?? 0;
+            map.set(entry.model, current);
+            return map;
+          }, new Map<string, { calls: number; costUsd: number }>()).entries()].map(([model, totals]) => ({ model, ...totals }));
+          return { ...session, recordedCostUsd: rows.reduce((sum, entry) => sum + (entry.costUsd ?? 0), 0), recordedModels: models };
+        }),
         accounts: store.accounts().map(publicAccount),
         accountSettings: store.accountSettings(),
         display: store.display(),

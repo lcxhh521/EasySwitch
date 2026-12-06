@@ -891,7 +891,8 @@ function renderSessions() {
     <div class="card">${running.length ? `<table class="tbl"><tr><th>Agent</th><th>模型</th><th>启动于</th><th>进程</th><th></th></tr>
       ${running.map(s => `<tr><td>${icon(agentMeta(s.harness).icon, "sm")} ${esc(agentMeta(s.harness).name)}</td><td class="mono">${esc(s.model ?? "")}</td>
         <td>${s.startedAt ? ago(s.startedAt) : "—"}</td><td class="mono">${s.pid}</td>
-        <td class="num"><button class="btn secondary" data-stop="${s.pid}">结束</button></td></tr>`).join("")}</table>`
+        <td class="num"><button class="btn secondary" data-stop="${s.pid}">结束</button></td></tr>
+        ${(s.recordedModels ?? []).map(row => `<tr><td></td><td colspan="4" class="hint">${esc(row.model)} · ${row.calls} 次 · 已记录估算 ${row.costUsd > 0 ? money(row.costUsd) : "暂无"}</td></tr>`).join("")}`).join("")}</table>`
       : `<div class="empty">没有运行中的增强会话；你的 agent 都在走原生</div>`}</div>
 
     <div class="section-head"><h2>最近的请求是怎么走的</h2></div>

@@ -10,4 +10,5 @@ test("session costs add only recorded costs for the same session", () => {
   ], "all", new Date("2026-11-30T12:00:00.000Z"));
   assert.equal(summary.sessionCosts["10"], 0.5);
   assert.equal(summary.sessionCosts["11"], 1);
+  assert.deepEqual(summary.sessionModels["10"], [{ model: "relay/demo", calls: 2, costUsd: 0.5 }]);
 });
