@@ -80,6 +80,8 @@ export interface Pool {
   weights?: Record<string, number>;
   /** One-star model name pattern, such as claude-*. Empty means the pool is only addressed as pool/<id>. */
   pattern?: string;
+  /** Model names this pool claims alone. Each item is exact or has one star, and beats other pools' patterns. */
+  exclusive?: string[];
   createdAt: string;
 }
 

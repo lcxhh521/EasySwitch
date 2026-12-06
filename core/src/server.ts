@@ -437,13 +437,22 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       json(res, 200, { pools: store.pools().map(p => ({ ...p, live: liveMembers(store, p), efforts: poolEfforts(store, p) })) });
       return;
     }
-    const poolBody = (): { name: string; strategy: "order" | "rotate" | "fastest" | "usage" | "weight"; members: string[]; weights: Record<string, number>; pattern: string } | string => {
+    const poolBody = (): { name: string; strategy: "order" | "rotate" | "fastest" | "usage" | "weight"; members: string[]; weights: Record<string, number>; pattern: string; exclusive: string[] } | string => {
       const name = String(body.name ?? "").trim();
       const strategy = body.strategy === "rotate" ? "rotate" : body.strategy === "fastest" ? "fastest" : body.strategy === "usage" ? "usage" : body.strategy === "weight" ? "weight" : "order";
       const have = new Set(store.catalog().filter(m => m.providerId !== "pool").map(m => `${m.providerId}/${m.model}`));
       const nested = new Set(store.pools().map(p => `pool/${p.id}`));
       const pattern = String(body.pattern ?? "").trim();
       if (pattern && (pattern.includes("/") || pattern.split("*").length > 2)) return "通配只能有一个 *，并且不能带斜杠";
+      const exclusiveRaw = Array.isArray(body.exclusive) ? body.exclusive : String(body.exclusive ?? "").split(/[\s,]+/);
+      const exclusive: string[] = [];
+      for (const item of exclusiveRaw) {
+        const text = String(item).trim();
+        if (!text) continue;
+        if (text.includes("/") || text.split("*").length > 2) return "独占名单里的每一项只能有一个 *，并且不能带斜杠";
+        if (!exclusive.includes(text)) exclusive.push(text);
+        if (exclusive.length > 40) return "独占名单最多 40 项";
+      }
       const members = [...new Set(((body.members as unknown[]) ?? []).map(String))].filter(m => have.has(m) || nested.has(m) || (m.endsWith("/*") && store.provider(m.slice(0, -2))));
       const weights: Record<string, number> = {};
       const given = body.weights;
@@ -455,13 +464,13 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       }
       if (!name) return "给这个池取个名字";
       if (members.length < 2) return "一个池至少要有两个来源，才谈得上切换";
-      return { name, strategy, members, weights, pattern };
+      return { name, strategy, members, weights, pattern, exclusive };
     };
     if (path === "/api/pools" && method === "POST") {
       const made = poolBody();
       if (typeof made === "string") { json(res, 400, { error: made }); return; }
       const id = slugify(made.name, store.pools().map(p => p.id));
-      const pool = { id, ...made, members: made.members.filter(m => m !== `pool/${id}`), pattern: made.pattern || undefined, createdAt: new Date().toISOString() };
+      const pool = { id, ...made, members: made.members.filter(m => m !== `pool/${id}`), pattern: made.pattern || undefined, exclusive: made.exclusive.length ? made.exclusive : undefined, createdAt: new Date().toISOString() };
       if (pool.members.length < 2) { json(res, 400, { error: "一个池至少要有两个来源，才谈得上切换" }); return; }
       store.upsertPool(pool);
       json(res, 200, pool);
@@ -475,7 +484,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       if (method === "PUT") {
         const made = poolBody();
         if (typeof made === "string") { json(res, 400, { error: made }); return; }
-        const pool = { ...current, ...made, members: made.members.filter(m => m !== `pool/${current.id}`), pattern: made.pattern || undefined };
+        const pool = { ...current, ...made, members: made.members.filter(m => m !== `pool/${current.id}`), pattern: made.pattern || undefined, exclusive: made.exclusive.length ? made.exclusive : undefined };
         if (pool.members.length < 2) { json(res, 400, { error: "一个池至少要有两个来源，才谈得上切换" }); return; }
         store.upsertPool(pool);
         json(res, 200, pool);

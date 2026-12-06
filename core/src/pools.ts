@@ -85,8 +85,14 @@ export function routeModel(store: Store, model: string | undefined): { exposed?:
   if (poolOf(store, model)) return { exposed: model, requested: model.slice(POOL_PREFIX.length) };
   const slash = model.indexOf("/");
   if (slash > 0 && store.provider(model.slice(0, slash))) return { exposed: model };
+  const specific = (pattern: string) => pattern.replaceAll("*", "").length;
+  const claimed = store.pools().flatMap(pool => (pool.exclusive ?? []).filter(item => patternMatch(item, model)).map(item => ({ pool, specific: specific(item) })));
+  if (claimed.length) {
+    claimed.sort((a, b) => b.specific - a.specific || a.pool.id.localeCompare(b.pool.id));
+    return { exposed: POOL_PREFIX + claimed[0]!.pool.id, requested: model };
+  }
   const matches = store.pools().filter(pool => pool.pattern && patternMatch(pool.pattern, model));
-  matches.sort((a, b) => (b.pattern!.replaceAll("*", "").length - a.pattern!.replaceAll("*", "").length) || a.id.localeCompare(b.id));
+  matches.sort((a, b) => specific(b.pattern!) - specific(a.pattern!) || a.id.localeCompare(b.id));
   const found = matches[0];
   if (!found) return { exposed: model };
   return { exposed: POOL_PREFIX + found.id, requested: model };
