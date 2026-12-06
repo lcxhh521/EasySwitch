@@ -903,7 +903,8 @@ function renderSessions() {
           const cached = row.cachedTokens ?? 0, input = row.inputTokens ?? 0;
           const output = row.outputTokens ?? 0;
           const shares = input > 0 ? ` · 输出占比 ${Math.round((output / input) * 100)}% · 缓存占比 ${Math.round((cached / input) * 100)}%` : "";
-          return `<tr><td></td><td colspan="4" class="hint">${esc(row.model)} · ${row.calls} 次 · 已记录上下文 ${compact(input)} · 输出 ${compact(output)} · 缓存 ${compact(cached)}${shares} · 已记录估算 ${row.costUsd > 0 ? money(row.costUsd) : "暂无"}</td></tr>`;
+          const when = row.lastAt ? ` · 最近请求 ${new Date(row.lastAt).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}` : "";
+          return `<tr><td></td><td colspan="4" class="hint">${esc(row.model)} · ${row.calls} 次 · 已记录上下文 ${compact(input)} · 输出 ${compact(output)} · 缓存 ${compact(cached)}${shares}${when} · 已记录估算 ${row.costUsd > 0 ? money(row.costUsd) : "暂无"}</td></tr>`;
         }).join("")}`).join("")}</table>`
       : `<div class="empty">没有运行中的增强会话；你的 agent 都在走原生</div>`}</div>
 
