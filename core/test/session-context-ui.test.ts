@@ -15,5 +15,5 @@ test("session rows show recorded context and cache share", () => {
   assert.match(html, /失败 1 次/);
   assert.match(html, /成功 1 次/);
   assert.match(html, /失败占比 50%/);
-  assert.match(html, /成功 1 次 · 失败 1 次 · 失败占比 50% · 已记录上下文 100/);
+  assert.match(html, /调用 2 次 · 成功 1 次 · 失败 1 次 · 失败占比 50% · 已记录上下文 100/);
 });
