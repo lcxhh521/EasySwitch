@@ -39,6 +39,7 @@ import { exportOtlp, otlpUrlAllowed } from "./otlp.ts";
 import { contextFill, normalizeContextWindows } from "./context-window.ts";
 import { modelsDevSupplements } from "./models-dev.ts";
 import { stopWake, syncWake } from "./wake.ts";
+import { WEB_SEARCH_SECRET, webSearchKeyAllowed } from "./web-search.ts";
 import { clientDecision, clientHash, clientId, clientToken, clientWindows, startOfMonth } from "./client-keys.ts";
 import type { ClientAccess } from "./types.ts";
 import { mcpForAgent, normalizeMcp } from "./mcp-library.ts";
@@ -473,7 +474,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
         accounts: store.accounts().map(publicAccount),
         accountSettings: store.accountSettings(),
         display: store.display(),
-        settings: store.settings(),
+        settings: { ...store.settings(), webSearchKeySet: Boolean(await secrets.get(WEB_SEARCH_SECRET)) },
         clients: publicClients(),
         native: nativeFiles(),
         log: log.map(entry => ({ ...entry, ...contextFill(entry.inputTokens, store.settings().contextWindows?.[entry.model]) })),
@@ -727,10 +728,11 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
     if (path === "/api/settings") {
       if (method === "GET") { json(res, 200, store.settings()); return; }
       if (method === "PUT") {
-        const patch: { agentCalls?: boolean; claudeNative?: boolean; mask?: Array<{ id: string; find: string; block?: boolean; redact?: boolean }>; think?: "keep" | "strip" | "show"; paramRules?: ParamRule[]; otlpUrl?: string; contextWindows?: Record<string, number>; keepAwake?: boolean } = {};
+        const patch: { agentCalls?: boolean; claudeNative?: boolean; mask?: Array<{ id: string; find: string; block?: boolean; redact?: boolean }>; think?: "keep" | "strip" | "show"; paramRules?: ParamRule[]; otlpUrl?: string; contextWindows?: Record<string, number>; keepAwake?: boolean; webSearch?: boolean } = {};
         if (typeof body.agentCalls === "boolean") patch.agentCalls = body.agentCalls;
         if (typeof body.claudeNative === "boolean") patch.claudeNative = body.claudeNative;
         if (typeof body.keepAwake === "boolean") patch.keepAwake = body.keepAwake;
+        if (typeof body.webSearch === "boolean") patch.webSearch = body.webSearch;
         if (body.think === "keep" || body.think === "strip" || body.think === "show") patch.think = body.think;
         if (body.mask !== undefined) {
           if (!Array.isArray(body.mask)) { json(res, 400, { error: "脱敏规则需要是列表" }); return; }
@@ -768,6 +770,11 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
           if ("error" in normalized) { json(res, 400, { error: normalized.error }); return; }
           patch.contextWindows = normalized.windows;
         }
+        const searchKey = typeof body.webSearchKey === "string" ? body.webSearchKey.trim() : "";
+        if (body.clearWebSearchKey === true && searchKey) { json(res, 400, { error: "不能同时保存和清除搜索 Key" }); return; }
+        if (searchKey && !webSearchKeyAllowed(searchKey)) { json(res, 400, { error: "搜索 Key 需要 8 到 200 位，只能包含字母、数字、点、下划线和连字符" }); return; }
+        if (searchKey) await secrets.set(WEB_SEARCH_SECRET, searchKey);
+        if (body.clearWebSearchKey === true) await secrets.delete(WEB_SEARCH_SECRET);
         const saved = store.setSettings(patch);
         syncWake(saved.keepAwake === true);
         json(res, 200, saved);

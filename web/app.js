@@ -838,6 +838,17 @@ function wakeCard() {
     <div class="card" style="padding:16px 18px"><div class="row"><div class="grow"><div class="title">${on ? "已开启" : "未开启"}</div><div class="sub">只在 macOS 上有效</div></div><button class="btn secondary" type="button" data-wake="${on ? "off" : "on"}">${on ? "关闭" : "开启"}</button></div></div>`;
 }
 
+function searchCard() {
+  const on = state.settings?.webSearch === true;
+  const saved = state.settings?.webSearchKeySet === true;
+  return `<div class="section-head"><h2>网页搜索</h2><span class="aside">开启后，增强会话可以通过 EasySwitch 搜索公开网页。Key 只进钥匙串，搜索词不写入设置或调用记录</span></div>
+    <form class="card form" data-search-form style="padding:16px 18px">
+      <div class="row"><div class="grow"><div class="title">${on ? "已开启" : "未开启"}</div><div class="sub">${saved ? "Key 已保存在钥匙串" : "还没有 Key"}</div></div><button class="btn secondary" type="button" data-search="${on ? "off" : "on"}">${on ? "关闭" : "开启"}</button></div>
+      <div class="field"><label>Tavily API Key</label><input type="password" name="key" autocomplete="off" placeholder="${saved ? "已保存，留空则不改" : "tvly-…"}"></div>
+      <div class="controls"><button class="btn secondary" type="submit">保存 Key</button>${saved ? `<button class="btn secondary" type="submit" data-clear-key="1">清除 Key</button>` : ""}</div>
+    </form>`;
+}
+
 function otlpCard() {
   const url = state.settings?.otlpUrl ?? "";
   return `<div class="section-head"><h2>用量导出</h2><span class="aside">每次调用结束后把模型、状态和 token 发到这个地址。不发送提示词、密钥和工具名</span></div>
@@ -1031,6 +1042,7 @@ function renderProviders() {
     ${maskCard()}
     ${clientCard()}
     ${otlpCard()}
+    ${searchCard()}
     ${wakeCard()}
     ${backupCard()}`;
 }
@@ -1896,6 +1908,13 @@ document.addEventListener("click", async e => {
     await refresh(true);
     return;
   }
+  const searchToggle = t.closest("[data-search]");
+  if (searchToggle) {
+    try { await call("PUT", "/api/settings", { webSearch: searchToggle.dataset.search === "on" }); toast(searchToggle.dataset.search === "on" ? "已开启网页搜索" : "已关闭网页搜索"); }
+    catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
   if (t.closest("[data-client-hide]")) { shownClientToken = ""; render(); return; }
   const clientDel = t.closest("[data-client-del]");
   if (clientDel) {
@@ -2279,6 +2298,19 @@ document.addEventListener("submit", async e => {
     e.preventDefault();
     try { await call("PUT", "/api/settings", { otlpUrl: String(new FormData(otlpForm).get("url") ?? "") }); toast("已保存用量导出地址"); }
     catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
+  const searchForm = e.target.closest?.("form[data-search-form]");
+  if (searchForm) {
+    e.preventDefault();
+    const clearing = e.submitter?.dataset?.clearKey === "1";
+    const key = String(new FormData(searchForm).get("key") ?? "").trim();
+    if (!clearing && !key) { toast("请粘贴 Key，或点清除"); return; }
+    try {
+      await call("PUT", "/api/settings", clearing ? { clearWebSearchKey: true } : { webSearchKey: key });
+      toast(clearing ? "已清除搜索 Key" : "已保存搜索 Key");
+    } catch (error) { toast(error.message); }
     await refresh(true);
     return;
   }

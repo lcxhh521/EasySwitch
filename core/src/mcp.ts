@@ -3,6 +3,7 @@ import { agentFromAuth } from "./gateway-chat.ts";
 import { catalogModels } from "./catalog.ts";
 import type { GatewayDeps } from "./gateway.ts";
 import type { RunResult } from "./agent-launch.ts";
+import { formatSearchHits, searchEndpoint, searchFailure, searchWeb, WEB_SEARCH_SECRET } from "./web-search.ts";
 
 /**
  * EasySwitch as an MCP server (streamable HTTP, JSON-RPC over POST /mcp), so that
@@ -11,6 +12,7 @@ import type { RunResult } from "./agent-launch.ts";
  *   list_agents   which agents can be called, and on which model
  *   run_agent     give one agent a task, wait, get its answer back
  *   list_models   the models the gateway serves
+ *   web_search    public web search, only after the user turns it on and saves a key
  *
  * Guard rails, because an agent can now start agents: calls are authenticated by the
  * per-launch token, depth is limited (an agent started by run_agent can call one more
@@ -65,6 +67,26 @@ const TOOLS = [
   },
 ] as const;
 
+const WEB_SEARCH_TOOL = {
+  name: "web_search",
+  description: "Search the public web and return up to five titles, links, and short extracts. Use it for current facts that are not in the workspace. The query is not stored.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      query: { type: "string", description: "What to look up, in one short question." },
+    },
+    required: ["query"],
+    additionalProperties: false,
+  },
+  annotations: { readOnlyHint: true, openWorldHint: true },
+} as const;
+
+async function visibleTools(deps: McpDeps): Promise<ReadonlyArray<(typeof TOOLS)[number] | typeof WEB_SEARCH_TOOL>> {
+  if (deps.store.settings().webSearch !== true) return TOOLS;
+  if (!(await deps.secrets.get(WEB_SEARCH_SECRET))) return TOOLS;
+  return [...TOOLS, WEB_SEARCH_TOOL];
+}
+
 const text = (value: string, isError = false): Json => ({ content: [{ type: "text", text: value }], ...(isError ? { isError: true } : {}) });
 let running = 0;
 
@@ -103,6 +125,17 @@ async function callTool(name: string, args: Json, depth: number, caller: string,
       running -= 1;
     }
   }
+  if (name === "web_search") {
+    if (deps.store.settings().webSearch !== true) return text("Web search is off.", true);
+    const key = await deps.secrets.get(WEB_SEARCH_SECRET);
+    if (!key) return text("Web search has no key.", true);
+    try {
+      const hits = await searchWeb(key, String(args.query ?? ""), searchEndpoint());
+      return text(formatSearchHits(hits));
+    } catch (error) {
+      return text(searchFailure(error), true);
+    }
+  }
   return text(`Unknown tool "${name}".`, true);
 }
 
@@ -120,7 +153,7 @@ async function handleMessage(msg: Json, depth: number, caller: string, deps: Mcp
     case "ping":
       return { jsonrpc: "2.0", id, result: {} };
     case "tools/list":
-      return { jsonrpc: "2.0", id, result: { tools: TOOLS } };
+      return { jsonrpc: "2.0", id, result: { tools: await visibleTools(deps) } };
     case "tools/call":
       return { jsonrpc: "2.0", id, result: await callTool(String(params.name ?? ""), (params.arguments ?? {}) as Json, depth, caller, deps) };
     default:

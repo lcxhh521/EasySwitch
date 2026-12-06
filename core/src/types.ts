@@ -250,6 +250,8 @@ export interface Settings {
   contextWindows?: Record<string, number>;
   /** Keep this Mac from idle sleep while EasySwitch is running. */
   keepAwake?: boolean;
+  /** Augmented sessions may call web_search. The key is not stored here. */
+  webSearch?: boolean;
 }
 
 /** How money is shown: USD as priced, or converted at the user's own rate. */
