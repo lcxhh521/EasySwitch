@@ -803,6 +803,15 @@ function poolsCard() {
     </div>`;
 }
 
+function maskCard() {
+  const lines = (state.settings?.mask ?? []).map(rule => (rule.block ? "!" : "") + rule.find).join("\n");
+  return `<div class="section-head"><h2>脱敏</h2><span class="aside">请求离开发送前替换这些原文，成功的回复再还原。失败记录里仍是替换后的文本。行首加 ! 表示命中就拦住，不发出。</span></div>
+    <form class="card form" data-mask-form style="padding:16px 18px">
+      <textarea name="rules" rows="4" placeholder="每行一条，至少 4 个字符">${esc(lines)}</textarea>
+      <div class="controls"><button class="btn secondary" type="submit">保存脱敏规则</button></div>
+    </form>`;
+}
+
 function renderProviders() {
   return `
     ${planCard()}
@@ -812,7 +821,8 @@ function renderProviders() {
       ${ocxImport ? renderOcxImport() : ""}
       ${addForm ? renderAddForm() : `<button class="add-row" data-add>＋ 添加模型来源</button><button class="add-row" data-ocx-open>从 opencodex 导入</button>`}
     </div>
-    ${state.providers.length ? poolsCard() : ""}`;
+    ${state.providers.length ? poolsCard() : ""}
+    ${maskCard()}`;
 }
 
 async function submitAdd(form) {
@@ -2005,7 +2015,20 @@ document.addEventListener("submit", async e => {
     await refresh(true);
     return;
   }
-  const proxyForm = e.target.closest("form[data-proxy-form]");
+    const maskForm = e.target.closest("form[data-mask-form]");
+  if (maskForm) {
+    e.preventDefault();
+    const rules = String(new FormData(maskForm).get("rules") ?? "").split(/\n/).map(line => line.trim()).filter(Boolean).map((line, index) => {
+      const block = line.startsWith("!");
+      const find = (block ? line.slice(1) : line).trim();
+      return { id: String(index + 1), find, ...(block ? { block: true } : {}) };
+    });
+    try { await call("PUT", "/api/settings", { mask: rules }); toast("已保存脱敏规则"); }
+    catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
+const proxyForm = e.target.closest("form[data-proxy-form]");
   if (proxyForm) {
     e.preventDefault();
     const id = proxyForm.closest(".detail")?.dataset.provider;

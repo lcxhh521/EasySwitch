@@ -7,6 +7,20 @@ import type { ChatRequest } from "./translate.ts";
 import type { Provider } from "./types.ts";
 import { endpointUrl, upstreamHeaders } from "./upstream.ts";
 import { proxyFetch } from "./proxy-fetch.ts";
+import { maskBlockedResponse, maskText, restoreResponse, type MaskRule } from "./mask.ts";
+
+
+async function sendPrepared(url: string, headers: Record<string, string>, raw: string, signal: AbortSignal, via: string | undefined, mask?: readonly MaskRule[]): Promise<Response | Error> {
+  const masked = maskText(raw, mask);
+  if (masked.blocked) return maskBlockedResponse();
+  try {
+    const upstream = await proxyFetch(url, { method: "POST", headers, body: masked.text, signal }, via);
+    if (!upstream.ok) return upstream;
+    return restoreResponse(upstream, masked.vault);
+  } catch (error) {
+    return error as Error;
+  }
+}
 
 const mimoStateDir = (): string => join(dataDir(), "mimo");
 
@@ -16,7 +30,7 @@ const mimoStateDir = (): string => join(dataDir(), "mimo");
  * the request is turned into a Responses request and the event stream that comes back into Chat
  * chunks; the handlers above never need to know the difference.
  */
-export async function sendChat(provider: Provider, apiKey: string | undefined, payload: unknown, signal: AbortSignal, proxy?: string): Promise<Response | Error> {
+export async function sendChat(provider: Provider, apiKey: string | undefined, payload: unknown, signal: AbortSignal, proxy?: string, mask?: readonly MaskRule[]): Promise<Response | Error> {
   const via = proxy ?? provider.proxy;
   const chat = payload as ChatRequest;
   if (provider.mimoFree) {
@@ -27,50 +41,25 @@ export async function sendChat(provider: Provider, apiKey: string | undefined, p
     } catch (error) {
       return new Response(JSON.stringify({ error: { message: `MiMo Free bootstrap failed: ${(error as Error).message}`, type: "api_error" } }), { status: 502, headers: { "content-type": "application/json" } });
     }
-    return proxyFetch(mimoChatUrl(), {
-      method: "POST",
-      headers: { "content-type": "application/json", accept: chat.stream ? "text/event-stream" : "application/json", ...mimoHeaders(jwt) },
-      body: JSON.stringify(withMimoMarker(payload)),
-      signal,
-    }, via).catch((error: Error) => error);
+    return sendPrepared(mimoChatUrl(), { "content-type": "application/json", accept: chat.stream ? "text/event-stream" : "application/json", ...mimoHeaders(jwt) }, JSON.stringify(withMimoMarker(payload)), signal, via, mask);
   }
   if (provider.plan && provider.plan.kind !== "copilot") {
     const { body } = chatToResponses(chat);
     // The Codex backend refuses a request with no instructions.
     if (provider.plan.kind === "codex" && !body.instructions) body.instructions = "You are a helpful assistant.";
     const target = planTarget(provider.plan.kind, apiKey ?? "", "/responses");
-    return proxyFetch(target.url, {
-      method: "POST",
-      headers: { "content-type": "application/json", accept: "text/event-stream", ...target.headers },
-      body: JSON.stringify(body),
-      signal,
-    }, via).then(upstream => (upstream.ok ? responsesToChatResponse(upstream, { stream: chat.stream, model: chat.model }) : upstream)).catch((error: Error) => error);
+    return sendPrepared(target.url, { "content-type": "application/json", accept: "text/event-stream", ...target.headers }, JSON.stringify(body), signal, via, mask).then(upstream => (upstream instanceof Error || !upstream.ok ? upstream : responsesToChatResponse(upstream, { stream: chat.stream, model: chat.model })));
   }
-  return proxyFetch(endpointUrl(provider, "chat"), {
-    method: "POST",
-    headers: { "content-type": "application/json", accept: chat.stream ? "text/event-stream" : "application/json", ...upstreamHeaders(provider, apiKey) },
-    body: JSON.stringify(payload),
-    signal,
-  }, via).catch((error: Error) => error);
+  return sendPrepared(endpointUrl(provider, "chat"), { "content-type": "application/json", accept: chat.stream ? "text/event-stream" : "application/json", ...upstreamHeaders(provider, apiKey) }, JSON.stringify(payload), signal, via, mask);
 }
 
 /** A Responses request forwarded as it is, to a provider that speaks Responses (the ChatGPT plan, or a relay). */
-export function sendResponses(provider: Provider, apiKey: string | undefined, body: Record<string, unknown>, accept: string, signal: AbortSignal, proxy?: string): Promise<Response | Error> {
+export function sendResponses(provider: Provider, apiKey: string | undefined, body: Record<string, unknown>, accept: string, signal: AbortSignal, proxy?: string, mask?: readonly MaskRule[]): Promise<Response | Error> {
   const via = proxy ?? provider.proxy;
   if (provider.plan && provider.plan.kind !== "copilot") {
     const shaped = shapePlanRequest(body).body;
     const target = planTarget(provider.plan.kind, apiKey ?? "", "/responses");
-    return proxyFetch(target.url, {
-      method: "POST",
-      headers: { "content-type": "application/json", accept, ...target.headers },
-      body: JSON.stringify(shaped),
-      signal,
-    }, via).catch((error: Error) => error);
+    return sendPrepared(target.url, { "content-type": "application/json", accept, ...target.headers }, JSON.stringify(shaped), signal, via, mask);
   }
-  return proxyFetch(endpointUrl(provider, "responses"), {
-    method: "POST",
-    headers: { "content-type": "application/json", accept, ...upstreamHeaders(provider, apiKey) },
-    body: JSON.stringify(body),
-    signal,
-  }, via).catch((error: Error) => error);
+  return sendPrepared(endpointUrl(provider, "responses"), { "content-type": "application/json", accept, ...upstreamHeaders(provider, apiKey) }, JSON.stringify(body), signal, via, mask);
 }

@@ -624,10 +624,23 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
     if (path === "/api/settings") {
       if (method === "GET") { json(res, 200, store.settings()); return; }
       if (method === "PUT") {
-        json(res, 200, store.setSettings({
-          ...(typeof body.agentCalls === "boolean" ? { agentCalls: body.agentCalls } : {}),
-          ...(typeof body.claudeNative === "boolean" ? { claudeNative: body.claudeNative } : {}),
-        }));
+        const patch: { agentCalls?: boolean; claudeNative?: boolean; mask?: Array<{ id: string; find: string; block?: boolean }> } = {};
+        if (typeof body.agentCalls === "boolean") patch.agentCalls = body.agentCalls;
+        if (typeof body.claudeNative === "boolean") patch.claudeNative = body.claudeNative;
+        if (body.mask !== undefined) {
+          if (!Array.isArray(body.mask)) { json(res, 400, { error: "脱敏规则需要是列表" }); return; }
+          const mask: Array<{ id: string; find: string; block?: boolean }> = [];
+          for (const item of body.mask) {
+            if (!item || typeof item !== "object") { json(res, 400, { error: "脱敏规则无效" }); return; }
+            const find = String((item as { find?: unknown }).find ?? "").trim();
+            const id = String((item as { id?: unknown }).id ?? mask.length + 1).slice(0, 40);
+            if (find.length < 4 || find.length > 200 || find.includes("[[es-")) { json(res, 400, { error: "每一条至少 4 个字符，最多 200，并且不能包含 [[es-" }); return; }
+            mask.push({ id, find, ...((item as { block?: unknown }).block === true ? { block: true } : {}) });
+            if (mask.length > 30) { json(res, 400, { error: "最多 30 条脱敏规则" }); return; }
+          }
+          patch.mask = mask;
+        }
+        json(res, 200, store.setSettings(patch));
         return;
       }
     }

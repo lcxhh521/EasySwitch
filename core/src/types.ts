@@ -161,11 +161,21 @@ export interface Account {
 }
 
 /** Switches that apply to every launch. */
+export interface MaskRule {
+  id: string;
+  /** Literal text to find. At least 4 characters. */
+  find: string;
+  /** Stop the request instead of replacing the text. */
+  block?: boolean;
+}
+
 export interface Settings {
   /** Augmented sessions get the EasySwitch MCP server, so any agent can hand work to the others. */
   agentCalls: boolean;
   /** Claude Code sessions keep the user's own Claude login, so Claude's own models and ours share one menu. */
   claudeNative: boolean;
+  /** Literals replaced before a request leaves and restored in a successful reply. */
+  mask?: MaskRule[];
 }
 
 /** How money is shown: USD as priced, or converted at the user's own rate. */
