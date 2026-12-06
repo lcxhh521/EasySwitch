@@ -242,6 +242,8 @@ export interface Settings {
   paramRules?: Array<{ path: string; op: "set" | "delete"; value?: string | number | boolean | null }>;
   /** Where usage records are posted. No prompt or key is included. */
   otlpUrl?: string;
+  /** Context window in tokens, keyed by provider/model. */
+  contextWindows?: Record<string, number>;
 }
 
 /** How money is shown: USD as priced, or converted at the user's own rate. */

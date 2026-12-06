@@ -973,6 +973,15 @@ function mcpCard() {
     </div>`;
 }
 
+function contextCard() {
+  const lines = Object.entries(state.settings?.contextWindows ?? {}).map(([model, tokens]) => model + " " + tokens).join("\n");
+  return `<div class="section-head"><h2>上下文窗口</h2><span class="aside">一行一个：来源/模型，空格，token 数。有输入 token 时，会话说明会显示大约用了百分之多少。留空表示清除</span></div>
+    <form class="card form" data-context-form style="padding:16px 18px">
+      <textarea name="windows" rows="4" placeholder="relay/coder 128000">${esc(lines)}</textarea>
+      <div class="controls"><button class="btn secondary" type="submit">保存上下文窗口</button></div>
+    </form>`;
+}
+
 function paramCard() {
   const lines = (state.settings?.paramRules ?? []).map(rule => rule.op === "delete" ? `delete ${rule.path}` : `set ${rule.path} ${rule.value}`).join("\n");
   return `<div class="section-head"><h2>参数改写</h2><span class="aside">发出到外接来源之前改请求正文。一行一条：delete 字段，或 set 字段 值。不能改鉴权字段。原样转发的原生请求不动</span></div>
@@ -1009,6 +1018,7 @@ function renderProviders() {
     ${thinkCard()}
     ${mcpCard()}
     ${paramCard()}
+    ${contextCard()}
     ${maskCard()}
     ${clientCard()}
     ${otlpCard()}
@@ -1059,7 +1069,7 @@ function explain(e) {
   if (e.dropped?.length) parts.push(`去掉了${e.dropped.map(d => TOOL_NAMES[d] ?? d.replace(/^tool:/, "")).join("、")}（Chat 协议里没有对应的工具）`);
   if (e.note) parts.push(e.note);
   if (e.inputTokens != null || e.outputTokens != null) {
-    parts.push(`输入 ${thousands(e.inputTokens)} / 输出 ${thousands(e.outputTokens)} tokens${e.cachedTokens ? `，其中 ${thousands(e.cachedTokens)} 命中缓存` : ""}`);
+    parts.push(`输入 ${thousands(e.inputTokens)} / 输出 ${thousands(e.outputTokens)} tokens${e.cachedTokens ? `，其中 ${thousands(e.cachedTokens)} 命中缓存` : ""}${e.contextPercent != null ? `，上下文大约用了 ${e.contextPercent}%` : ""}`);
   }
   const ok = e.status < 400;
   return {
@@ -2251,6 +2261,21 @@ document.addEventListener("submit", async e => {
   if (otlpForm) {
     e.preventDefault();
     try { await call("PUT", "/api/settings", { otlpUrl: String(new FormData(otlpForm).get("url") ?? "") }); toast("已保存用量导出地址"); }
+    catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
+  const contextForm = e.target.closest?.("form[data-context-form]");
+  if (contextForm) {
+    e.preventDefault();
+    const contextWindows = {};
+    for (const line of String(new FormData(contextForm).get("windows") ?? "").split(/\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      const parts = trimmed.split(/\s+/);
+      contextWindows[parts[0]] = Number(parts[1]);
+    }
+    try { await call("PUT", "/api/settings", { contextWindows }); toast("已保存上下文窗口"); }
     catch (error) { toast(error.message); }
     await refresh(true);
     return;
