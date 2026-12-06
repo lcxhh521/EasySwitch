@@ -6,7 +6,7 @@ import vm from "node:vm";
 test("session rows show recorded context and cache share", () => {
   const context = vm.createContext({ URLSearchParams, fetch() { return Promise.resolve(); }, setInterval() {}, location: { search: "", hash: "" }, window: { addEventListener() {} }, document: { querySelector() { return null; }, addEventListener() {} } });
   vm.runInContext(readFileSync(new URL("../../web/app.js", import.meta.url), "utf8"), context);
-  context.__usageTest.state = { port: 1, providers: [], bindings: {}, log: [], display: { currency: "USD" }, sessionDetails: [{ pid: 10, harness: "codex", model: "demo", startedAt: "2026-11-30T01:00:00.000Z", recordedCostUsd: 0.5, recordedModels: [{ model: "relay/demo", calls: 2, errors: 1, unmetered: 1, retries: 1, subscription: 1, unpriced: 1, dropped: 1, costUsd: 0.5, durationMs: 300, inputTokens: 100, outputTokens: 20, cachedTokens: 25, lastAt: "2026-11-30T01:02:00.000Z" }] }] };
+  context.__usageTest.state = { port: 1, providers: [], bindings: {}, log: [], display: { currency: "USD" }, sessionDetails: [{ pid: 10, harness: "codex", model: "demo", startedAt: "2026-11-30T01:00:00.000Z", recordedCostUsd: 0.5, recordedModels: [{ model: "relay/demo", calls: 2, errors: 1, unmetered: 1, retries: 1, subscription: 1, unpriced: 1, dropped: 1, translated: 1, passthrough: 1, costUsd: 0.5, durationMs: 300, inputTokens: 100, outputTokens: 20, cachedTokens: 25, lastAt: "2026-11-30T01:02:00.000Z" }] }] };
   const html = context.renderSessions();
   assert.match(html, /已记录上下文 100/);
   assert.match(html, /平均已记录上下文 50/);
@@ -27,4 +27,5 @@ test("session rows show recorded context and cache share", () => {
   assert.match(html, /重试 1 次 · 重试占比 50%/);
   assert.match(html, /套餐内 1 次 · 套餐内占比 50% · 没有价格 1 次 · 没有价格占比 50%/);
   assert.match(html, /有丢弃 1 次 · 有丢弃占比 50%/);
+  assert.match(html, /翻译 1 次 · 翻译占比 50% · 原样 1 次 · 原样占比 50%/);
 });
