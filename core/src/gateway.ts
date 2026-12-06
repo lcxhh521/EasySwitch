@@ -3,6 +3,7 @@ import { keyLogFields, withKey } from "./keypool.ts";
 import { sessionFromHeaders } from "./session-id.ts";
 import { augmentedPreface, withChatInstruction, withResponsesInstruction } from "./instructions.ts";
 import { clientModelOf, relayMapped } from "./model-map.ts";
+import { ThinkFilter, finishVisibleChunk, prepareVisibleDelta, thinkModeOf } from "./think.ts";
 import { outboundProxy } from "./proxy-fetch.ts";
 import { applyEffort, quirksFor, reasoningMemory, shapeChat, upstreamModelId, type Quirks } from "./quirks.ts";
 import { agentOf } from "./gateway-chat.ts";
@@ -149,6 +150,7 @@ export async function handleResponses(req: IncomingMessage, res: ServerResponse,
 
   res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
   const stream = new ResponsesStream(replyAs ?? model, customTools, chunk => res.write(chunk), namespaced);
+  const think = new ThinkFilter(thinkModeOf(deps.store.settings().think));
   stream.start();
   try {
     for await (const data of sseData(upstream.body)) {
@@ -165,8 +167,11 @@ export async function handleResponses(req: IncomingMessage, res: ServerResponse,
         finish(200, "upstream error mid-stream");
         return;
       }
+      prepareVisibleDelta(think, json);
       stream.chunk(json);
     }
+    const tail = finishVisibleChunk(think);
+    if (tail) stream.chunk(tail);
     stream.finish();
     reasoningMemory.remember(stream.turn.callIds, stream.turn.reasoning);
     const usage = stream.usageSummary;

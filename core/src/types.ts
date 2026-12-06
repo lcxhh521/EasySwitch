@@ -195,6 +195,8 @@ export interface Settings {
   mask?: MaskRule[];
   /** Client-facing model names sent on as another catalog model. */
   modelMap?: Array<{ from: string; to: string }>;
+  /** How translated replies present thinking. Absent means leave the reply unchanged. */
+  think?: "keep" | "strip" | "show";
 }
 
 /** How money is shown: USD as priced, or converted at the user's own rate. */

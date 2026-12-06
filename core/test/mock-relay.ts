@@ -40,6 +40,7 @@ function decide(body: Json): Reply {
   const listAgents = tools.find(t => typeof t === "string" && /list_agents$/.test(t));
   if (listAgents && last?.role === "user" && /list the agents/i.test(user)) return { toolCall: { name: listAgents as string, arguments: "{}" } };
   if (/pong/.test(user) && !tools.length) return { text: "pong" };
+  if (/think-tag/.test(user)) return { text: "Before <think>secret</think> after" };
   if (/Count from 1 to 5/.test(user)) return { text: "1 2 3 4 5" };
   if (tools.includes("exec_command") && last?.role === "user") {
     return { toolCall: { name: "exec_command", arguments: JSON.stringify({ cmd: `echo ${SHELL_MARKER}` }) } };

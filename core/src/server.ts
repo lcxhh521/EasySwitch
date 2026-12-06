@@ -630,9 +630,10 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
     if (path === "/api/settings") {
       if (method === "GET") { json(res, 200, store.settings()); return; }
       if (method === "PUT") {
-        const patch: { agentCalls?: boolean; claudeNative?: boolean; mask?: Array<{ id: string; find: string; block?: boolean; redact?: boolean }> } = {};
+        const patch: { agentCalls?: boolean; claudeNative?: boolean; mask?: Array<{ id: string; find: string; block?: boolean; redact?: boolean }>; think?: "keep" | "strip" | "show" } = {};
         if (typeof body.agentCalls === "boolean") patch.agentCalls = body.agentCalls;
         if (typeof body.claudeNative === "boolean") patch.claudeNative = body.claudeNative;
+        if (body.think === "keep" || body.think === "strip" || body.think === "show") patch.think = body.think;
         if (body.mask !== undefined) {
           if (!Array.isArray(body.mask)) { json(res, 400, { error: "脱敏规则需要是列表" }); return; }
           const mask: Array<{ id: string; find: string; block?: boolean; redact?: boolean }> = [];

@@ -9,6 +9,7 @@ import { keyLogFields, withKey } from "./keypool.ts";
 import { sessionFromHeaders } from "./session-id.ts";
 import { augmentedPreface, withMessagesInstruction } from "./instructions.ts";
 import { clientModelOf, relayMapped } from "./model-map.ts";
+import { ThinkFilter, applyThinkMessage, finishVisibleChunk, prepareVisibleDelta, thinkModeOf } from "./think.ts";
 import { outboundProxy, proxyFetch } from "./proxy-fetch.ts";
 import { maskBlockedResponse, maskText, restoreResponse } from "./mask.ts";
 import { quirksFor, reasoningDelta, reasoningMemory, shapeChat, upstreamModelId } from "./quirks.ts";
@@ -152,6 +153,7 @@ export async function handleMessages(req: IncomingMessage, res: ServerResponse, 
       (Array.isArray(upstreamMessage.tool_calls) ? upstreamMessage.tool_calls as Json[] : []).map(c => String(c.id)),
       reasoningDelta(upstreamMessage),
     );
+    applyThinkMessage(upstreamMessage, thinkModeOf(deps.store.settings().think));
     const message = chatToMessage(json, replyAs ?? model);
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify(message));
@@ -166,6 +168,7 @@ export async function handleMessages(req: IncomingMessage, res: ServerResponse, 
 
   res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
   const stream = new AnthropicStream(replyAs ?? model, chunk => res.write(chunk));
+  const think = new ThinkFilter(thinkModeOf(deps.store.settings().think));
   stream.start();
   try {
     for await (const data of sseData(upstream.body)) {
@@ -178,8 +181,11 @@ export async function handleMessages(req: IncomingMessage, res: ServerResponse, 
         finish(200, "upstream error mid-stream");
         return;
       }
+      prepareVisibleDelta(think, json);
       stream.chunk(json);
     }
+    const tail = finishVisibleChunk(think);
+    if (tail) stream.chunk(tail);
     stream.finishStream();
     reasoningMemory.remember(stream.turn.callIds, stream.turn.reasoning);
     const usage = stream.usageSummary;

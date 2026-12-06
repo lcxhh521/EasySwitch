@@ -860,6 +860,13 @@ function modelMapCard() {
     </form>`;
 }
 
+function thinkCard() {
+  const current = state.settings?.think ?? "keep";
+  const option = (value, label) => `<option value="${value}" ${current === value ? "selected" : ""}>${label}</option>`;
+  return `<div class="section-head"><h2>思考标签</h2><span class="aside">只处理 Chat 回复和经过协议转换的回复。原样转发的原生回复不动</span></div>
+    <div class="card" style="padding:16px 18px"><label class="hint">回复里的思考 <select data-think>${option("keep", "保持原样")}${option("strip", "去掉思考标签")}${option("show", "把思考放进回复")}</select></label></div>`;
+}
+
 function maskCard() {
   const lines = (state.settings?.mask ?? []).map(rule => (rule.block ? "!" : rule.redact ? "*" : "") + rule.find).join("\n");
   return `<div class="section-head"><h2>脱敏</h2><span class="aside">请求离开发送前替换这些原文，成功的回复再还原。失败记录里仍是替换后的文本。行首加 ! 拦住不发出。行首加 * 换成 ***，回复里也不还原。</span></div>
@@ -882,6 +889,7 @@ function renderProviders() {
     ${instructionCard()}
     ${skillCard()}
     ${modelMapCard()}
+    ${thinkCard()}
     ${maskCard()}
     ${backupCard()}`;
 }
@@ -1641,6 +1649,15 @@ function syncTaskForm() {
 }
 document.addEventListener("input", e => { if (e.target.closest?.("form[data-task-form]")) syncTaskForm(); });
 document.addEventListener("change", async e => {
+  const think = e.target.closest?.("[data-think]");
+  if (think) {
+    try {
+      await call("PUT", "/api/settings", { think: think.value });
+      toast(think.value === "strip" ? "回复里不再显示思考标签" : think.value === "show" ? "思考内容会放进回复" : "思考标签保持原样");
+    } catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
   const skill = e.target.closest?.("[data-skill]");
   if (skill) {
     const agent = skill.dataset.skill;

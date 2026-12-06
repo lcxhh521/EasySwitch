@@ -8,6 +8,7 @@ import { keyLogFields, withKey } from "./keypool.ts";
 import { sessionFromHeaders } from "./session-id.ts";
 import { augmentedPreface, withChatInstruction } from "./instructions.ts";
 import { clientModelOf } from "./model-map.ts";
+import { ThinkFilter, applyThinkMessage, finishVisibleChunk, prepareVisibleDelta, thinkModeOf } from "./think.ts";
 import { outboundProxy } from "./proxy-fetch.ts";
 import { quirksFor, reasoningDelta, reasoningMemory, shapeChat } from "./quirks.ts";
 import type { GatewayLogEntry } from "./types.ts";
@@ -105,6 +106,7 @@ export async function handleGemini(req: IncomingMessage, res: ServerResponse, ma
     }
     const message = ((json.choices as Json[] | undefined)?.[0]?.message ?? {}) as Json;
     reasoningMemory.remember((Array.isArray(message.tool_calls) ? (message.tool_calls as Json[]) : []).map(c => String(c.id)), reasoningDelta(message));
+    applyThinkMessage(message, thinkModeOf(deps.store.settings().think));
     const out = chatToGemini(json, replyAs ?? model);
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify(out));
@@ -115,6 +117,7 @@ export async function handleGemini(req: IncomingMessage, res: ServerResponse, ma
 
   res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
   const out = new GeminiStream(replyAs ?? model, chunk => res.write(chunk));
+  const think = new ThinkFilter(thinkModeOf(deps.store.settings().think));
   try {
     for await (const data of sseData(upstream.body)) {
       if (data === "[DONE]") break;
@@ -125,8 +128,11 @@ export async function handleGemini(req: IncomingMessage, res: ServerResponse, ma
         res.end();
         return;
       }
+      prepareVisibleDelta(think, json);
       out.chunk(json);
     }
+    const tail = finishVisibleChunk(think);
+    if (tail) out.chunk(tail);
     out.end();
     reasoningMemory.remember(out.callIds, out.reasoning);
     const usage = out.usageSummary;

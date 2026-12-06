@@ -4,6 +4,7 @@ import { keyLogFields, withKey } from "./keypool.ts";
 import { sessionFromHeaders } from "./session-id.ts";
 import { augmentedPreface, withChatInstruction } from "./instructions.ts";
 import { clientModelOf, restoreModel } from "./model-map.ts";
+import { ThinkFilter, applyThinkMessage, finishVisibleChunk, prepareVisibleDelta, thinkModeOf } from "./think.ts";
 import { outboundProxy } from "./proxy-fetch.ts";
 import { quirksFor, reasoningDelta, reasoningMemory, shapeChat } from "./quirks.ts";
 import { applyThinking } from "./gateway.ts";
@@ -76,6 +77,7 @@ export async function handleChatCompletions(req: IncomingMessage, res: ServerRes
   }
   const exposed = String(body.model ?? "");
   const replyAs = clientModelOf(req);
+  const think = new ThinkFilter(thinkModeOf(deps.store.settings().think));
   const resolved = resolveModel(deps.store, exposed);
   if (!resolved) {
     sendJson(res, 404, openaiError(`EasySwitch has no provider for model "${exposed}". Expected "<provider>/<model>".`, "not_found_error", "model_not_found"));
@@ -136,6 +138,7 @@ export async function handleChatCompletions(req: IncomingMessage, res: ServerRes
     tap.reasoning = reasoningDelta(message);
     tap.callIds = (Array.isArray(message.tool_calls) ? message.tool_calls as Json[] : []).map(c => String(c.id));
     tap.usage = readUsage(json.usage);
+    applyThinkMessage(message, think.mode);
     if (replyAs) restoreModel(json, replyAs);
     sendJson(res, 200, json);
     done();
@@ -143,21 +146,29 @@ export async function handleChatCompletions(req: IncomingMessage, res: ServerRes
   }
 
   res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
-  if (replyAs) {
+  if (replyAs || think.mode !== "keep") {
     try {
       for await (const data of sseData(upstream.body)) {
-        if (data === "[DONE]") { res.write("data: [DONE]\n\n"); break; }
+        if (data === "[DONE]") {
+          const tail = finishVisibleChunk(think);
+          if (tail) res.write(`data: ${JSON.stringify(tail)}\n\n`);
+          res.write("data: [DONE]\n\n");
+          break;
+        }
         let json: Json;
         try { json = JSON.parse(data) as Json; } catch { res.write(`data: ${data}\n\n`); continue; }
-        restoreModel(json, replyAs);
+        if (replyAs) restoreModel(json, replyAs);
         if (json.usage) tap.usage = readUsage(json.usage) ?? tap.usage;
         const delta = ((json.choices as Json[] | undefined)?.[0]?.delta ?? {}) as Json;
         tap.reasoning += reasoningDelta(delta);
         for (const call of Array.isArray(delta.tool_calls) ? delta.tool_calls as Json[] : []) {
           if (typeof call.id === "string" && !tap.callIds.includes(call.id)) tap.callIds.push(call.id);
         }
+        prepareVisibleDelta(think, json);
         res.write(`data: ${JSON.stringify(json)}\n\n`);
       }
+      const tail = finishVisibleChunk(think);
+      if (tail) res.write(`data: ${JSON.stringify(tail)}\n\n`);
     } catch (error) {
       finish(200, `stream interrupted: ${String((error as Error).message ?? error)}`.slice(0, 120), keyLogFields({ keyId, keyNote }));
       res.end();
