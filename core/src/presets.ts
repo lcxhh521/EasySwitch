@@ -85,6 +85,7 @@ export const PRESETS: ProviderPreset[] = [
   p("国内官方", "siliconflow", "硅基流动", "https://api.siliconflow.cn/v1", { key: "https://cloud.siliconflow.cn/account/ak", note: "聚合平台：DeepSeek、Qwen、GLM 都有" }),
   p("国内官方", "modelscope", "魔搭", "https://api-inference.modelscope.cn/v1", { model: "Qwen/Qwen3.5-35B-A3B", key: "https://modelscope.cn/my/myaccesstoken", note: "魔搭 API-Inference。模型名用魔搭上的 Model Id，令牌在访问令牌页" }),
   p("国内官方", "xiaomi", "小米 MiMo", "https://api.xiaomimimo.com/v1", { anthropic: "https://api.xiaomimimo.com/anthropic", model: "mimo-v2.6-flash" }),
+  p("国内官方", "longcat", "LongCat", "https://api.longcat.chat/openai/v1", { anthropic: "https://api.longcat.chat/anthropic", model: "LongCat-2.5", key: "https://longcat.chat/platform", note: "官方接口，同时有 OpenAI 和 Anthropic 地址。Key 在 LongCat 开放平台创建" }),
 
   // 国际官方
   p("国际官方", "openai", "OpenAI", "https://api.openai.com/v1", { model: "gpt-5.5", key: "https://platform.openai.com/api-keys", note: "官方 API；原样转发 Responses 协议" }),

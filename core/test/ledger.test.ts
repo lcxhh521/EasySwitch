@@ -66,6 +66,14 @@ test("provider icons follow the host; only Ollama's port on localhost reads as O
   assert.equal(iconForBaseUrl("not a url"), "newapi-color");
 });
 
+test("LongCat uses its published OpenAI and Anthropic addresses", () => {
+  const preset = PRESETS.find(item => item.id === "longcat");
+  assert.equal(preset?.baseUrl, "https://api.longcat.chat/openai/v1");
+  assert.equal(preset?.anthropicBaseUrl, "https://api.longcat.chat/anthropic");
+  assert.equal(preset?.defaultModel, "LongCat-2.5");
+  assert.equal(preset?.icon.startsWith("letter:"), true);
+});
+
 test("every icon a preset names exists as a file, so no provider shows a broken or borrowed mark", () => {
   const dir = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "web", "icons");
   for (const preset of PRESETS) {
