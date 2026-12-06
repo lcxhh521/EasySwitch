@@ -773,14 +773,14 @@ function poolsCard() {
   const row = p => `
     <div class="row">
       <span class="ic lg" style="display:grid;place-items:center;background:var(--pill);border-radius:10px;width:34px;height:34px">▦</span>
-      <div class="grow"><div class="title">${esc(p.name)} <span class="hint">pool/${esc(p.id)}</span> <span class="chip">${p.strategy === "rotate" ? "轮流用" : p.strategy === "fastest" ? "按速度" : p.strategy === "usage" ? "按用量" : p.strategy === "week" ? "按本周" : p.strategy === "weight" ? "按权重" : "按顺序，前面的挂了再用后面的"}</span></div>
+      <div class="grow"><div class="title">${esc(p.name)} <span class="hint">pool/${esc(p.id)}</span> <span class="chip">${p.strategy === "rotate" ? "轮流用" : p.strategy === "fastest" ? "按速度" : p.strategy === "usage" ? "按用量" : p.strategy === "week" ? "按本周" : p.strategy === "pace" ? "按节奏" : p.strategy === "weight" ? "按权重" : "按顺序，前面的挂了再用后面的"}</span></div>
         <div class="sub">${p.members.map(m => esc(nameOf(m))).join(" → ")}${p.live.length < p.members.length ? " · <b>有来源已经不存在了</b>" : ""}</div></div>
       <button class="btn secondary" data-pool-edit="${esc(p.id)}">编辑</button>
       <button class="btn secondary" data-pool-del="${esc(p.id)}">${poolConfirmDel === p.id ? "再点一次删除" : "删除"}</button>
     </div>`;
   const options = state.providers.map(p => `
     <div class="field"><label>${esc(p.name)}</label>
-      <div class="controls">${modelsOf(p).map(m => `<label style="display:flex;gap:4px;align-items:center"><input type="checkbox" name="members" value="${esc(`${p.id}/${m}`)}" ${poolForm?.members.includes(`${p.id}/${m}`) ? "checked" : ""}>${esc(m)}<input type="number" name="w:${esc(`${p.id}/${m}`)}" value="${poolForm?.weights?.[`${p.id}/${m}`] ?? 1}" min="1" max="100" step="1" style="width:4.2em" title="权重"></label>`).join("") || `<span class="hint">还没有模型</span>`}</div></div>`).join("");
+      <div class="controls">${modelsOf(p).map(m => `<label style="display:flex;gap:4px;align-items:center"><input type="checkbox" name="members" value="${esc(`${p.id}/${m}`)}" ${poolForm?.members.includes(`${p.id}/${m}`) ? "checked" : ""}>${esc(m)}<input type="number" name="w:${esc(`${p.id}/${m}`)}" value="${poolForm?.weights?.[`${p.id}/${m}`] ?? 1}" min="1" max="100" step="1" style="width:4.2em" title="权重"><input type="number" name="p:${esc(`${p.id}/${m}`)}" value="${poolForm?.pace?.[`${p.id}/${m}`] ?? ""}" min="1" step="1" style="width:6.4em" title="本周 token 额度" placeholder="本周额度"></label>`).join("") || `<span class="hint">还没有模型</span>`}</div></div>`).join("");
   const poolOptions = (state.pools ?? []).filter(p => p.id !== poolForm?.id).map(p => `<label style="display:flex;gap:4px;align-items:center"><input type="checkbox" name="members" value="${esc(`pool/${p.id}`)}" ${poolForm?.members.includes(`pool/${p.id}`) ? "checked" : ""}>${esc(p.name)}</label>`).join("");
   const optionsWithPools = options + (poolOptions ? `<div class="field"><label>其他模型池</label><div class="controls">${poolOptions}</div></div>` : "");
   const form = poolForm ? `
@@ -789,7 +789,7 @@ function poolsCard() {
       <div class="field"><label>模型名通配（可选，只能有一个 *）</label><input type="text" name="pattern" value="${esc(poolForm.pattern ?? "")}" placeholder="比如 claude-*"></div>
       <div class="field"><label>通配来源（可选，写成 来源id/*）</label><input type="text" name="wild" value="${esc(poolForm.wild ?? "")}" placeholder="比如 relay/*"></div>
       <div class="field"><label>独占模型（可选，这些名字只进这个池）</label><input type="text" name="exclusive" value="${esc(poolForm.exclusive ?? "")}" placeholder="比如 claude-opus claude-opus-*"></div>
-      <div class="field"><label>怎么选</label><select name="strategy"><option value="order" ${poolForm.strategy === "order" ? "selected" : ""}>按顺序：先用勾在前面的，它挂了再用后面的</option><option value="rotate" ${poolForm.strategy === "rotate" ? "selected" : ""}>轮流：大家轮着来，分摊额度</option><option value="fastest" ${poolForm.strategy === "fastest" ? "selected" : ""}>按速度：最近成功更快的先用，还没成功过的排在后面</option><option value="usage" ${poolForm.strategy === "usage" ? "selected" : ""}>按用量：最近用得少的先用，还没用过的排在前面</option><option value="week" ${poolForm.strategy === "week" ? "selected" : ""}>按本周：这周记下的用量少的先用。重启后只记得这次运行</option><option value="weight" ${poolForm.strategy === "weight" ? "selected" : ""}>按权重：数字大的先用，不填按 1</option></select></div>
+      <div class="field"><label>怎么选</label><select name="strategy"><option value="order" ${poolForm.strategy === "order" ? "selected" : ""}>按顺序：先用勾在前面的，它挂了再用后面的</option><option value="rotate" ${poolForm.strategy === "rotate" ? "selected" : ""}>轮流：大家轮着来，分摊额度</option><option value="fastest" ${poolForm.strategy === "fastest" ? "selected" : ""}>按速度：最近成功更快的先用，还没成功过的排在后面</option><option value="usage" ${poolForm.strategy === "usage" ? "selected" : ""}>按用量：最近用得少的先用，还没用过的排在前面</option><option value="week" ${poolForm.strategy === "week" ? "selected" : ""}>按本周：这周记下的用量少的先用。重启后只记得这次运行</option><option value="pace" ${poolForm.strategy === "pace" ? "selected" : ""}>按节奏：用你填的本周 token 额度，离下周一前每小时还剩更多的先用。这是 EasySwitch 记下的用量，不是厂商额度，重启后从零开始</option><option value="weight" ${poolForm.strategy === "weight" ? "selected" : ""}>按权重：数字大的先用，不填按 1</option></select></div>
       ${optionsWithPools}
       <div class="controls"><button class="btn" type="submit">保存</button><button class="btn secondary" type="button" data-pool-cancel>取消</button></div>
       ${poolForm.error ? `<p class="hint" style="color:var(--bad)">${esc(poolForm.error)}</p>` : ""}
@@ -2089,7 +2089,7 @@ document.addEventListener("click", async e => {
   if (t.closest("[data-pool-new]")) { poolForm = { name: "", strategy: "order", members: [] }; render(); return; }
   if (t.closest("[data-pool-cancel]")) { poolForm = null; render(); return; }
   const poolEdit = t.closest("[data-pool-edit]");
-  if (poolEdit) { const p = (state.pools ?? []).find(x => x.id === poolEdit.dataset.poolEdit); if (p) { poolForm = { id: p.id, name: p.name, strategy: p.strategy, pattern: p.pattern ?? "", exclusive: (p.exclusive ?? []).join(" "), wild: p.members.filter(m => m.endsWith("/*")).join(" "), members: [...p.members], weights: { ...(p.weights ?? {}) } }; render(); } return; }
+  if (poolEdit) { const p = (state.pools ?? []).find(x => x.id === poolEdit.dataset.poolEdit); if (p) { poolForm = { id: p.id, name: p.name, strategy: p.strategy, pattern: p.pattern ?? "", exclusive: (p.exclusive ?? []).join(" "), wild: p.members.filter(m => m.endsWith("/*")).join(" "), members: [...p.members], weights: { ...(p.weights ?? {}) }, pace: { ...(p.pace ?? {}) } }; render(); } return; }
   const poolMerge = t.closest("[data-pool-merge]");
   if (poolMerge) {
     const name = poolMerge.dataset.poolMerge;
@@ -2397,13 +2397,18 @@ document.addEventListener("submit", async e => {
       const raw = Number(f.get("w:" + member));
       if (Number.isFinite(raw) && raw > 0) weights[member] = raw;
     }
-    const body = { name: f.get("name"), strategy: f.get("strategy"), members, weights, pattern: String(f.get("pattern") ?? "").trim(), exclusive: String(f.get("exclusive") ?? "").trim() };
+    const pace = {};
+    for (const member of members) {
+      const raw = Number(f.get("p:" + member));
+      if (Number.isFinite(raw) && raw > 0) pace[member] = raw;
+    }
+    const body = { name: f.get("name"), strategy: f.get("strategy"), members, weights, pace, pattern: String(f.get("pattern") ?? "").trim(), exclusive: String(f.get("exclusive") ?? "").trim() };
     try {
       await call(poolForm?.id ? "PUT" : "POST", poolForm?.id ? `/api/pools/${poolForm.id}` : "/api/pools", body);
       poolForm = null;
       toast("模型池已保存");
     } catch (error) {
-      poolForm = { ...poolForm, name: body.name, strategy: body.strategy, pattern: body.pattern, exclusive: body.exclusive, wild: String(f.get("wild") ?? ""), members: body.members, weights: body.weights, error: error.message };
+      poolForm = { ...poolForm, name: body.name, strategy: body.strategy, pattern: body.pattern, exclusive: body.exclusive, wild: String(f.get("wild") ?? ""), members: body.members, weights: body.weights, pace: body.pace, error: error.message };
     }
     await refresh(true);
     return;

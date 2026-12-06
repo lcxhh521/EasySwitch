@@ -75,11 +75,13 @@ export interface Profile {
 export interface Pool {
   id: string;
   name: string;
-  strategy: "order" | "rotate" | "fastest" | "usage" | "week" | "weight";
+  strategy: "order" | "rotate" | "fastest" | "usage" | "week" | "weight" | "pace";
   /** `<provider>/<model>`, in the order they are tried under "order". */
   members: string[];
   /** Relative priority for the "weight" strategy. Missing members count as 1. */
   weights?: Record<string, number>;
+  /** Weekly token budget the user set for the "pace" strategy. This is not a provider quota. */
+  pace?: Record<string, number>;
   /** One-star model name pattern, such as claude-*. Empty means the pool is only addressed as pool/<id>. */
   pattern?: string;
   /** Model names this pool claims alone. Each item is exact or has one star, and beats other pools' patterns. */

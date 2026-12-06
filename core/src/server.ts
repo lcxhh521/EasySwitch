@@ -490,9 +490,9 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       json(res, 200, { pools: store.pools().map(p => ({ ...p, live: liveMembers(store, p), efforts: poolEfforts(store, p) })) });
       return;
     }
-    const poolBody = (): { name: string; strategy: "order" | "rotate" | "fastest" | "usage" | "week" | "weight"; members: string[]; weights: Record<string, number>; pattern: string; exclusive: string[] } | string => {
+    const poolBody = (): { name: string; strategy: "order" | "rotate" | "fastest" | "usage" | "week" | "weight" | "pace"; members: string[]; weights: Record<string, number>; pace: Record<string, number>; pattern: string; exclusive: string[] } | string => {
       const name = String(body.name ?? "").trim();
-      const strategy = body.strategy === "rotate" ? "rotate" : body.strategy === "fastest" ? "fastest" : body.strategy === "usage" ? "usage" : body.strategy === "week" ? "week" : body.strategy === "weight" ? "weight" : "order";
+      const strategy = body.strategy === "rotate" ? "rotate" : body.strategy === "fastest" ? "fastest" : body.strategy === "usage" ? "usage" : body.strategy === "week" ? "week" : body.strategy === "weight" ? "weight" : body.strategy === "pace" ? "pace" : "order";
       const have = new Set(store.catalog().filter(m => m.providerId !== "pool").map(m => `${m.providerId}/${m.model}`));
       const nested = new Set(store.pools().map(p => `pool/${p.id}`));
       const pattern = String(body.pattern ?? "").trim();
@@ -515,15 +515,23 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
           if (members.includes(member) && Number.isFinite(weight) && weight > 0) weights[member] = Math.min(100, Math.round(weight));
         }
       }
+      const pace: Record<string, number> = {};
+      const givenPace = body.pace;
+      if (givenPace && typeof givenPace === "object" && !Array.isArray(givenPace)) {
+        for (const [member, value] of Object.entries(givenPace as Record<string, unknown>)) {
+          const budget = Number(value);
+          if (members.includes(member) && Number.isFinite(budget) && budget > 0) pace[member] = Math.min(1e12, Math.round(budget));
+        }
+      }
       if (!name) return "给这个池取个名字";
       if (members.length < 2) return "一个池至少要有两个来源，才谈得上切换";
-      return { name, strategy, members, weights, pattern, exclusive };
+      return { name, strategy, members, weights, pace, pattern, exclusive };
     };
     if (path === "/api/pools" && method === "POST") {
       const made = poolBody();
       if (typeof made === "string") { json(res, 400, { error: made }); return; }
       const id = slugify(made.name, store.pools().map(p => p.id));
-      const pool = { id, ...made, members: made.members.filter(m => m !== `pool/${id}`), pattern: made.pattern || undefined, exclusive: made.exclusive.length ? made.exclusive : undefined, createdAt: new Date().toISOString() };
+      const pool = { id, ...made, members: made.members.filter(m => m !== `pool/${id}`), pattern: made.pattern || undefined, exclusive: made.exclusive.length ? made.exclusive : undefined, pace: Object.keys(made.pace).length ? made.pace : undefined, createdAt: new Date().toISOString() };
       if (pool.members.length < 2) { json(res, 400, { error: "一个池至少要有两个来源，才谈得上切换" }); return; }
       store.upsertPool(pool);
       json(res, 200, pool);
@@ -537,7 +545,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       if (method === "PUT") {
         const made = poolBody();
         if (typeof made === "string") { json(res, 400, { error: made }); return; }
-        const pool = { ...current, ...made, members: made.members.filter(m => m !== `pool/${current.id}`), pattern: made.pattern || undefined, exclusive: made.exclusive.length ? made.exclusive : undefined };
+        const pool = { ...current, ...made, members: made.members.filter(m => m !== `pool/${current.id}`), pattern: made.pattern || undefined, exclusive: made.exclusive.length ? made.exclusive : undefined, pace: Object.keys(made.pace).length ? made.pace : undefined };
         if (pool.members.length < 2) { json(res, 400, { error: "一个池至少要有两个来源，才谈得上切换" }); return; }
         store.upsertPool(pool);
         json(res, 200, pool);

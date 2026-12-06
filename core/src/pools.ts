@@ -17,6 +17,9 @@ import type { Pool } from "./types.ts";
  *   usage    the fewest recently recorded tokens go first; a member that has
  *            not answered yet stays ahead of the ones that have
  *   weight   the higher saved weight goes first; a member with no weight counts as 1
+ *   pace     the member with more of its own weekly token budget left per hour
+ *            until Monday goes first. The budget is set by the user. Recorded
+ *            tokens are EasySwitch's, not a provider quota, and restart from zero
  *
  * A session that already got a successful answer from one member tries that
  * member first on its next request, so a prompt cache can be reused. A member
@@ -66,6 +69,7 @@ function strategyReason(strategy: Pool["strategy"]): string {
     case "fastest": return "按速度，最近成功更快的先试";
     case "usage": return "按用量，最近用得少的先试";
     case "week": return "按本周记录，这周用得少的先试";
+    case "pace": return "按你设的本周额度，离下周一前每小时还剩更多的先试。这是 EasySwitch 记下的用量，不是厂商额度";
     case "weight": return "按权重，数字更大的先试";
     default: return "按顺序，先试排在前面的";
   }
@@ -142,6 +146,22 @@ export function poolChoice(store: Store, name: string, sessionId?: string, reque
     };
     members = [...members].sort((a, b) => weightOf(b) - weightOf(a));
   }
+  if (pool.strategy === "pace" && members.length > 1) {
+    const now = Date.now();
+    const rank = (member: string): [number, number] => {
+      const state = paceState(pool, member, now);
+      if (state === "unset") return [1, 0];
+      if (state === "empty") return [2, 0];
+      return [0, paceRemaining(pool, member, now) / hoursUntilMonday(new Date(now))];
+    };
+    members = [...members].sort((a, b) => {
+      const left = rank(a);
+      const right = rank(b);
+      if (left[0] !== right[0]) return left[0] - right[0];
+      if (left[0] === 0 && left[1] !== right[1]) return right[1] - left[1];
+      return 0;
+    });
+  }
   const preferred = members[0];
   let reason = strategyReason(pool.strategy);
   let pinned: string | undefined;
@@ -162,6 +182,7 @@ export function poolChoice(store: Store, name: string, sessionId?: string, reque
   } else if (preferred && ordered[0] && ordered[0] !== preferred && !(pinned && ordered[0] === pinned)) {
     reason = strategyReason(pool.strategy);
   }
+  if (pool.strategy === "pace" && ordered[0] && reason === strategyReason("pace")) reason = paceReason(pool, ordered[0]);
   const flat: string[] = [];
   for (const member of ordered) {
     const concrete = materialize(member, requested);
@@ -219,6 +240,34 @@ function tokensThisWeek(member: string, now = Date.now()): number {
   const samples = (weekUsage.get(member) ?? []).filter(sample => sample.at >= start);
   weekUsage.set(member, samples);
   return samples.reduce((sum, sample) => sum + sample.tokens, 0);
+}
+
+function hoursUntilMonday(now = new Date()): number {
+  const next = new Date(startOfThisWeek(now));
+  next.setDate(next.getDate() + 7);
+  return Math.max((next.getTime() - now.getTime()) / 3_600_000, 1 / 60);
+}
+
+function paceRemaining(pool: Pool, member: string, now = Date.now()): number {
+  const budget = pool.pace?.[member];
+  if (typeof budget !== "number" || !Number.isFinite(budget) || budget <= 0) return 0;
+  return Math.max(0, budget - tokensThisWeek(member, now));
+}
+
+function paceState(pool: Pool, member: string, now = Date.now()): "open" | "empty" | "unset" {
+  const budget = pool.pace?.[member];
+  if (typeof budget !== "number" || !Number.isFinite(budget) || budget <= 0) return "unset";
+  return paceRemaining(pool, member, now) > 0 ? "open" : "empty";
+}
+
+function paceReason(pool: Pool, member: string): string {
+  const state = paceState(pool, member);
+  if (state === "open") return strategyReason("pace");
+  if (state === "unset" && pool.members.some(item => paceState(pool, item) === "empty")) {
+    return "按你设的本周额度，填写了额度的来源这周都用完了，先试没填额度的";
+  }
+  if (state === "unset") return "按你设的本周额度，还没有来源填额度，先按原来的顺序";
+  return "按你设的本周额度，填写了额度的来源这周都用完了";
 }
 
 /** Remember which member answered this session, so the next request can reuse it. */
