@@ -74,6 +74,14 @@ test("LongCat uses its published OpenAI and Anthropic addresses", () => {
   assert.equal(preset?.icon.startsWith("letter:"), true);
 });
 
+test("GMI Cloud uses its published inference address", () => {
+  const preset = PRESETS.find(item => item.id === "gmi");
+  assert.equal(preset?.baseUrl, "https://api.gmi-serving.com/v1");
+  assert.equal(preset?.defaultModel, "deepseek-ai/DeepSeek-V4-Pro");
+  assert.equal(preset?.keyUrl, "https://console.gmicloud.ai/");
+  assert.equal(preset?.icon.startsWith("letter:"), true);
+});
+
 test("every icon a preset names exists as a file, so no provider shows a broken or borrowed mark", () => {
   const dir = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "web", "icons");
   for (const preset of PRESETS) {

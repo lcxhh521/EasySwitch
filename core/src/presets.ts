@@ -138,6 +138,7 @@ export const PRESETS: ProviderPreset[] = [
   p("推理平台", "nebius", "Nebius Token Factory", "https://api.tokenfactory.nebius.com/v1"),
   p("推理平台", "hyperbolic", "Hyperbolic", "https://api.hyperbolic.xyz/v1"),
   p("推理平台", "nvidia", "NVIDIA NIM", "https://integrate.api.nvidia.com/v1"),
+  p("推理平台", "gmi", "GMI Cloud", "https://api.gmi-serving.com/v1", { model: "deepseek-ai/DeepSeek-V4-Pro", key: "https://console.gmicloud.ai/", note: "官方 OpenAI 兼容接口，同一地址也提供 /v1/messages。模型以它列出的为准" }),
   p("推理平台", "baseten", "Baseten", "https://inference.baseten.co/v1"),
   p("推理平台", "scaleway", "Scaleway", "https://api.scaleway.ai/v1"),
   p("推理平台", "digitalocean", "DigitalOcean", "https://inference.do-ai.run/v1"),
