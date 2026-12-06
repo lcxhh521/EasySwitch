@@ -369,7 +369,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
         sessionDetails: (await sessionDetails()).map(session => {
           const rows = log.filter(entry => entry.sessionId === String(session.pid));
           const models = [...rows.reduce((map, entry) => {
-            const current = map.get(entry.model) ?? { calls: 0, errors: 0, unmetered: 0, costUsd: 0, inputTokens: 0, outputTokens: 0, cachedTokens: 0, lastAt: "" };
+            const current = map.get(entry.model) ?? { calls: 0, errors: 0, unmetered: 0, costUsd: 0, inputTokens: 0, outputTokens: 0, cachedTokens: 0, durationMs: 0, lastAt: "" };
             current.calls += 1;
             if (entry.status >= 400) current.errors += 1;
             if (entry.inputTokens === undefined && entry.outputTokens === undefined) current.unmetered += 1;
@@ -377,10 +377,11 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
             current.inputTokens += entry.inputTokens ?? 0;
             current.outputTokens += entry.outputTokens ?? 0;
             current.cachedTokens += entry.cachedTokens ?? 0;
+            current.durationMs += entry.ms;
             if (entry.at > current.lastAt) current.lastAt = entry.at;
             map.set(entry.model, current);
             return map;
-          }, new Map<string, { calls: number; errors: number; unmetered: number; costUsd: number; inputTokens: number; outputTokens: number; cachedTokens: number; lastAt: string }>()).entries()].map(([model, totals]) => ({ model, ...totals }));
+          }, new Map<string, { calls: number; errors: number; unmetered: number; costUsd: number; inputTokens: number; outputTokens: number; cachedTokens: number; durationMs: number; lastAt: string }>()).entries()].map(([model, totals]) => ({ model, ...totals }));
           return { ...session, recordedCostUsd: rows.reduce((sum, entry) => sum + (entry.costUsd ?? 0), 0), recordedModels: models };
         }),
         accounts: store.accounts().map(publicAccount),
