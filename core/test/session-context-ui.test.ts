@@ -6,9 +6,9 @@ import vm from "node:vm";
 test("session rows show recorded context and cache share", () => {
   const context = vm.createContext({ URLSearchParams, fetch() { return Promise.resolve(); }, setInterval() {}, location: { search: "", hash: "" }, window: { addEventListener() {} }, document: { querySelector() { return null; }, addEventListener() {} } });
   vm.runInContext(readFileSync(new URL("../../web/app.js", import.meta.url), "utf8"), context);
-  context.__usageTest.state = { port: 1, providers: [], bindings: {}, log: [], display: { currency: "USD" }, sessionDetails: [{ pid: 10, harness: "codex", model: "demo", recordedCostUsd: 0.5, recordedModels: [{ model: "relay/demo", calls: 2, costUsd: 0.5, inputTokens: 100, cachedTokens: 25 }] }] };
+  context.__usageTest.state = { port: 1, providers: [], bindings: {}, log: [], display: { currency: "USD" }, sessionDetails: [{ pid: 10, harness: "codex", model: "demo", recordedCostUsd: 0.5, recordedModels: [{ model: "relay/demo", calls: 2, costUsd: 0.5, inputTokens: 100, outputTokens: 20, cachedTokens: 25 }] }] };
   const html = context.renderSessions();
   assert.match(html, /已记录上下文 100/);
   assert.match(html, /缓存占比 25%/);
-  assert.match(html, /已记录上下文 100 · 缓存 25 · 缓存占比 25%/);
+  assert.match(html, /已记录上下文 100 · 输出 20 · 缓存 25 · 缓存占比 25%/);
 });
