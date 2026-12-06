@@ -134,6 +134,7 @@ export const AGENTS: AgentInfo[] = [
   A("prime-agent", "Prime Agent", "社区", "cli", "open", [], "letter:P", "只检测并打开，不写它的配置", { bins: ["prime-agent"] }),
   A("omo", "OmO", "社区", "cli", "open", [], "letter:O", "只检测并打开，不写它的配置", { bins: ["omo"] }),
   A("tuanjie-cowork", "Tuanjie Cowork", "团结", "desktop", "open", [], "letter:T", "只检测并打开，不写它的配置", { apps: ["Tuanjie Cowork"] }),
+  A("craft-agents", "Craft Agents", "社区", "desktop", "open", [], "letter:C", "只检测并打开，不写它的配置", { apps: ["Craft Agents"], bins: ["craft-agents"] }),
 ];
 
 export interface DetectedAgent extends AgentInfo {

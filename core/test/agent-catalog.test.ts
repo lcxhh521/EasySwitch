@@ -59,6 +59,7 @@ test("closed clients are detected without claiming a config override", () => {
     "prime-agent": { bins: ["prime-agent"] },
     omo: { bins: ["omo"] },
     "tuanjie-cowork": { apps: ["Tuanjie Cowork"] },
+    "craft-agents": { bins: ["craft-agents"], apps: ["Craft Agents"] },
   };
   for (const [id, expect] of Object.entries(found)) {
     const agent = AGENTS.find(item => item.id === id);
