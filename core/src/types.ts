@@ -221,6 +221,8 @@ export interface SessionInfo {
   harness: Harness;
   model?: string;
   startedAt?: string;
+  /** Short id shared with the gateway log. Not a token. */
+  sessionId?: string;
   recordedCostUsd?: number;
 }
 

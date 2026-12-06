@@ -6,6 +6,7 @@ import type { GatewayLogEntry } from "./types.ts";
 import { fromClaudeModelId } from "./catalog.ts";
 import { createHash } from "node:crypto";
 import { keyLogFields, withKey } from "./keypool.ts";
+import { sessionFromHeaders } from "./session-id.ts";
 import { quirksFor, reasoningDelta, reasoningMemory, shapeChat, upstreamModelId } from "./quirks.ts";
 import { applyThinking, resolveModel } from "./gateway.ts";
 import { sendChat } from "./upstream-chat.ts";
@@ -62,6 +63,7 @@ export async function handleMessages(req: IncomingMessage, res: ServerResponse, 
   const finish = (status: number, note?: string, extra: Partial<GatewayLogEntry> = {}) =>
     deps.log({
       at: new Date().toISOString(), model: exposed, providerId: provider.id, route, harness: agentOf(req.headers.authorization, "claude"),
+      sessionId: sessionFromHeaders(req.headers),
       status, ms: Math.round(performance.now() - started), ...(note ? { note } : {}), ...extra,
     });
   const abort = new AbortController();

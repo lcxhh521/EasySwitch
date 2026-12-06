@@ -368,7 +368,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
         modelEfforts: Object.fromEntries(store.catalog().map(m => [`${m.providerId}/${m.model}`, m.efforts])),
         sessions: await augmentedSessions(),
         sessionDetails: (await sessionDetails()).map(session => {
-          const rows = log.filter(entry => entry.sessionId === String(session.pid));
+          const rows = log.filter(entry => entry.sessionId !== undefined && (entry.sessionId === session.sessionId || entry.sessionId === String(session.pid)));
           const models = [...rows.reduce((map, entry) => {
             const current = map.get(entry.model) ?? { calls: 0, errors: 0, unmetered: 0, retries: 0, subscription: 0, unpriced: 0, dropped: 0, translated: 0, passthrough: 0, providers: new Set<string>(), statuses: new Set<number>(), costUsd: 0, inputTokens: 0, outputTokens: 0, cachedTokens: 0, durationMs: 0, lastAt: "" };
             current.calls += 1;

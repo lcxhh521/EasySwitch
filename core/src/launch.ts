@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { claudeModelId, fromClaudeModelId } from "./catalog.ts";
+import { sessionIdFromText } from "./session-id.ts";
 import type { SessionInfo } from "./types.ts";
 
 const run = promisify(execFile);
@@ -181,10 +182,12 @@ export async function sessionDetails(): Promise<SessionInfo[]> {
         ? /\s-m\s+(\S+)/.exec(command)?.[1]
         : (id => id && (fromClaudeModelId(id) ?? id))(/"ANTHROPIC_MODEL":"([^"]+)"/.exec(command)?.[1]);
       const startedAt = new Date(started);
+      const launchId = sessionIdFromText(command);
       out.push({
         pid: Number(pid), harness,
         ...(model ? { model } : {}),
         ...(Number.isNaN(startedAt.getTime()) ? {} : { startedAt: startedAt.toISOString() }),
+        ...(launchId ? { sessionId: launchId } : {}),
       });
     }
     return out;

@@ -1,5 +1,6 @@
 import { anthropicModelList, catalogModels } from "./catalog.ts";
 import { keyLogFields, withKey } from "./keypool.ts";
+import { sessionFromHeaders } from "./session-id.ts";
 import { applyEffort, quirksFor, reasoningMemory, shapeChat, upstreamModelId, type Quirks } from "./quirks.ts";
 import { agentOf } from "./gateway-chat.ts";
 import { modelEfforts } from "./model-efforts.ts";
@@ -84,6 +85,7 @@ export async function handleResponses(req: IncomingMessage, res: ServerResponse,
   const finish = (status: number, note?: string, extra: Partial<GatewayLogEntry> = {}) =>
     deps.log({
       at: new Date().toISOString(), model: exposed, providerId: provider.id, route: provider.route, harness: agentOf(req.headers.authorization, "codex"),
+      sessionId: sessionFromHeaders(req.headers),
       status, ms: Math.round(performance.now() - started), ...(note ? { note } : {}), ...extra,
     });
 

@@ -5,6 +5,7 @@ import { sendChat } from "./upstream-chat.ts";
 import { applyThinking, resolveModel, type GatewayDeps } from "./gateway.ts";
 import { chatToGemini, GeminiStream, geminiToChat } from "./gemini.ts";
 import { keyLogFields, withKey } from "./keypool.ts";
+import { sessionFromHeaders } from "./session-id.ts";
 import { quirksFor, reasoningDelta, reasoningMemory, shapeChat } from "./quirks.ts";
 import type { GatewayLogEntry } from "./types.ts";
 import { describeFailure, endpointUrl, sseData, upstreamHeaders } from "./upstream.ts";
@@ -67,7 +68,7 @@ export async function handleGemini(req: IncomingMessage, res: ServerResponse, ma
   const harness = agentFromAuth(req.headers.authorization ?? req.headers["x-goog-api-key"]);
   const stream = method === "streamGenerateContent";
   const finish = (status: number, note?: string, extra: Partial<GatewayLogEntry> = {}) =>
-    deps.log({ at: new Date().toISOString(), model: exposed, providerId: provider.id, route: "chat-translate", harness, status, ms: Math.round(performance.now() - started), ...(note ? { note } : {}), ...extra });
+    deps.log({ at: new Date().toISOString(), model: exposed, providerId: provider.id, route: "chat-translate", harness, sessionId: sessionFromHeaders(req.headers), status, ms: Math.round(performance.now() - started), ...(note ? { note } : {}), ...extra });
 
   const { chat, dropped } = geminiToChat(body, model, { stream, streamUsage: provider.streamUsage });
   const quirks = quirksFor(provider.baseUrl, model);

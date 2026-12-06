@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { keyLogFields, withKey } from "./keypool.ts";
+import { sessionFromHeaders } from "./session-id.ts";
 import { quirksFor, reasoningDelta, reasoningMemory, shapeChat } from "./quirks.ts";
 import { applyThinking } from "./gateway.ts";
 import type { ChatRequest } from "./translate.ts";
@@ -81,6 +82,7 @@ export async function handleChatCompletions(req: IncomingMessage, res: ServerRes
   const finish = (status: number, note?: string, extra: Partial<GatewayLogEntry> = {}) =>
     deps.log({
       at: new Date().toISOString(), model: exposed, providerId: provider.id, route: "chat-translate", harness,
+      sessionId: sessionFromHeaders(req.headers),
       status, ms: Math.round(performance.now() - started), ...(note ? { note } : {}), ...extra,
     });
 
