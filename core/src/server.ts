@@ -32,6 +32,7 @@ import { normalizeProxy } from "./proxy-fetch.ts";
 import { decryptBackup, encryptBackup, type BackupFile } from "./backup.ts";
 import { mappedModel, rememberClientModel, type ModelMap } from "./model-map.ts";
 import { normalizeParamRule, type ParamRule } from "./param-rules.ts";
+import { exportOtlp, otlpUrlAllowed } from "./otlp.ts";
 import { mcpForAgent, normalizeMcp } from "./mcp-library.ts";
 import type { SavedMcp } from "./types.ts";
 import { instructionText, withChatInstruction, withMessagesInstruction, withResponsesInstruction } from "./instructions.ts";
@@ -144,6 +145,8 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       if (entry.sessionId) rememberSessionMember(entry.pool, entry.sessionId, entry.model);
     }
     ledger?.append(entry);
+    const otlp = store.settings().otlpUrl;
+    if (otlp) void exportOtlp(otlp, entry);
     console.log(`[gateway] ${entry.status} ${entry.route} ${entry.model} ${entry.ms}ms${entry.note ? ` (${entry.note})` : ""}`);
   };
   /** The executable for an agent: the two built-ins have their own finders, the rest come from detection. */
@@ -635,7 +638,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
     if (path === "/api/settings") {
       if (method === "GET") { json(res, 200, store.settings()); return; }
       if (method === "PUT") {
-        const patch: { agentCalls?: boolean; claudeNative?: boolean; mask?: Array<{ id: string; find: string; block?: boolean; redact?: boolean }>; think?: "keep" | "strip" | "show"; paramRules?: ParamRule[] } = {};
+        const patch: { agentCalls?: boolean; claudeNative?: boolean; mask?: Array<{ id: string; find: string; block?: boolean; redact?: boolean }>; think?: "keep" | "strip" | "show"; paramRules?: ParamRule[]; otlpUrl?: string } = {};
         if (typeof body.agentCalls === "boolean") patch.agentCalls = body.agentCalls;
         if (typeof body.claudeNative === "boolean") patch.claudeNative = body.claudeNative;
         if (body.think === "keep" || body.think === "strip" || body.think === "show") patch.think = body.think;
@@ -664,6 +667,11 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
             if (paramRules.length > 20) { json(res, 400, { error: "最多 20 条参数规则" }); return; }
           }
           patch.paramRules = paramRules;
+        }
+        if (body.otlpUrl !== undefined) {
+          const url = String(body.otlpUrl ?? "").trim();
+          if (url && !otlpUrlAllowed(url)) { json(res, 400, { error: "导出地址需要是不带账号的 http 或 https" }); return; }
+          patch.otlpUrl = url;
         }
         json(res, 200, store.setSettings(patch));
         return;

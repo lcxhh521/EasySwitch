@@ -803,6 +803,15 @@ function poolsCard() {
     </div>`;
 }
 
+function otlpCard() {
+  const url = state.settings?.otlpUrl ?? "";
+  return `<div class="section-head"><h2>用量导出</h2><span class="aside">每次调用结束后把模型、状态和 token 发到这个地址。不发送提示词、密钥和工具名</span></div>
+    <form class="card form" data-otlp-form style="padding:16px 18px">
+      <div class="field"><label>OTLP 地址，留空表示关闭</label><input type="text" name="url" value="${esc(url)}" placeholder="http://127.0.0.1:4318/v1/logs"></div>
+      <div class="controls"><button class="btn secondary" type="submit">保存导出地址</button></div>
+    </form>`;
+}
+
 function backupCard() {
   return `<div class="section-head"><h2>备份</h2><span class="aside">加密下载当前设置。钥匙串里的 Key 不在备份里。恢复会覆盖这台电脑上的设置。</span></div>
     <form class="card form" data-backup-form style="padding:16px 18px">
@@ -949,6 +958,7 @@ function renderProviders() {
     ${mcpCard()}
     ${paramCard()}
     ${maskCard()}
+    ${otlpCard()}
     ${backupCard()}`;
 }
 
@@ -2140,6 +2150,14 @@ document.addEventListener("input", e => {
   }
 });
 document.addEventListener("submit", async e => {
+  const otlpForm = e.target.closest?.("form[data-otlp-form]");
+  if (otlpForm) {
+    e.preventDefault();
+    try { await call("PUT", "/api/settings", { otlpUrl: String(new FormData(otlpForm).get("url") ?? "") }); toast("已保存用量导出地址"); }
+    catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
   const paramForm = e.target.closest?.("form[data-param-form]");
   if (paramForm) {
     e.preventDefault();
