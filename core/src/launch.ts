@@ -6,6 +6,8 @@ import { promisify } from "node:util";
 import { claudeModelId, fromClaudeModelId } from "./catalog.ts";
 import { sessionIdFromText } from "./session-id.ts";
 import type { SessionInfo } from "./types.ts";
+import type { SavedMcp } from "./types.ts";
+import { claudeServerEntry, codexServerValue } from "./mcp-library.ts";
 
 const run = promisify(execFile);
 
@@ -41,7 +43,7 @@ function codexMcpValue(mcp: McpAttach): string {
   return `{url=${JSON.stringify(mcp.url)},http_headers={${headers}},default_tools_approval_mode="approve"}`;
 }
 
-export function codexArgs(port: number, exposedModel: string, catalogPath?: string, mcp?: McpAttach): string[] {
+export function codexArgs(port: number, exposedModel: string, catalogPath?: string, mcp?: McpAttach, extra: readonly SavedMcp[] = []): string[] {
   return [
     "-c", 'model_provider="easyswitch"',
     "-c", `${SESSION_MARKER}={name="EasySwitch",base_url="http://127.0.0.1:${port}/v1",wire_api="responses"}`,
@@ -49,6 +51,7 @@ export function codexArgs(port: number, exposedModel: string, catalogPath?: stri
     ...(catalogPath ? ["-c", `model_catalog_json=${JSON.stringify(catalogPath)}`] : []),
     // The other agents, reachable as MCP tools — for this launch only.
     ...(mcp ? ["-c", `mcp_servers.easyswitch=${codexMcpValue(mcp)}`] : []),
+    ...extra.flatMap(server => ["-c", `mcp_servers.${server.id}=${codexServerValue(server)}`]),
     "-m", exposedModel,
   ];
 }
@@ -132,10 +135,13 @@ export function claudeCapabilities(models: ReadonlyArray<{ providerId: string; m
  * so an `env` block a provider switcher left there cannot redirect this session,
  * and nothing is written to disk.
  */
-export function claudeArgs(env: Record<string, string>, mcp?: McpAttach): string[] {
+export function claudeArgs(env: Record<string, string>, mcp?: McpAttach, extra: readonly SavedMcp[] = []): string[] {
+  const mcpServers: Record<string, unknown> = {};
+  if (mcp) mcpServers.easyswitch = { type: "http", url: mcp.url, headers: mcp.headers };
+  for (const server of extra) mcpServers[server.id] = claudeServerEntry(server);
   return [
     "--settings", JSON.stringify({ env }),
-    ...(mcp ? ["--mcp-config", JSON.stringify({ mcpServers: { easyswitch: { type: "http", url: mcp.url, headers: mcp.headers } } })] : []),
+    ...(Object.keys(mcpServers).length ? ["--mcp-config", JSON.stringify({ mcpServers })] : []),
   ];
 }
 

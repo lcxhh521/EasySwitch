@@ -67,7 +67,7 @@ export interface Profile {
   id: string;
   name: string;
   bindings: HarnessBinding[];
-  prefs: Record<string, { effort?: string; tiers?: Record<string, string>; instructionId?: string; skillIds?: string[] }>;
+  prefs: Record<string, { effort?: string; tiers?: Record<string, string>; instructionId?: string; skillIds?: string[]; mcpIds?: string[] }>;
   createdAt: string;
 }
 
@@ -184,6 +184,16 @@ export interface Skill {
   /** When the skill should be used. */
   description: string;
   text: string;
+}
+
+/** An MCP server attached to one augmented launch. No headers, env, or tokens. */
+export interface SavedMcp {
+  id: string;
+  name: string;
+  transport: "http" | "stdio";
+  url?: string;
+  command?: string;
+  args?: string[];
 }
 
 export interface Settings {

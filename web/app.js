@@ -867,6 +867,30 @@ function thinkCard() {
     <div class="card" style="padding:16px 18px"><label class="hint">回复里的思考 <select data-think>${option("keep", "保持原样")}${option("strip", "去掉思考标签")}${option("show", "把思考放进回复")}</select></label></div>`;
 }
 
+function mcpCard() {
+  const items = state.mcpServers ?? [];
+  const checks = (id, label) => {
+    if (!items.length) return "";
+    const on = new Set(state.prefs?.[id]?.mcpIds ?? []);
+    const boxes = items.map(item => `<label class="hint"><input type="checkbox" data-mcp="${esc(id)}" value="${esc(item.id)}" ${on.has(item.id) ? "checked" : ""}> ${esc(item.name)}</label>`).join(" ");
+    return `<div class="hint">${esc(label)}：${boxes}</div>`;
+  };
+  const rows = items.map(item => `<div class="row"><div class="grow"><div class="title">${esc(item.name)}</div><div class="sub">${esc(item.transport === "http" ? (item.url ?? "") : (item.command ?? ""))}</div></div><button class="btn secondary" type="button" data-mcp-del="${esc(item.id)}">删除</button></div>`).join("");
+  return `<div class="section-head"><h2>MCP</h2><span class="aside">只加在这次 ChatGPT 或 Claude Code 增强启动的参数里，不写它们的配置文件。这里不保存请求头和环境变量</span></div>
+    <div class="card" style="padding:16px 18px">
+      <form class="form" data-mcp-form>
+        <div class="field"><label>名称</label><input type="text" name="name" required maxlength="40"></div>
+        <div class="field"><label>类型</label><select name="transport"><option value="http">HTTP</option><option value="stdio">本地命令</option></select></div>
+        <div class="field"><label>HTTP 地址</label><input type="text" name="url" placeholder="http://127.0.0.1:9/mcp"></div>
+        <div class="field"><label>命令</label><input type="text" name="command" placeholder="docs-mcp"></div>
+        <div class="field"><label>参数</label><input type="text" name="args" placeholder="--stdio"></div>
+        <div class="controls"><button class="btn secondary" type="submit">保存一个 MCP 服务器</button></div>
+      </form>
+      ${checks("codex", "ChatGPT")}${checks("claude", "Claude Code")}
+      ${rows}
+    </div>`;
+}
+
 function maskCard() {
   const lines = (state.settings?.mask ?? []).map(rule => (rule.block ? "!" : rule.redact ? "*" : "") + rule.find).join("\n");
   return `<div class="section-head"><h2>脱敏</h2><span class="aside">请求离开发送前替换这些原文，成功的回复再还原。失败记录里仍是替换后的文本。行首加 ! 拦住不发出。行首加 * 换成 ***，回复里也不还原。</span></div>
@@ -890,6 +914,7 @@ function renderProviders() {
     ${skillCard()}
     ${modelMapCard()}
     ${thinkCard()}
+    ${mcpCard()}
     ${maskCard()}
     ${backupCard()}`;
 }
@@ -1649,6 +1674,17 @@ function syncTaskForm() {
 }
 document.addEventListener("input", e => { if (e.target.closest?.("form[data-task-form]")) syncTaskForm(); });
 document.addEventListener("change", async e => {
+  const mcp = e.target.closest?.("[data-mcp]");
+  if (mcp) {
+    const agent = mcp.dataset.mcp;
+    const ids = [...document.querySelectorAll(`[data-mcp="${agent}"]:checked`)].map(el => el.value);
+    try {
+      await call("PUT", `/api/bindings/${agent}/mcp`, { ids });
+      toast(ids.length ? "这些 MCP 会加在这个 agent 的增强启动参数里" : "已不再附加 MCP");
+    } catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
   const think = e.target.closest?.("[data-think]");
   if (think) {
     try {
@@ -1715,6 +1751,14 @@ async function refresh(force = false) {
 
 document.addEventListener("click", async e => {
   const t = e.target;
+  const mcpDel = t.closest("[data-mcp-del]");
+  if (mcpDel) {
+    const servers = (state.mcpServers ?? []).filter(item => item.id !== mcpDel.dataset.mcpDel);
+    try { await call("PUT", "/api/mcp-servers", { servers }); toast("已删除 MCP 服务器"); }
+    catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
   const skillDel = t.closest("[data-skill-del]");
   if (skillDel) {
     const skills = (state.skills ?? []).filter(item => item.id !== skillDel.dataset.skillDel);
@@ -2044,6 +2088,18 @@ document.addEventListener("input", e => {
   }
 });
 document.addEventListener("submit", async e => {
+  const mcpForm = e.target.closest?.("form[data-mcp-form]");
+  if (mcpForm) {
+    e.preventDefault();
+    const data = new FormData(mcpForm);
+    const transport = String(data.get("transport") ?? "http");
+    const server = { id: "m" + Date.now().toString(36), name: String(data.get("name") ?? ""), transport, ...(transport === "http" ? { url: String(data.get("url") ?? "") } : { command: String(data.get("command") ?? ""), args: String(data.get("args") ?? "").split(/\s+/).filter(Boolean) }) };
+    const servers = [...(state.mcpServers ?? []), server];
+    try { await call("PUT", "/api/mcp-servers", { servers }); toast("已保存 MCP 服务器"); }
+    catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
   const modelMapForm = e.target.closest?.("form[data-model-map-form]");
   if (modelMapForm) {
     e.preventDefault();

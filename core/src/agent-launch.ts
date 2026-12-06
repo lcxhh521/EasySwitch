@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import { sessionToken } from "./gateway-chat.ts";
 import { claudeArgs, claudeEnv, codexArgs, type McpAttach } from "./launch.ts";
 import { mcpEndpoint } from "./mcp.ts";
+import type { SavedMcp } from "./types.ts";
 import { knownEfforts } from "./efforts.ts";
 
 const run = promisify(execFile);
@@ -49,6 +50,8 @@ export interface LaunchInput {
   effort?: string;
   /** The EasySwitch MCP server to attach for this launch, so this agent can call the others. */
   mcp?: McpAttach;
+  /** Saved MCP servers for this launch only. No headers or tokens. */
+  extraMcp?: SavedMcp[];
 }
 
 export interface LaunchSpec {
@@ -107,8 +110,8 @@ export const LAUNCHERS: Record<string, AgentLauncher> = {
     verified: true,
     efforts: ["minimal", "low", "medium", "high", "xhigh"],
     tiers: [{ id: "subagent", label: "子 agent", hint: "它派出去的子 agent 用这个模型" }],
-    interactive: i => ({ command: i.bin, args: [...codexArgs(i.port, i.model, i.catalog, i.mcp), ...codexExtras(i)], env: {} }),
-    headless: i => ({ command: i.bin, args: ["exec", "--skip-git-repo-check", ...codexArgs(i.port, i.model, i.catalog, i.mcp), ...codexExtras(i), i.task ?? ""], env: { OPENAI_API_KEY: "" } }),
+    interactive: i => ({ command: i.bin, args: [...codexArgs(i.port, i.model, i.catalog, i.mcp, i.extraMcp), ...codexExtras(i)], env: {} }),
+    headless: i => ({ command: i.bin, args: ["exec", "--skip-git-repo-check", ...codexArgs(i.port, i.model, i.catalog, i.mcp, i.extraMcp), ...codexExtras(i), i.task ?? ""], env: { OPENAI_API_KEY: "" } }),
   },
   claude: {
     verified: true,
@@ -119,11 +122,11 @@ export const LAUNCHERS: Record<string, AgentLauncher> = {
     ],
     interactive: i => {
       const env = claudeEnv(i.port, i.model || undefined, i.token, i.tiers, i.keepLogin, i.claudeCaps);
-      return { command: i.bin, args: [...(i.effort ? ["--effort", i.effort] : []), ...claudeArgs(env, i.mcp)], env };
+      return { command: i.bin, args: [...(i.effort ? ["--effort", i.effort] : []), ...claudeArgs(env, i.mcp, i.extraMcp)], env };
     },
     headless: i => {
       const env = claudeEnv(i.port, i.model, i.token, i.tiers, false, i.claudeCaps);
-      return { command: i.bin, args: ["-p", i.task ?? "", ...(i.effort ? ["--effort", i.effort] : []), ...claudeArgs(env, i.mcp)], env, unset: ["ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"] };
+      return { command: i.bin, args: ["-p", i.task ?? "", ...(i.effort ? ["--effort", i.effort] : []), ...claudeArgs(env, i.mcp, i.extraMcp)], env, unset: ["ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"] };
     },
   },
 

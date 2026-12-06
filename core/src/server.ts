@@ -31,6 +31,8 @@ import { sessionFromHeaders } from "./session-id.ts";
 import { normalizeProxy } from "./proxy-fetch.ts";
 import { decryptBackup, encryptBackup, type BackupFile } from "./backup.ts";
 import { mappedModel, rememberClientModel, type ModelMap } from "./model-map.ts";
+import { mcpForAgent, normalizeMcp } from "./mcp-library.ts";
+import type { SavedMcp } from "./types.ts";
 import { instructionText, withChatInstruction, withMessagesInstruction, withResponsesInstruction } from "./instructions.ts";
 import type { Instruction, Skill } from "./types.ts";
 import { TaskBook, type Task } from "./tasks.ts";
@@ -165,7 +167,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
     const wanted = input.effort ?? store.prefs(id).effort;
     const effort = wanted && (await levelsFor(id, model)).includes(wanted) ? wanted : undefined;
     const { task, signal } = tasks.start({ agent: id, model, from: input.from, task: input.task, ...(input.cwd ? { cwd: input.cwd } : {}), ...(effort ? { effort } : {}) });
-    const done = runHeadless(id, { bin, port, model, task: input.task, stateDir: store.dir, tiers: tiersFor(id), claudeCaps: claudeCapabilities(store.catalog()), ...(effort ? { effort } : {}) }, { depth: input.depth, attachMcp: store.settings().agentCalls, signal, ...(input.cwd ? { cwd: input.cwd } : {}) })
+    const done = runHeadless(id, { bin, port, model, task: input.task, stateDir: store.dir, tiers: tiersFor(id), claudeCaps: claudeCapabilities(store.catalog()), extraMcp: mcpForAgent(store, id), ...(effort ? { effort } : {}) }, { depth: input.depth, attachMcp: store.settings().agentCalls, signal, ...(input.cwd ? { cwd: input.cwd } : {}) })
       .then(r => tasks.finish(task.id, r)!)
       .catch(error => tasks.finish(task.id, { exitCode: null, output: String((error as Error).message ?? error), timedOut: false })!);
     return { task, done };
@@ -213,7 +215,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
     const sessionDir = newSessionDir();
     const token = sessionToken(id);
     const catalog = id === "codex" ? await writeCodexCatalog(bin, store.dir, store.providers(), { models: store.catalog() }) : undefined;
-    const spec = launcher.interactive({ bin, port, model, token, sessionDir, stateDir: store.dir, tiers, claudeCaps: claudeCapabilities(store.catalog()), ...(keepLogin ? { keepLogin } : {}), ...(catalog ? { catalog } : {}), ...(effort ? { effort } : {}), ...(store.settings().agentCalls ? { mcp: mcpEndpoint(port, token, 0) } : {}) });
+    const spec = launcher.interactive({ bin, port, model, token, sessionDir, stateDir: store.dir, tiers, claudeCaps: claudeCapabilities(store.catalog()), extraMcp: mcpForAgent(store, id), ...(keepLogin ? { keepLogin } : {}), ...(catalog ? { catalog } : {}), ...(effort ? { effort } : {}), ...(store.settings().agentCalls ? { mcp: mcpEndpoint(port, token, 0) } : {}) });
     materialize(spec, sessionDir);
     return { spec, sessionDir, model, name: known.name };
   }
@@ -375,6 +377,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
         prefs: store.allPrefs(),
         instructions: store.instructions(),
         skills: store.skills(),
+        mcpServers: store.mcps(),
         pools: store.pools().map(p => ({ ...p, live: liveMembers(store, p) })),
         profiles: store.profiles().map(p => ({ id: p.id, name: p.name, agents: p.bindings.length })),
         modelEfforts: Object.fromEntries(store.catalog().map(m => [`${m.providerId}/${m.model}`, m.efforts])),
@@ -1184,6 +1187,36 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
         if (maps.length > 40) { json(res, 400, { error: "最多 40 条模型映射" }); return; }
       }
       json(res, 200, store.setSettings({ modelMap: maps }));
+      return;
+    }
+    if (path === "/api/mcp-servers" && method === "PUT") {
+      if (!Array.isArray(body.servers)) { json(res, 400, { error: "MCP 服务器需要是列表" }); return; }
+      const servers: SavedMcp[] = [];
+      for (const item of body.servers) {
+        const normalized = normalizeMcp(item, "m" + (servers.length + 1));
+        if ("error" in normalized) { json(res, 400, { error: normalized.error }); return; }
+        if (servers.some(saved => saved.id === normalized.mcp.id)) { json(res, 400, { error: "MCP 编号重复" }); return; }
+        servers.push(normalized.mcp);
+        if (servers.length > 20) { json(res, 400, { error: "最多 20 个 MCP 服务器" }); return; }
+      }
+      store.saveMcps(servers);
+      json(res, 200, { servers });
+      return;
+    }
+    const mcpPick = /^\/api\/bindings\/([a-z0-9-]+)\/mcp$/.exec(path);
+    if (mcpPick && method === "PUT") {
+      const id = mcpPick[1] ?? "";
+      if (id !== "codex" && id !== "claude") { json(res, 400, { error: "目前只给 ChatGPT 和 Claude Code 的增强启动附加 MCP" }); return; }
+      if (!Array.isArray(body.ids)) { json(res, 400, { error: "MCP 需要是列表" }); return; }
+      const known = new Set(store.mcps().map(item => item.id));
+      const ids: string[] = [];
+      for (const item of body.ids) {
+        const mcpId = String(item ?? "").trim();
+        if (!known.has(mcpId)) { json(res, 400, { error: "没有这个 MCP 服务器" }); return; }
+        if (!ids.includes(mcpId)) ids.push(mcpId);
+        if (ids.length > 8) { json(res, 400, { error: "一个 agent 最多附加 8 个 MCP 服务器" }); return; }
+      }
+      json(res, 200, store.setPrefs(id, { mcpIds: ids }));
       return;
     }
 
