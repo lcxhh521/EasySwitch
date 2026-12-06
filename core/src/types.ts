@@ -169,6 +169,12 @@ export interface MaskRule {
   block?: boolean;
 }
 
+export interface Instruction {
+  id: string;
+  name: string;
+  text: string;
+}
+
 export interface Settings {
   /** Augmented sessions get the EasySwitch MCP server, so any agent can hand work to the others. */
   agentCalls: boolean;

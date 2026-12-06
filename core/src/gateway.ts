@@ -1,6 +1,7 @@
 import { anthropicModelList, catalogModels } from "./catalog.ts";
 import { keyLogFields, withKey } from "./keypool.ts";
 import { sessionFromHeaders } from "./session-id.ts";
+import { instructionText, withChatInstruction, withResponsesInstruction } from "./instructions.ts";
 import { outboundProxy } from "./proxy-fetch.ts";
 import { applyEffort, quirksFor, reasoningMemory, shapeChat, upstreamModelId, type Quirks } from "./quirks.ts";
 import { agentOf } from "./gateway-chat.ts";
@@ -101,7 +102,7 @@ export async function handleResponses(req: IncomingMessage, res: ServerResponse,
     const saved = deps.store.prefs(agentOf(req.headers.authorization, "codex")).effort;
     if (saved && modelEfforts(provider, model).includes(saved)) forwarded.reasoning = { ...((body.reasoning as Json | undefined) ?? {}), effort: saved };
     const { response: upstream, keyId, keyNote } = await withKey(deps.store, deps.secrets, provider, (apiKey, picked) =>
-      sendResponses(provider, apiKey, forwarded, String(req.headers.accept ?? "text/event-stream"), abort.signal, outboundProxy(provider, picked), deps.store.settings().mask));
+      sendResponses(provider, apiKey, withResponsesInstruction(forwarded, instructionText(deps.store, agentOf(req.headers.authorization, "codex"))), String(req.headers.accept ?? "text/event-stream"), abort.signal, outboundProxy(provider, picked), deps.store.settings().mask));
     if (upstream instanceof Error) {
       sendJson(res, 502, errorBody(`upstream unreachable: ${upstream.message}`));
       finish(502, "unreachable");
@@ -122,7 +123,7 @@ export async function handleResponses(req: IncomingMessage, res: ServerResponse,
     ...(typeof body.prompt_cache_key === "string" ? { cacheKey: body.prompt_cache_key } : {}),
   });
   const { response: upstream, keyId, keyNote } = await withKey(deps.store, deps.secrets, provider, (apiKey, picked) =>
-    sendChat(provider, apiKey, chat, abort.signal, outboundProxy(provider, picked), deps.store.settings().mask));
+    sendChat(provider, apiKey, withChatInstruction(chat, instructionText(deps.store, agentOf(req.headers.authorization, "codex"))), abort.signal, outboundProxy(provider, picked), deps.store.settings().mask));
   const droppedList = [...new Set(dropped)];
   const note = undefined;
   if (upstream instanceof Error) {

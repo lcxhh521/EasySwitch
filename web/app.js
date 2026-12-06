@@ -812,6 +812,23 @@ function backupCard() {
     </form>`;
 }
 
+function instructionCard() {
+  const items = state.instructions ?? [];
+  const select = (id, label) => {
+    const current = state.prefs?.[id]?.instructionId ?? "";
+    const marked = items.map(item => `<option value="${esc(item.id)}" ${item.id === current ? "selected" : ""}>${esc(item.name)}</option>`).join("");
+    return `<label class="hint">${esc(label)} <select data-instruction="${esc(id)}"><option value="">不附加</option>${marked}</select></label>`;
+  };
+  const rows = items.map(item => `<div class="row"><div class="grow"><div class="title">${esc(item.name)}</div><div class="sub">${esc(item.text.slice(0, 80))}</div></div><button class="btn secondary" type="button" data-instruction-del="${esc(item.id)}">删除</button></div>`).join("");
+  return `<div class="section-head"><h2>指令</h2><span class="aside">只加在这个 agent 经过 EasySwitch 的请求前面，不改它原来的配置</span></div>
+    <form class="card form" data-instruction-form style="padding:16px 18px">
+      <div class="field"><label>名称</label><input type="text" name="name" required maxlength="40"></div>
+      <div class="field"><label>正文</label><textarea name="text" rows="3" required></textarea></div>
+      <div class="controls">${select("codex", "ChatGPT")}${select("claude", "Claude Code")}<button class="btn secondary" type="submit">保存一条指令</button></div>
+      ${rows}
+    </form>`;
+}
+
 function maskCard() {
   const lines = (state.settings?.mask ?? []).map(rule => (rule.block ? "!" : "") + rule.find).join("\n");
   return `<div class="section-head"><h2>脱敏</h2><span class="aside">请求离开发送前替换这些原文，成功的回复再还原。失败记录里仍是替换后的文本。行首加 ! 表示命中就拦住，不发出。</span></div>
@@ -831,6 +848,7 @@ function renderProviders() {
       ${addForm ? renderAddForm() : `<button class="add-row" data-add>＋ 添加模型来源</button><button class="add-row" data-ocx-open>从 opencodex 导入</button>`}
     </div>
     ${state.providers.length ? poolsCard() : ""}
+    ${instructionCard()}
     ${maskCard()}
     ${backupCard()}`;
 }
@@ -1590,6 +1608,15 @@ function syncTaskForm() {
 }
 document.addEventListener("input", e => { if (e.target.closest?.("form[data-task-form]")) syncTaskForm(); });
 document.addEventListener("change", async e => {
+  const instruction = e.target.closest?.("[data-instruction]");
+  if (instruction) {
+    try {
+      await call("PUT", `/api/bindings/${instruction.dataset.instruction}/instruction`, { id: instruction.value });
+      toast(instruction.value ? "这条指令会加在这个 agent 的增强请求前面" : "已不再附加指令");
+    } catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
   const sel = e.target.closest?.("[data-effort-select]");
   if (!sel) return;
   try {
@@ -1627,6 +1654,14 @@ async function refresh(force = false) {
 
 document.addEventListener("click", async e => {
   const t = e.target;
+  const instructionDel = t.closest("[data-instruction-del]");
+  if (instructionDel) {
+    const instructions = (state.instructions ?? []).filter(item => item.id !== instructionDel.dataset.instructionDel);
+    try { await call("PUT", "/api/instructions", { instructions }); toast("已删除指令"); }
+    catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
   if (popover && !popover.contains(t) && !t.closest("[data-pick], #guard-chip")) closePopover();
 
   const nav = t.closest("#nav button, [data-go]");
@@ -1940,6 +1975,16 @@ document.addEventListener("input", e => {
   }
 });
 document.addEventListener("submit", async e => {
+  const instructionForm = e.target.closest?.("form[data-instruction-form]");
+  if (instructionForm) {
+    e.preventDefault();
+    const data = new FormData(instructionForm);
+    const instructions = [...(state.instructions ?? []), { id: "i" + Date.now().toString(36), name: String(data.get("name") ?? ""), text: String(data.get("text") ?? "") }];
+    try { await call("PUT", "/api/instructions", { instructions }); toast("已保存指令"); }
+    catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
   if (e.target.id === "add-form") { e.preventDefault(); submitAdd(e.target); return; }
   if (e.target.id === "import-form") {
     e.preventDefault();

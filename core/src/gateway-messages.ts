@@ -7,6 +7,7 @@ import { fromClaudeModelId } from "./catalog.ts";
 import { createHash } from "node:crypto";
 import { keyLogFields, withKey } from "./keypool.ts";
 import { sessionFromHeaders } from "./session-id.ts";
+import { instructionText, withMessagesInstruction } from "./instructions.ts";
 import { outboundProxy, proxyFetch } from "./proxy-fetch.ts";
 import { maskBlockedResponse, maskText, restoreResponse } from "./mask.ts";
 import { quirksFor, reasoningDelta, reasoningMemory, shapeChat, upstreamModelId } from "./quirks.ts";
@@ -51,6 +52,7 @@ export async function handleMessages(req: IncomingMessage, res: ServerResponse, 
   // The /model menu hands back es-claude ids; logs and errors use the plain name.
   const asked = String(body.model ?? "");
   const exposed = fromClaudeModelId(asked) ?? asked;
+  body = withMessagesInstruction(body, instructionText(deps.store, agentOf(req.headers.authorization, "claude")));
   const resolved = resolveModel(deps.store, exposed);
   if (!resolved && isNativeClaude(asked)) {
     await forwardNative(req, res, req.url ?? "/v1/messages", rawBody, asked, deps.log);

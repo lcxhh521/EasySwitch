@@ -5,7 +5,7 @@ import { dataDir } from "./paths.ts";
 import type { SiwcAccount, SiwcStorage } from "./siwc.ts";
 import { catalogModels, type CatalogModel } from "./catalog.ts";
 import type { Profile } from "./types.ts";
-import type { Account, AccountSettings, DisplaySettings, HarnessBinding, Pool, Provider, Settings } from "./types.ts";
+import type { Account, AccountSettings, DisplaySettings, HarnessBinding, Instruction, Pool, Provider, Settings } from "./types.ts";
 
 interface StateFile {
   version: 1;
@@ -20,6 +20,7 @@ interface StateFile {
   siwcHostId?: string;
   pools?: Pool[];
   profiles?: Profile[];
+  instructions?: Instruction[];
   /** Per agent, apart from its main model: thinking level and the other models it runs (sub-agent, small tasks). */
   prefs?: Record<string, AgentPrefs>;
 }
@@ -28,6 +29,8 @@ export interface AgentPrefs {
   effort?: string;
   /** Tier id → `<provider>/<model>`. */
   tiers?: Record<string, string>;
+  /** Saved instruction used on this agent's augmented requests. */
+  instructionId?: string;
 }
 
 const EMPTY: StateFile = { version: 1, providers: [], bindings: [] };
@@ -250,10 +253,11 @@ export class Store {
   }
 
   /** Changes one agent's preferences. `effort: ""` clears the level; a tier set to `""` clears that tier. */
-  setPrefs(agent: string, patch: { effort?: string; tiers?: Record<string, string> }): AgentPrefs {
+  setPrefs(agent: string, patch: { effort?: string; tiers?: Record<string, string>; instructionId?: string }): AgentPrefs {
     const cur = this.prefs(agent);
     const next: AgentPrefs = { ...cur };
     if (patch.effort !== undefined) { if (patch.effort) next.effort = patch.effort; else delete next.effort; }
+    if (patch.instructionId !== undefined) { if (patch.instructionId) next.instructionId = patch.instructionId; else delete next.instructionId; }
     if (patch.tiers) {
       const tiers = { ...(cur.tiers ?? {}) };
       for (const [k, v] of Object.entries(patch.tiers)) { if (v) tiers[k] = v; else delete tiers[k]; }
@@ -263,6 +267,15 @@ export class Store {
     if (Object.keys(next).length) this.state.prefs[agent] = next; else delete this.state.prefs[agent];
     this.save();
     return structuredClone(next);
+  }
+
+  instructions(): Instruction[] {
+    return structuredClone(this.state.instructions ?? []);
+  }
+
+  saveInstructions(list: Instruction[]): void {
+    this.state.instructions = structuredClone(list);
+    this.save();
   }
 
   /** Where "Sign in with ChatGPT" keeps its account records. */

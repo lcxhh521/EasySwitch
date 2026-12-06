@@ -30,6 +30,8 @@ import { liveMembers, modelOfBody, poolEfforts, poolOf, recordSpeed, recordUsage
 import { sessionFromHeaders } from "./session-id.ts";
 import { normalizeProxy } from "./proxy-fetch.ts";
 import { decryptBackup, encryptBackup, type BackupFile } from "./backup.ts";
+import { instructionText, withChatInstruction, withMessagesInstruction, withResponsesInstruction } from "./instructions.ts";
+import type { Instruction } from "./types.ts";
 import { TaskBook, type Task } from "./tasks.ts";
 import { sessionToken } from "./gateway-chat.ts";
 import { chatgptStatus, gatewayBase, prepareLauncher, restartChatgpt } from "./chatgpt.ts";
@@ -370,6 +372,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
         claudePath: (await findClaude()) ?? null,
         claudeLogin: store.settings().claudeNative && await claudeLoggedIn(),
         prefs: store.allPrefs(),
+        instructions: store.instructions(),
         pools: store.pools().map(p => ({ ...p, live: liveMembers(store, p) })),
         profiles: store.profiles().map(p => ({ id: p.id, name: p.name, agents: p.bindings.length })),
         modelEfforts: Object.fromEntries(store.catalog().map(m => [`${m.providerId}/${m.model}`, m.efforts])),
@@ -1097,6 +1100,32 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       return;
     }
     // Thinking level and the other models an agent runs belong to the agent, whatever its main model is (even native).
+    if (path === "/api/instructions" && method === "PUT") {
+      if (!Array.isArray(body.instructions)) { json(res, 400, { error: "指令需要是列表" }); return; }
+      const instructions: Instruction[] = [];
+      for (const item of body.instructions) {
+        if (!item || typeof item !== "object") { json(res, 400, { error: "指令无效" }); return; }
+        const name = String((item as { name?: unknown }).name ?? "").trim();
+        const text = String((item as { text?: unknown }).text ?? "").trim();
+        const id = String((item as { id?: unknown }).id ?? "i" + (instructions.length + 1)).replace(/[^a-z0-9-]/gi, "").slice(0, 40) || "i" + (instructions.length + 1);
+        if (!name || text.length < 1 || text.length > 8000 || name.length > 40) { json(res, 400, { error: "指令需要名称，正文最多 8000 字" }); return; }
+        if (instructions.some(saved => saved.id === id)) { json(res, 400, { error: "指令编号重复" }); return; }
+        instructions.push({ id, name, text });
+        if (instructions.length > 20) { json(res, 400, { error: "最多 20 条指令" }); return; }
+      }
+      store.saveInstructions(instructions);
+      json(res, 200, { instructions });
+      return;
+    }
+    const instructionPick = /^\/api\/bindings\/([a-z0-9-]+)\/instruction$/.exec(path);
+    if (instructionPick && method === "PUT") {
+      const id = instructionPick[1] ?? "";
+      const chosen = String(body.id ?? "").trim();
+      if (chosen && !store.instructions().some(item => item.id === chosen)) { json(res, 400, { error: "没有这条指令" }); return; }
+      json(res, 200, store.setPrefs(id, { instructionId: chosen }));
+      return;
+    }
+
     const bindingEffort = /^\/api\/bindings\/([a-z0-9-]+)\/effort$/.exec(path);
     if (bindingEffort && method === "PUT") {
       const id = bindingEffort[1] ?? "";
