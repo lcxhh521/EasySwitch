@@ -1065,6 +1065,7 @@ function renderUsage() {
   const costTile = t.subscription && !t.costUsd
     ? `<div class="tile"><div class="v">包月</div><div class="l">估算花费</div><div class="d">${t.subscription} 次调用在套餐内</div></div>`
     : `<div class="tile"><div class="v">${t.costUsd || !t.unpriced ? money(t.costUsd) : "—"}</div><div class="l">估算花费</div><div class="d">${[t.unpriced ? `${t.unpriced} 次没有价格` : "", t.subscription ? `${t.subscription} 次在套餐内` : ""].filter(Boolean).join(" · ") || "按各家公开的按量价格估算"}</div></div>`;
+  const historyRows = usage.sessionModels ? historicalSessionRows(usage).map(row => `<tr><td class="mono">${esc(row.session)}</td><td class="mono">${esc(row.model)}</td><td class="num">${thousands(row.calls)}</td><td class="num">${row.cost > 0 ? money(row.cost) : "暂无"}</td></tr>`).join("") : "";
   const keyRows = usage.byKey ? keyUsageRows(usage, state?.providers).map(row => `<tr><td>${esc(row.source)}</td><td>${esc(row.label)}</td><td class="num">${thousands(row.calls)}</td><td class="num">${compact(row.input)}</td><td class="num">${compact(row.output)}</td><td class="num">${compact(row.cached)}</td><td class="num">${row.errors}</td><td class="num">${row.unmetered}</td></tr>`).join("") : "";
   return `
     <div class="section-head"><h2>用量</h2>
@@ -1077,6 +1078,7 @@ function renderUsage() {
       <button class="btn secondary" data-total-usage-export ${usage ? "" : "disabled"}>导出合计 CSV</button>
       <button class="btn secondary" data-model-day-export ${usage ? "" : "disabled"}>导出模型明细 CSV</button>
       <button class="btn secondary" data-key-usage-export ${usage ? "" : "disabled"}>导出 Key CSV</button>
+      <button class="btn secondary" data-session-usage-export ${usage ? "" : "disabled"}>导出历史会话 CSV</button>
     </div>
     <div class="card tiles">
       <div class="tile"><div class="v">${compact(t.inputTokens + t.outputTokens)}</div><div class="l">Token</div><div class="d">输入 ${compact(t.inputTokens)} · 输出 ${compact(t.outputTokens)}</div></div>
@@ -1098,7 +1100,9 @@ function renderUsage() {
     <div class="section-head"><h2>按 Agent</h2></div>
     <div class="card">${harnessRows ? `<table class="tbl"><tr><th>Agent</th><th class="num">调用</th><th class="num">输入</th><th class="num">输出</th><th class="num">未计量</th><th class="num">失败</th><th class="num">估算花费</th></tr>${harnessRows}</table>` : `<div class="empty">还没有用量</div>`}</div>
     <div class="section-head"><h2>按 Key</h2></div>
-    <div class="card">${keyRows ? `<table class="tbl"><tr><th>来源</th><th>Key</th><th class="num">调用</th><th class="num">输入</th><th class="num">输出</th><th class="num">缓存</th><th class="num">失败</th><th class="num">未计量</th></tr>${keyRows}</table>` : `<div class="empty">还没有按 Key 分开的用量</div>`}</div>`;
+    <div class="card">${keyRows ? `<table class="tbl"><tr><th>来源</th><th>Key</th><th class="num">调用</th><th class="num">输入</th><th class="num">输出</th><th class="num">缓存</th><th class="num">失败</th><th class="num">未计量</th></tr>${keyRows}</table>` : `<div class="empty">还没有按 Key 分开的用量</div>`}</div>
+    <div class="section-head"><h2>历史会话</h2></div>
+    <div class="card">${historyRows ? `<table class="tbl"><tr><th>会话</th><th>模型</th><th class="num">调用</th><th class="num">估算花费</th></tr>${historyRows}</table>` : `<div class="empty">这个范围里还没有历史会话用量</div>`}</div>`;
 }
 
 async function loadUsage() {
@@ -1145,6 +1149,47 @@ function downloadKeyUsageCsv() {
     toast("已请求下载 Key 用量 CSV。");
   } catch {
     toast("未能导出 Key 用量。");
+  } finally {
+    link?.remove();
+    if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+
+
+function historicalSessionRows(summary) {
+  const groups = summary?.sessionModels;
+  if (!groups || typeof groups !== "object" || Array.isArray(groups)) throw new Error("Invalid session usage");
+  return Object.entries(groups).flatMap(([session, models]) => {
+    if (!Array.isArray(models)) throw new Error("Invalid session usage");
+    return models.flatMap(row => {
+      const calls = row?.calls, cost = row?.costUsd ?? 0;
+      if (typeof row?.model !== "string" || !Number.isSafeInteger(calls) || calls < 0 || !Number.isFinite(cost) || cost < 0) throw new Error("Invalid session usage");
+      if (!calls && !cost) return [];
+      return [{ session, model: row.model, calls, cost }];
+    });
+  }).sort((a, b) => b.cost - a.cost || b.calls - a.calls || a.session.localeCompare(b.session) || a.model.localeCompare(b.model));
+}
+
+function historicalSessionCsv(summary) {
+  const rows = historicalSessionRows(summary).map(row => [row.session, row.model, row.calls, row.cost]);
+  return "\uFEFF" + [["会话", "模型", "调用次数", "已记录估算费用"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
+}
+globalThis.historicalSessionCsv = historicalSessionCsv;
+
+function downloadHistoricalSessionCsv() {
+  if (!usage) return;
+  let url, link;
+  try {
+    url = URL.createObjectURL(new Blob([historicalSessionCsv(usage)], { type: "text/csv;charset=utf-8" }));
+    link = document.createElement("a");
+    link.href = url;
+    link.download = "easyswitch-session-usage.csv";
+    link.hidden = true;
+    document.body.append(link);
+    link.click();
+    toast("已请求下载历史会话 CSV。");
+  } catch {
+    toast("未能导出历史会话。");
   } finally {
     link?.remove();
     if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -1507,6 +1552,7 @@ document.addEventListener("click", async e => {
   if (t.closest("[data-total-usage-export]")) { downloadTotalUsageCsv(); return; }
   if (t.closest("[data-model-day-export]")) { downloadModelDayUsageCsv(); return; }
   if (t.closest("[data-key-usage-export]")) { downloadKeyUsageCsv(); return; }
+  if (t.closest("[data-session-usage-export]")) { downloadHistoricalSessionCsv(); return; }
   if (t.closest("[data-session-context-export]")) { downloadSessionContextCsv(); return; }
   if (t.closest("[data-session-call-export]")) { downloadSessionCallCsv(); return; }
   if (t.closest("#guard-chip")) { if (popover) closePopover(); else if (state) openGuard($("#guard-chip")); return; }
