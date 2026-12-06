@@ -4,7 +4,7 @@ import { agentFromAuth } from "./gateway-chat.ts";
 import { sendChat } from "./upstream-chat.ts";
 import { applyThinking, resolveModel, type GatewayDeps } from "./gateway.ts";
 import { chatToGemini, GeminiStream, geminiToChat } from "./gemini.ts";
-import { withKey } from "./keypool.ts";
+import { keyLogFields, withKey } from "./keypool.ts";
 import { quirksFor, reasoningDelta, reasoningMemory, shapeChat } from "./quirks.ts";
 import type { GatewayLogEntry } from "./types.ts";
 import { describeFailure, endpointUrl, sseData, upstreamHeaders } from "./upstream.ts";
@@ -75,7 +75,7 @@ export async function handleGemini(req: IncomingMessage, res: ServerResponse, ma
   shapeChat(chat, { quirks });
   const abort = new AbortController();
   res.on("close", () => abort.abort());
-  const { response: upstream, keyId } = await withKey(deps.store, deps.secrets, provider, apiKey =>
+  const { response: upstream, keyId, keyNote } = await withKey(deps.store, deps.secrets, provider, apiKey =>
     sendChat(provider, apiKey, chat, abort.signal));
   if (upstream instanceof Error) {
     geminiError(res, 502, `upstream unreachable: ${upstream.message}`, "UNAVAILABLE");
@@ -85,11 +85,11 @@ export async function handleGemini(req: IncomingMessage, res: ServerResponse, ma
   if (!upstream.ok || !upstream.body) {
     const detail = await describeFailure(upstream);
     geminiError(res, upstream.status || 502, `upstream ${detail}`, upstream.status === 429 ? "RESOURCE_EXHAUSTED" : "INTERNAL");
-    finish(upstream.status, detail.slice(0, 120), keyId ? { keyId } : {});
+    finish(upstream.status, detail.slice(0, 120), keyLogFields({ keyId, keyNote }));
     return;
   }
   const droppedList = [...new Set(dropped)];
-  const base: Partial<GatewayLogEntry> = { ...(keyId ? { keyId } : {}), ...(droppedList.length ? { dropped: droppedList } : {}) };
+  const base: Partial<GatewayLogEntry> = { ...keyLogFields({ keyId, keyNote }), ...(droppedList.length ? { dropped: droppedList } : {}) };
 
   if (!stream) {
     const json = (await upstream.json().catch(() => undefined)) as Json | undefined;

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { withKey } from "./keypool.ts";
+import { keyLogFields, withKey } from "./keypool.ts";
 import { quirksFor, reasoningDelta, reasoningMemory, shapeChat } from "./quirks.ts";
 import { applyThinking } from "./gateway.ts";
 import type { ChatRequest } from "./translate.ts";
@@ -94,7 +94,7 @@ export async function handleChatCompletions(req: IncomingMessage, res: ServerRes
 
   const abort = new AbortController();
   res.on("close", () => abort.abort());
-  const { response: upstream, keyId } = await withKey(deps.store, deps.secrets, provider, apiKey =>
+  const { response: upstream, keyId, keyNote } = await withKey(deps.store, deps.secrets, provider, apiKey =>
     sendChat(provider, apiKey, chat, abort.signal));
   if (upstream instanceof Error) {
     sendJson(res, 502, openaiError(`upstream unreachable: ${upstream.message}`, "api_error"));
@@ -105,7 +105,7 @@ export async function handleChatCompletions(req: IncomingMessage, res: ServerRes
     const detail = await describeFailure(upstream);
     // Keep the upstream status: agents retry 429 and 5xx on their own.
     sendJson(res, upstream.status || 502, openaiError(`upstream ${detail}`, upstream.status === 429 ? "rate_limit_error" : "api_error"));
-    finish(upstream.status, detail.slice(0, 120), keyId ? { keyId } : {});
+    finish(upstream.status, detail.slice(0, 120), keyLogFields({ keyId, keyNote }));
     return;
   }
 
@@ -113,7 +113,7 @@ export async function handleChatCompletions(req: IncomingMessage, res: ServerRes
   const done = () => {
     reasoningMemory.remember(tap.callIds, tap.reasoning);
     finish(200, undefined, {
-      ...(keyId ? { keyId } : {}),
+      ...keyLogFields({ keyId, keyNote }),
       ...(tap.usage ? { inputTokens: tap.usage.input, outputTokens: tap.usage.output, cachedTokens: tap.usage.cached } : {}),
     });
   };
@@ -152,7 +152,7 @@ export async function handleChatCompletions(req: IncomingMessage, res: ServerRes
     }
     await forward;
   } catch (error) {
-    finish(200, `stream interrupted: ${String((error as Error).message ?? error)}`.slice(0, 120), keyId ? { keyId } : {});
+    finish(200, `stream interrupted: ${String((error as Error).message ?? error)}`.slice(0, 120), keyLogFields({ keyId, keyNote }));
     res.end();
     return;
   }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isKeyFailure, markResult, pick, withKey } from "../src/keypool.ts";
+import { isKeyFailure, keyRetryNote, markResult, pick, pickChoice, withKey } from "../src/keypool.ts";
 import { Store } from "../src/store.ts";
 import { createSecretStore } from "../src/secrets.ts";
 import { mkdtempSync } from "node:fs";
@@ -29,8 +29,8 @@ test("a resting key steps aside; when all rest, the least-recently rested still 
   const soon = new Date(Date.now() + 60_000).toISOString();
   const p = provider([{ id: "a", restUntil: soon }, { id: "b" }]);
   assert.equal(pick(p)!.id, "b"); // only b is usable
-  const later = new Date(Date.now() - 1000).toISOString();
-  const allDown = provider([{ id: "a", restUntil: soon }, { id: "b", restUntil: later }]);
+  const sooner = new Date(Date.now() + 1_000).toISOString();
+  const allDown = provider([{ id: "a", restUntil: soon }, { id: "b", restUntil: sooner }]);
   assert.ok(["a", "b"].includes(pick(allDown)!.id), "when every key rests, one is still served");
 });
 
@@ -44,13 +44,15 @@ test("withKey retries on a key failure but not on other errors", async t => {
 
   let recordedKeys: string[] = [];
   const json = (status: number) => new Response(JSON.stringify({ status }), { status });
-  const { response, keyId } = await withKey(store, secrets, store.provider("relay")!, async (apiKey?: string) => {
+  const { response, keyId, keyNote } = await withKey(store, secrets, store.provider("relay")!, async (apiKey?: string) => {
     recordedKeys = [...recordedKeys, apiKey as string];
     return apiKey === "first" ? json(429) : json(200);
   });
   assert.ok(!(response instanceof Error) && response.status === 200);
   assert.deepEqual(recordedKeys, ["first", "second"], "the failed key is retried with the next one");
   assert.equal(keyId, "b");
+  assert.equal(keyNote, "上一把 Key 被限流，已经换下一把");
+  assert.doesNotMatch(keyNote, /first|second|relay/);
   // The 429 key rests, with a reason the console can show.
   const rested = store.provider("relay")!.keys!.find(k => k.id === "a")!;
   assert.ok(rested.restUntil && rested.lastError?.reason);
@@ -79,4 +81,27 @@ test("markResult clears the rest flag when a key works again", async () => {
   assert.equal(key.restUntil, undefined);
   assert.equal(key.lastError, undefined);
   assert.ok(!isKeyFailure(500) && isKeyFailure(401) && isKeyFailure(403) && isKeyFailure(429));
+});
+
+test("a key choice explains the pool without naming a key", () => {
+  const one = provider([{ id: "only" }]);
+  one.id = "relay-one";
+  assert.equal(pickChoice(one).keyNote, undefined);
+  const many = provider([{ id: "a" }, { id: "b" }]);
+  many.id = "relay-many";
+  assert.equal(pickChoice(many).keyNote, "Key 池里有多把可用，这次换到下一把");
+  const soon = new Date(Date.now() + 60_000).toISOString();
+  const resting = provider([{ id: "a", restUntil: soon }, { id: "b" }]);
+  resting.id = "relay-rest";
+  assert.equal(pickChoice(resting).key?.id, "b");
+  assert.equal(pickChoice(resting).keyNote, "有 Key 正在冷却，这次用了另一把可用的");
+  const sooner = new Date(Date.now() + 1_000).toISOString();
+  const allDown = provider([{ id: "a", restUntil: soon }, { id: "b", restUntil: sooner }]);
+  allDown.id = "relay-all-down";
+  const chosen = pickChoice(allDown);
+  assert.ok(chosen.key);
+  assert.equal(chosen.keyNote, "可用的 Key 都在冷却，这次仍用了冷却结束最早的一把");
+  for (const note of [chosen.keyNote, keyRetryNote(401), keyRetryNote(403), keyRetryNote(429)]) {
+    assert.doesNotMatch(note ?? "", /only|relay|first|second|#/);
+  }
 });

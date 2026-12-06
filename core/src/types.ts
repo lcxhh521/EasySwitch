@@ -205,6 +205,8 @@ export interface GatewayLogEntry {
   dropped?: string[];
   /** Which key of the provider's pool answered. */
   keyId?: string;
+  /** Why that key was chosen. Never a key id, label, or secret. */
+  keyNote?: string;
   /** Estimated USD at the vendor's pay-as-you-go price when the call was made; absent when unpriced or on a subscription. */
   costUsd?: number;
   /** Why there is no cost: the provider is a flat subscription, or no price is known for the model. */

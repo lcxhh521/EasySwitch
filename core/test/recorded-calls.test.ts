@@ -22,6 +22,7 @@ test("recorded calls keep usage numbers and drop notes, key ids, and tool names"
       dropped: ["tool:web_search"],
       keyId: "k-secret",
       note: "prompt secret",
+      keyNote: "上一把 Key 被限流，已经换下一把",
     },
   ]);
   assert.equal(calls.length, 1);
