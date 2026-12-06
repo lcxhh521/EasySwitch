@@ -191,6 +191,8 @@ export interface Settings {
   claudeNative: boolean;
   /** Literals replaced before a request leaves and restored in a successful reply. */
   mask?: MaskRule[];
+  /** Client-facing model names sent on as another catalog model. */
+  modelMap?: Array<{ from: string; to: string }>;
 }
 
 /** How money is shown: USD as priced, or converted at the user's own rate. */
@@ -250,6 +252,8 @@ export interface GatewayLogEntry {
   costNote?: "subscription" | "unpriced";
   /** Short failure or recovery description. */
   note?: string;
+  /** Catalog model an alias was sent to. Not a key or token. */
+  mappedTo?: string;
 }
 
 /** A running augmented session, read from the process table. */

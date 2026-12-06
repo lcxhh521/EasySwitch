@@ -30,6 +30,7 @@ import { liveMembers, modelOfBody, poolEfforts, poolOf, recordSpeed, recordUsage
 import { sessionFromHeaders } from "./session-id.ts";
 import { normalizeProxy } from "./proxy-fetch.ts";
 import { decryptBackup, encryptBackup, type BackupFile } from "./backup.ts";
+import { mappedModel, rememberClientModel, type ModelMap } from "./model-map.ts";
 import { instructionText, withChatInstruction, withMessagesInstruction, withResponsesInstruction } from "./instructions.ts";
 import type { Instruction, Skill } from "./types.ts";
 import { TaskBook, type Task } from "./tasks.ts";
@@ -1162,6 +1163,26 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       json(res, 200, store.setPrefs(id, { skillIds: ids }));
       return;
     }
+    if (path === "/api/model-map" && method === "PUT") {
+      if (!Array.isArray(body.maps)) { json(res, 400, { error: "模型映射需要是列表" }); return; }
+      const maps: ModelMap[] = [];
+      for (const item of body.maps) {
+        if (!item || typeof item !== "object") { json(res, 400, { error: "模型映射无效" }); return; }
+        const from = String((item as { from?: unknown }).from ?? "").trim();
+        const to = String((item as { to?: unknown }).to ?? "").trim();
+        if (!from || from.length > 160 || to.length > 160 || from.includes("\n") || to.includes("\n")) {
+          json(res, 400, { error: "映射的两边都要有名字，最多 160 个字符" });
+          return;
+        }
+        if (from === to) { json(res, 400, { error: "映射的两边不能相同" }); return; }
+        if (!resolveModel(store, to) && !poolOf(store, to)) { json(res, 400, { error: "映射的目标要是已有的来源模型或模型池" }); return; }
+        if (maps.some(saved => saved.from === from)) { json(res, 400, { error: "同一个名字只能映射一次" }); return; }
+        maps.push({ from, to });
+        if (maps.length > 40) { json(res, 400, { error: "最多 40 条模型映射" }); return; }
+      }
+      json(res, 200, store.setSettings({ modelMap: maps }));
+      return;
+    }
 
     const bindingEffort = /^\/api\/bindings\/([a-z0-9-]+)\/effort$/.exec(path);
     if (bindingEffort && method === "PUT") {
@@ -1218,6 +1239,22 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
   }
 
   const server = createServer(async (req, res) => {
+    function rawModelOf(raw: string): string | undefined {
+      try {
+        const model = (JSON.parse(raw) as { model?: unknown }).model;
+        return typeof model === "string" ? model : undefined;
+      } catch {
+        return undefined;
+      }
+    }
+    function mappedRaw(raw: string): string {
+      const named = modelOfBody(raw);
+      if (!named) return raw;
+      const target = mappedModel(store.settings().modelMap ?? [], named);
+      if (target === named) return raw;
+      rememberClientModel(req, rawModelOf(raw) ?? named);
+      return withModel(raw, target);
+    }
     const url = new URL(req.url ?? "/", "http://placeholder");
     const path = url.pathname;
     try {
@@ -1236,7 +1273,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
         return;
       }
       if (req.method === "POST" && (path === "/v1/responses" || path === "/responses")) {
-        const raw = await readBody(req);
+        const raw = mappedRaw(await readBody(req));
         const responsesRoute = routeModel(store, modelOfBody(raw));
         await runWithPool(store, responsesRoute.exposed, res, (r, member, ctx) => handleResponses(req, r, member ? withModel(raw, member) : raw, { store, secrets, log: logFor(ctx) }), sessionFromHeaders(req.headers), responsesRoute.requested);
         return;
@@ -1253,17 +1290,20 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       if (geminiMatch) {
         const raw = await readBody(req);
         const named = decodeURIComponent(geminiMatch[2] ?? "").replace(/^models\//, "");
-        const geminiRoute = routeModel(store, named);
+        const target = mappedModel(store.settings().modelMap ?? [], named);
+        if (target !== named) rememberClientModel(req, named);
+        const geminiRoute = routeModel(store, target);
         await runWithPool(store, geminiRoute.exposed, res, (r, member, ctx) => {
           // The model is in the address, not the body.
-          const m = member ? Object.assign([...geminiMatch], { index: geminiMatch.index, input: geminiMatch.input }) as unknown as RegExpExecArray : geminiMatch;
-          if (member) m[2] = `models/${encodeURIComponent(member)}`;
+          const rewrite = member ?? (target !== named ? target : undefined);
+          const m = rewrite ? Object.assign([...geminiMatch], { index: geminiMatch.index, input: geminiMatch.input }) as unknown as RegExpExecArray : geminiMatch;
+          if (rewrite) m[2] = `models/${encodeURIComponent(rewrite)}`;
           return handleGemini(req, r, m, raw, { store, secrets, log: logFor(ctx) });
         }, sessionFromHeaders(req.headers), geminiRoute.requested);
         return;
       }
       if (req.method === "POST" && (path === "/v1/chat/completions" || path === "/chat/completions")) {
-        const raw = await readBody(req);
+        const raw = mappedRaw(await readBody(req));
         const chatRoute = routeModel(store, modelOfBody(raw));
         await runWithPool(store, chatRoute.exposed, res, (r, member, ctx) => handleChatCompletions(req, r, member ? withModel(raw, member) : raw, { store, secrets, log: logFor(ctx) }), sessionFromHeaders(req.headers), chatRoute.requested);
         return;
@@ -1273,7 +1313,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
         return;
       }
       if (req.method === "POST" && (path === "/v1/messages" || path === "/messages")) {
-        const raw = await readBody(req);
+        const raw = mappedRaw(await readBody(req));
         const messagesRoute = routeModel(store, modelOfBody(raw));
         await runWithPool(store, messagesRoute.exposed, res, (r, member, ctx) => handleMessages(req, r, member ? withModel(raw, member) : raw, { store, secrets, log: logFor(ctx) }), sessionFromHeaders(req.headers), messagesRoute.requested);
         return;

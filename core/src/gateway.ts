@@ -2,6 +2,7 @@ import { anthropicModelList, catalogModels } from "./catalog.ts";
 import { keyLogFields, withKey } from "./keypool.ts";
 import { sessionFromHeaders } from "./session-id.ts";
 import { augmentedPreface, withChatInstruction, withResponsesInstruction } from "./instructions.ts";
+import { clientModelOf, relayMapped } from "./model-map.ts";
 import { outboundProxy } from "./proxy-fetch.ts";
 import { applyEffort, quirksFor, reasoningMemory, shapeChat, upstreamModelId, type Quirks } from "./quirks.ts";
 import { agentOf } from "./gateway-chat.ts";
@@ -78,6 +79,7 @@ export async function handleResponses(req: IncomingMessage, res: ServerResponse,
     return;
   }
   const exposed = String(body.model ?? "");
+  const replyAs = clientModelOf(req);
   const resolved = resolveModel(deps.store, exposed);
   if (!resolved) {
     sendJson(res, 404, errorBody(`EasySwitch has no provider for model "${exposed}". Expected "<provider>/<model>".`, "model_not_found"));
@@ -86,7 +88,8 @@ export async function handleResponses(req: IncomingMessage, res: ServerResponse,
   const { provider, model } = resolved;
   const finish = (status: number, note?: string, extra: Partial<GatewayLogEntry> = {}) =>
     deps.log({
-      at: new Date().toISOString(), model: exposed, providerId: provider.id, route: provider.route, harness: agentOf(req.headers.authorization, "codex"),
+      at: new Date().toISOString(), model: replyAs ?? exposed, providerId: provider.id, route: provider.route, harness: agentOf(req.headers.authorization, "codex"),
+      ...(replyAs ? { mappedTo: exposed } : {}),
       sessionId: sessionFromHeaders(req.headers),
       status, ms: Math.round(performance.now() - started), ...(note ? { note } : {}), ...extra,
     });
@@ -109,6 +112,11 @@ export async function handleResponses(req: IncomingMessage, res: ServerResponse,
       return;
     }
     res.writeHead(upstream.status, { "content-type": upstream.headers.get("content-type") ?? "text/event-stream" });
+    if (replyAs) {
+      res.on("finish", () => finish(upstream.status, undefined, keyLogFields({ keyId, keyNote })));
+      await relayMapped(upstream, res, replyAs);
+      return;
+    }
     if (upstream.body) Readable.fromWeb(upstream.body as import("node:stream/web").ReadableStream).pipe(res);
     else res.end();
     res.on("finish", () => finish(upstream.status, undefined, keyLogFields({ keyId, keyNote })));
@@ -140,7 +148,7 @@ export async function handleResponses(req: IncomingMessage, res: ServerResponse,
   }
 
   res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
-  const stream = new ResponsesStream(model, customTools, chunk => res.write(chunk), namespaced);
+  const stream = new ResponsesStream(replyAs ?? model, customTools, chunk => res.write(chunk), namespaced);
   stream.start();
   try {
     for await (const data of sseData(upstream.body)) {

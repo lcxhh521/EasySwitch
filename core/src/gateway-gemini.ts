@@ -7,6 +7,7 @@ import { chatToGemini, GeminiStream, geminiToChat } from "./gemini.ts";
 import { keyLogFields, withKey } from "./keypool.ts";
 import { sessionFromHeaders } from "./session-id.ts";
 import { augmentedPreface, withChatInstruction } from "./instructions.ts";
+import { clientModelOf } from "./model-map.ts";
 import { outboundProxy } from "./proxy-fetch.ts";
 import { quirksFor, reasoningDelta, reasoningMemory, shapeChat } from "./quirks.ts";
 import type { GatewayLogEntry } from "./types.ts";
@@ -48,6 +49,7 @@ function estimate(body: Json): number {
 export async function handleGemini(req: IncomingMessage, res: ServerResponse, match: RegExpExecArray, rawBody: string, deps: GatewayDeps): Promise<void> {
   const started = performance.now();
   const exposed = decodeURIComponent(match[2] ?? "").replace(/^models\//, "");
+  const replyAs = clientModelOf(req);
   const method = match[3];
   let body: Json;
   try {
@@ -70,7 +72,7 @@ export async function handleGemini(req: IncomingMessage, res: ServerResponse, ma
   const harness = agentFromAuth(req.headers.authorization ?? req.headers["x-goog-api-key"]);
   const stream = method === "streamGenerateContent";
   const finish = (status: number, note?: string, extra: Partial<GatewayLogEntry> = {}) =>
-    deps.log({ at: new Date().toISOString(), model: exposed, providerId: provider.id, route: "chat-translate", harness, sessionId: sessionFromHeaders(req.headers), status, ms: Math.round(performance.now() - started), ...(note ? { note } : {}), ...extra });
+    deps.log({ at: new Date().toISOString(), model: replyAs ?? exposed, providerId: provider.id, route: "chat-translate", harness, sessionId: sessionFromHeaders(req.headers), status, ms: Math.round(performance.now() - started), ...(note ? { note } : {}), ...(replyAs ? { mappedTo: exposed } : {}), ...extra });
 
   const { chat, dropped } = geminiToChat(body, model, { stream, streamUsage: provider.streamUsage });
   const quirks = quirksFor(provider.baseUrl, model);
@@ -103,7 +105,7 @@ export async function handleGemini(req: IncomingMessage, res: ServerResponse, ma
     }
     const message = ((json.choices as Json[] | undefined)?.[0]?.message ?? {}) as Json;
     reasoningMemory.remember((Array.isArray(message.tool_calls) ? (message.tool_calls as Json[]) : []).map(c => String(c.id)), reasoningDelta(message));
-    const out = chatToGemini(json, model);
+    const out = chatToGemini(json, replyAs ?? model);
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify(out));
     const u = out.usageMetadata as Json | undefined;
@@ -112,7 +114,7 @@ export async function handleGemini(req: IncomingMessage, res: ServerResponse, ma
   }
 
   res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
-  const out = new GeminiStream(model, chunk => res.write(chunk));
+  const out = new GeminiStream(replyAs ?? model, chunk => res.write(chunk));
   try {
     for await (const data of sseData(upstream.body)) {
       if (data === "[DONE]") break;

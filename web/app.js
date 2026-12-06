@@ -851,6 +851,15 @@ function skillCard() {
     </div>`;
 }
 
+function modelMapCard() {
+  const lines = (state.settings?.modelMap ?? []).map(item => `${item.from} -> ${item.to}`).join("\n");
+  return `<div class="section-head"><h2>模型映射</h2><span class="aside">左边是客户端请求的名字，右边是已经添加的来源模型或模型池。发出去的是右边，回复里仍是左边的名字</span></div>
+    <form class="card form" data-model-map-form style="padding:16px 18px">
+      <textarea name="maps" rows="4" placeholder="fast -> relay/gpt-4o-mini">${esc(lines)}</textarea>
+      <div class="controls"><button class="btn secondary" type="submit">保存模型映射</button></div>
+    </form>`;
+}
+
 function maskCard() {
   const lines = (state.settings?.mask ?? []).map(rule => (rule.block ? "!" : "") + rule.find).join("\n");
   return `<div class="section-head"><h2>脱敏</h2><span class="aside">请求离开发送前替换这些原文，成功的回复再还原。失败记录里仍是替换后的文本。行首加 ! 表示命中就拦住，不发出。</span></div>
@@ -872,6 +881,7 @@ function renderProviders() {
     ${state.providers.length ? poolsCard() : ""}
     ${instructionCard()}
     ${skillCard()}
+    ${modelMapCard()}
     ${maskCard()}
     ${backupCard()}`;
 }
@@ -2017,6 +2027,18 @@ document.addEventListener("input", e => {
   }
 });
 document.addEventListener("submit", async e => {
+  const modelMapForm = e.target.closest?.("form[data-model-map-form]");
+  if (modelMapForm) {
+    e.preventDefault();
+    const maps = String(new FormData(modelMapForm).get("maps") ?? "").split(/\n+/).map(line => line.trim()).filter(Boolean).map(line => {
+      const parts = line.split(/\s*(?:->|=>)\s*/);
+      return { from: parts[0] ?? "", to: parts[1] ?? "" };
+    });
+    try { await call("PUT", "/api/model-map", { maps }); toast(maps.length ? "模型映射已保存" : "已清空模型映射"); }
+    catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
   const skillForm = e.target.closest?.("form[data-skill-form]");
   if (skillForm) {
     e.preventDefault();

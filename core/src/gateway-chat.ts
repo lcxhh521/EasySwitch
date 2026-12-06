@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { keyLogFields, withKey } from "./keypool.ts";
 import { sessionFromHeaders } from "./session-id.ts";
 import { augmentedPreface, withChatInstruction } from "./instructions.ts";
+import { clientModelOf, restoreModel } from "./model-map.ts";
 import { outboundProxy } from "./proxy-fetch.ts";
 import { quirksFor, reasoningDelta, reasoningMemory, shapeChat } from "./quirks.ts";
 import { applyThinking } from "./gateway.ts";
@@ -74,6 +75,7 @@ export async function handleChatCompletions(req: IncomingMessage, res: ServerRes
     return;
   }
   const exposed = String(body.model ?? "");
+  const replyAs = clientModelOf(req);
   const resolved = resolveModel(deps.store, exposed);
   if (!resolved) {
     sendJson(res, 404, openaiError(`EasySwitch has no provider for model "${exposed}". Expected "<provider>/<model>".`, "not_found_error", "model_not_found"));
@@ -83,7 +85,8 @@ export async function handleChatCompletions(req: IncomingMessage, res: ServerRes
   const harness = agentFromAuth(req.headers.authorization);
   const finish = (status: number, note?: string, extra: Partial<GatewayLogEntry> = {}) =>
     deps.log({
-      at: new Date().toISOString(), model: exposed, providerId: provider.id, route: "chat-translate", harness,
+      at: new Date().toISOString(), model: replyAs ?? exposed, providerId: provider.id, route: "chat-translate", harness,
+      ...(replyAs ? { mappedTo: exposed } : {}),
       sessionId: sessionFromHeaders(req.headers),
       status, ms: Math.round(performance.now() - started), ...(note ? { note } : {}), ...extra,
     });
@@ -133,12 +136,37 @@ export async function handleChatCompletions(req: IncomingMessage, res: ServerRes
     tap.reasoning = reasoningDelta(message);
     tap.callIds = (Array.isArray(message.tool_calls) ? message.tool_calls as Json[] : []).map(c => String(c.id));
     tap.usage = readUsage(json.usage);
+    if (replyAs) restoreModel(json, replyAs);
     sendJson(res, 200, json);
     done();
     return;
   }
 
   res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
+  if (replyAs) {
+    try {
+      for await (const data of sseData(upstream.body)) {
+        if (data === "[DONE]") { res.write("data: [DONE]\n\n"); break; }
+        let json: Json;
+        try { json = JSON.parse(data) as Json; } catch { res.write(`data: ${data}\n\n`); continue; }
+        restoreModel(json, replyAs);
+        if (json.usage) tap.usage = readUsage(json.usage) ?? tap.usage;
+        const delta = ((json.choices as Json[] | undefined)?.[0]?.delta ?? {}) as Json;
+        tap.reasoning += reasoningDelta(delta);
+        for (const call of Array.isArray(delta.tool_calls) ? delta.tool_calls as Json[] : []) {
+          if (typeof call.id === "string" && !tap.callIds.includes(call.id)) tap.callIds.push(call.id);
+        }
+        res.write(`data: ${JSON.stringify(json)}\n\n`);
+      }
+    } catch (error) {
+      finish(200, `stream interrupted: ${String((error as Error).message ?? error)}`.slice(0, 120), keyLogFields({ keyId, keyNote }));
+      res.end();
+      return;
+    }
+    res.end();
+    done();
+    return;
+  }
   try {
     // Pass each chunk through untouched while a copy is read on the side.
     const tee = upstream.body.tee();

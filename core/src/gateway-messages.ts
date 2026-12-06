@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import { keyLogFields, withKey } from "./keypool.ts";
 import { sessionFromHeaders } from "./session-id.ts";
 import { augmentedPreface, withMessagesInstruction } from "./instructions.ts";
+import { clientModelOf, relayMapped } from "./model-map.ts";
 import { outboundProxy, proxyFetch } from "./proxy-fetch.ts";
 import { maskBlockedResponse, maskText, restoreResponse } from "./mask.ts";
 import { quirksFor, reasoningDelta, reasoningMemory, shapeChat, upstreamModelId } from "./quirks.ts";
@@ -52,6 +53,7 @@ export async function handleMessages(req: IncomingMessage, res: ServerResponse, 
   // The /model menu hands back es-claude ids; logs and errors use the plain name.
   const asked = String(body.model ?? "");
   const exposed = fromClaudeModelId(asked) ?? asked;
+  const replyAs = clientModelOf(req);
   body = withMessagesInstruction(body, augmentedPreface(deps.store, agentOf(req.headers.authorization, "claude")));
   const resolved = resolveModel(deps.store, exposed);
   if (!resolved && isNativeClaude(asked)) {
@@ -66,7 +68,8 @@ export async function handleMessages(req: IncomingMessage, res: ServerResponse, 
   const route = provider.messagesRoute ?? "chat-translate";
   const finish = (status: number, note?: string, extra: Partial<GatewayLogEntry> = {}) =>
     deps.log({
-      at: new Date().toISOString(), model: exposed, providerId: provider.id, route, harness: agentOf(req.headers.authorization, "claude"),
+      at: new Date().toISOString(), model: replyAs ?? exposed, providerId: provider.id, route, harness: agentOf(req.headers.authorization, "claude"),
+      ...(replyAs ? { mappedTo: exposed } : {}),
       sessionId: sessionFromHeaders(req.headers),
       status, ms: Math.round(performance.now() - started), ...(note ? { note } : {}), ...extra,
     });
@@ -97,6 +100,11 @@ export async function handleMessages(req: IncomingMessage, res: ServerResponse, 
       return;
     }
     res.writeHead(upstream.status, { "content-type": upstream.headers.get("content-type") ?? "application/json" });
+    if (replyAs) {
+      res.on("finish", () => finish(upstream.status, undefined, keyLogFields({ keyId, keyNote })));
+      await relayMapped(upstream, res, replyAs);
+      return;
+    }
     if (upstream.body) Readable.fromWeb(upstream.body as import("node:stream/web").ReadableStream).pipe(res);
     else res.end();
     res.on("finish", () => finish(upstream.status, undefined, keyLogFields({ keyId, keyNote })));
@@ -144,7 +152,7 @@ export async function handleMessages(req: IncomingMessage, res: ServerResponse, 
       (Array.isArray(upstreamMessage.tool_calls) ? upstreamMessage.tool_calls as Json[] : []).map(c => String(c.id)),
       reasoningDelta(upstreamMessage),
     );
-    const message = chatToMessage(json, model);
+    const message = chatToMessage(json, replyAs ?? model);
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify(message));
     const u = message.usage as { input_tokens: number; output_tokens: number; cache_read_input_tokens: number };
@@ -157,7 +165,7 @@ export async function handleMessages(req: IncomingMessage, res: ServerResponse, 
   }
 
   res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
-  const stream = new AnthropicStream(model, chunk => res.write(chunk));
+  const stream = new AnthropicStream(replyAs ?? model, chunk => res.write(chunk));
   stream.start();
   try {
     for await (const data of sseData(upstream.body)) {
