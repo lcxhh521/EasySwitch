@@ -16,6 +16,7 @@ import type { Pool } from "./types.ts";
  *            no successful sample yet stays after the ones that have one
  *   usage    the fewest recently recorded tokens go first; a member that has
  *            not answered yet stays ahead of the ones that have
+ *   weight   the higher saved weight goes first; a member with no weight counts as 1
  *
  * A session that already got a successful answer from one member tries that
  * member first on its next request, so a prompt cache can be reused. A member
@@ -72,6 +73,14 @@ export function poolMembers(store: Store, name: string, sessionId?: string): str
   }
   if (pool.strategy === "usage" && members.length > 1) {
     members = [...members].sort((a, b) => (usage.get(a) ?? 0) - (usage.get(b) ?? 0));
+  }
+  if (pool.strategy === "weight" && members.length > 1) {
+    const weightOf = (member: string): number => {
+      const weights = pool.weights ?? {};
+      const weight = weights[member];
+      return typeof weight === "number" && Number.isFinite(weight) && weight > 0 ? weight : 1;
+    };
+    members = [...members].sort((a, b) => weightOf(b) - weightOf(a));
   }
   if (sessionId) {
     const pinned = sticky.get(name + "\n" + sessionId);

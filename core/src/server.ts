@@ -437,14 +437,22 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       json(res, 200, { pools: store.pools().map(p => ({ ...p, live: liveMembers(store, p), efforts: poolEfforts(store, p) })) });
       return;
     }
-    const poolBody = (): { name: string; strategy: "order" | "rotate" | "fastest" | "usage"; members: string[] } | string => {
+    const poolBody = (): { name: string; strategy: "order" | "rotate" | "fastest" | "usage" | "weight"; members: string[]; weights: Record<string, number> } | string => {
       const name = String(body.name ?? "").trim();
-      const strategy = body.strategy === "rotate" ? "rotate" : body.strategy === "fastest" ? "fastest" : body.strategy === "usage" ? "usage" : "order";
+      const strategy = body.strategy === "rotate" ? "rotate" : body.strategy === "fastest" ? "fastest" : body.strategy === "usage" ? "usage" : body.strategy === "weight" ? "weight" : "order";
       const have = new Set(store.catalog().filter(m => m.providerId !== "pool").map(m => `${m.providerId}/${m.model}`));
       const members = [...new Set(((body.members as unknown[]) ?? []).map(String))].filter(m => have.has(m));
+      const weights: Record<string, number> = {};
+      const given = body.weights;
+      if (given && typeof given === "object" && !Array.isArray(given)) {
+        for (const [member, value] of Object.entries(given as Record<string, unknown>)) {
+          const weight = Number(value);
+          if (members.includes(member) && Number.isFinite(weight) && weight > 0) weights[member] = Math.min(100, Math.round(weight));
+        }
+      }
       if (!name) return "给这个池取个名字";
       if (members.length < 2) return "一个池至少要有两个来源，才谈得上切换";
-      return { name, strategy, members };
+      return { name, strategy, members, weights };
     };
     if (path === "/api/pools" && method === "POST") {
       const made = poolBody();
