@@ -803,6 +803,23 @@ function poolsCard() {
     </div>`;
 }
 
+let shownClientToken = "";
+function clientCard() {
+  const items = state.clients ?? [];
+  const rows = items.map(item => `<div class="row"><div class="grow"><div class="title">${esc(item.name)}</div><div class="sub">今天 ${esc(String(item.tokens ?? 0))} token${item.dailyTokens !== undefined ? ` / ${esc(String(item.dailyTokens))}` : ""}${item.dailyUsd !== undefined ? `，花费额度 ${esc(String(item.dailyUsd))}` : ""}</div></div><button class="btn secondary" type="button" data-client-del="${esc(item.id)}">删除</button></div>`).join("");
+  return `<div class="section-head"><h2>客户端额度</h2><span class="aside">带上这个令牌的请求计入该客户端。不带令牌的本机请求不变。令牌只在创建时显示一次，状态里只留哈希</span></div>
+    <div class="card" style="padding:16px 18px">
+      <form class="form" data-client-form>
+        <div class="field"><label>名称</label><input type="text" name="name" required maxlength="40"></div>
+        <div class="field"><label>每天 token 上限，可空</label><input type="number" name="dailyTokens" min="0" step="1"></div>
+        <div class="field"><label>每天花费上限（美元），可空</label><input type="number" name="dailyUsd" min="0" step="0.01"></div>
+        <div class="controls"><button class="btn secondary" type="submit">创建客户端</button></div>
+      </form>
+      ${shownClientToken ? `<p class="hint">新令牌：<code>${esc(shownClientToken)}</code> <button class="btn secondary" type="button" data-client-hide>我已复制</button></p>` : ""}
+      ${rows}
+    </div>`;
+}
+
 function otlpCard() {
   const url = state.settings?.otlpUrl ?? "";
   return `<div class="section-head"><h2>用量导出</h2><span class="aside">每次调用结束后把模型、状态和 token 发到这个地址。不发送提示词、密钥和工具名</span></div>
@@ -958,6 +975,7 @@ function renderProviders() {
     ${mcpCard()}
     ${paramCard()}
     ${maskCard()}
+    ${clientCard()}
     ${otlpCard()}
     ${backupCard()}`;
 }
@@ -1805,6 +1823,14 @@ async function refresh(force = false) {
 
 document.addEventListener("click", async e => {
   const t = e.target;
+  if (t.closest("[data-client-hide]")) { shownClientToken = ""; render(); return; }
+  const clientDel = t.closest("[data-client-del]");
+  if (clientDel) {
+    try { await call("DELETE", `/api/clients/${clientDel.dataset.clientDel}`); toast("已删除客户端"); }
+    catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
   const mcpDel = t.closest("[data-mcp-del]");
   if (mcpDel) {
     const servers = (state.mcpServers ?? []).filter(item => item.id !== mcpDel.dataset.mcpDel);
@@ -2150,6 +2176,23 @@ document.addEventListener("input", e => {
   }
 });
 document.addEventListener("submit", async e => {
+  const clientForm = e.target.closest?.("form[data-client-form]");
+  if (clientForm) {
+    e.preventDefault();
+    const data = new FormData(clientForm);
+    const body = { name: String(data.get("name") ?? "") };
+    const tokens = String(data.get("dailyTokens") ?? "").trim();
+    const usd = String(data.get("dailyUsd") ?? "").trim();
+    if (tokens) body.dailyTokens = Number(tokens);
+    if (usd) body.dailyUsd = Number(usd);
+    try {
+      const created = await call("POST", "/api/clients", body);
+      shownClientToken = created.token ?? "";
+      toast("已创建客户端");
+    } catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
   const otlpForm = e.target.closest?.("form[data-otlp-form]");
   if (otlpForm) {
     e.preventDefault();

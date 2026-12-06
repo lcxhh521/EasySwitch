@@ -204,6 +204,16 @@ export interface SavedMcp {
   args?: string[];
 }
 
+/** A named gateway client. The token is stored only as a hash. */
+export interface ClientAccess {
+  id: string;
+  name: string;
+  tokenHash: string;
+  createdAt: string;
+  dailyTokens?: number;
+  dailyUsd?: number;
+}
+
 export interface Settings {
   /** Augmented sessions get the EasySwitch MCP server, so any agent can hand work to the others. */
   agentCalls: boolean;
@@ -253,6 +263,8 @@ export interface GatewayLogEntry {
   route: ProviderRoute | MessagesRoute;
   /** The agent that made the call: "codex", "claude", or another agent's id; "chat" when unknown. */
   harness?: string;
+  /** Client name for a presented access token. Never the token. */
+  client?: string;
   sessionId?: string;
   status: number;
   ms: number;

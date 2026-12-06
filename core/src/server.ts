@@ -33,6 +33,8 @@ import { decryptBackup, encryptBackup, type BackupFile } from "./backup.ts";
 import { mappedModel, rememberClientModel, type ModelMap } from "./model-map.ts";
 import { normalizeParamRule, type ParamRule } from "./param-rules.ts";
 import { exportOtlp, otlpUrlAllowed } from "./otlp.ts";
+import { clientDecision, clientHash, clientId, clientToken, clientUsage, startOfDay } from "./client-keys.ts";
+import type { ClientAccess } from "./types.ts";
 import { mcpForAgent, normalizeMcp } from "./mcp-library.ts";
 import type { SavedMcp } from "./types.ts";
 import { instructionText, withChatInstruction, withMessagesInstruction, withResponsesInstruction } from "./instructions.ts";
@@ -133,8 +135,8 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
   const { store, secrets, port, ledger } = deps;
   const log: GatewayLogEntry[] = [];
   /** The log writer for one try: inside a pool it also says which pool and which try this is. */
-  const logFor = (ctx?: { pool: string; attempt: number; attempts: number; reason?: string }) => (entry: GatewayLogEntry) =>
-    pushLog(ctx ? { ...entry, pool: ctx.pool, attempt: ctx.attempt, attempts: ctx.attempts, ...(ctx.reason ? { poolReason: ctx.reason } : {}) } : entry);
+  const logFor = (ctx?: { pool: string; attempt: number; attempts: number; reason?: string }, client?: string) => (entry: GatewayLogEntry) =>
+    pushLog({ ...entry, ...(client ? { client } : {}), ...(ctx ? { pool: ctx.pool, attempt: ctx.attempt, attempts: ctx.attempts, ...(ctx.reason ? { poolReason: ctx.reason } : {}) } : {}) });
   const pushLog = (entry: GatewayLogEntry) => {
     priceEntry(store, entry);
     log.unshift(entry);
@@ -149,6 +151,26 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
     if (otlp) void exportOtlp(otlp, entry);
     console.log(`[gateway] ${entry.status} ${entry.route} ${entry.model} ${entry.ms}ms${entry.note ? ` (${entry.note})` : ""}`);
   };
+  function admitClient(req: IncomingMessage, res: ServerResponse): { name?: string } | undefined {
+    const raw = req.headers["x-easyswitch-client"];
+    const token = (Array.isArray(raw) ? raw[0] : raw)?.trim();
+    if (!token) return {};
+    const found = store.clients().find(item => item.tokenHash === clientHash(token));
+    if (!found) { json(res, 401, { error: "不认识这个客户端" }); return; }
+    let entries = log;
+    if (ledger) { try { entries = ledger.read(startOfDay()); } catch { entries = log; } }
+    const decision = clientDecision(found, clientUsage(entries, found.name));
+    if (!decision.ok) { json(res, 429, { error: decision.error }); return; }
+    return { name: found.name };
+  }
+  function publicClients() {
+    let entries = log;
+    if (ledger) { try { entries = ledger.read(startOfDay()); } catch { entries = log; } }
+    return store.clients().map(item => {
+      const usage = clientUsage(entries, item.name);
+      return { id: item.id, name: item.name, createdAt: item.createdAt, ...(item.dailyTokens !== undefined ? { dailyTokens: item.dailyTokens } : {}), ...(item.dailyUsd !== undefined ? { dailyUsd: item.dailyUsd } : {}), tokens: usage.tokens, usd: usage.usd };
+    });
+  }
   /** The executable for an agent: the two built-ins have their own finders, the rest come from detection. */
   async function agentBinary(id: string): Promise<string | undefined> {
     if (id === "codex") return findCodex();
@@ -418,6 +440,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
         accountSettings: store.accountSettings(),
         display: store.display(),
         settings: store.settings(),
+        clients: publicClients(),
         native: nativeFiles(),
         log,
       });
@@ -678,6 +701,28 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       }
     }
 
+    if (path === "/api/clients" && method === "POST") {
+      const name = String(body.name ?? "").trim();
+      if (!name || name.length > 40 || name.includes("\n")) { json(res, 400, { error: "客户端需要名称" }); return; }
+      const list = store.clients();
+      if (list.length >= 20) { json(res, 400, { error: "最多 20 个客户端" }); return; }
+      if (list.some(item => item.name === name)) { json(res, 400, { error: "客户端名称重复" }); return; }
+      const dailyTokens = body.dailyTokens === undefined || body.dailyTokens === null || body.dailyTokens === "" ? undefined : Number(body.dailyTokens);
+      const dailyUsd = body.dailyUsd === undefined || body.dailyUsd === null || body.dailyUsd === "" ? undefined : Number(body.dailyUsd);
+      if (dailyTokens !== undefined && (!Number.isFinite(dailyTokens) || dailyTokens < 0 || dailyTokens > 1e12)) { json(res, 400, { error: "每天 token 额度无效" }); return; }
+      if (dailyUsd !== undefined && (!Number.isFinite(dailyUsd) || dailyUsd < 0 || dailyUsd > 1_000_000)) { json(res, 400, { error: "每天花费额度无效" }); return; }
+      const token = clientToken();
+      const client: ClientAccess = { id: clientId(), name, tokenHash: clientHash(token), createdAt: new Date().toISOString(), ...(dailyTokens !== undefined ? { dailyTokens } : {}), ...(dailyUsd !== undefined ? { dailyUsd } : {}) };
+      store.saveClients([...list, client]);
+      json(res, 200, { id: client.id, name, token });
+      return;
+    }
+    const clientDelete = /^\/api\/clients\/(c[a-f0-9]+)$/.exec(path);
+    if (clientDelete && method === "DELETE") {
+      store.saveClients(store.clients().filter(item => item.id !== clientDelete[1]));
+      json(res, 200, { ok: true });
+      return;
+    }
     if (path === "/api/backup" && method === "POST") {
       const passphrase = String(body.passphrase ?? "");
       try {
@@ -1366,9 +1411,11 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
         return;
       }
       if (req.method === "POST" && (path === "/v1/responses" || path === "/responses")) {
+        const admitted = admitClient(req, res);
+        if (!admitted) return;
         const raw = mappedRaw(await readBody(req));
         const responsesRoute = routeModel(store, modelOfBody(raw));
-        await runWithPool(store, responsesRoute.exposed, res, (r, member, ctx) => handleResponses(req, r, member ? withModel(raw, member) : raw, { store, secrets, log: logFor(ctx) }), sessionFromHeaders(req.headers), responsesRoute.requested);
+        await runWithPool(store, responsesRoute.exposed, res, (r, member, ctx) => handleResponses(req, r, member ? withModel(raw, member) : raw, { store, secrets, log: logFor(ctx, admitted.name) }), sessionFromHeaders(req.headers), responsesRoute.requested);
         return;
       }
       if (path === "/mcp") {
@@ -1381,6 +1428,8 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       }
       const geminiMatch = req.method === "POST" ? GEMINI_PATH.exec(path) : null;
       if (geminiMatch) {
+        const admitted = admitClient(req, res);
+        if (!admitted) return;
         const raw = await readBody(req);
         const named = decodeURIComponent(geminiMatch[2] ?? "").replace(/^models\//, "");
         const target = mappedModel(store.settings().modelMap ?? [], named);
@@ -1391,14 +1440,16 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
           const rewrite = member ?? (target !== named ? target : undefined);
           const m = rewrite ? Object.assign([...geminiMatch], { index: geminiMatch.index, input: geminiMatch.input }) as unknown as RegExpExecArray : geminiMatch;
           if (rewrite) m[2] = `models/${encodeURIComponent(rewrite)}`;
-          return handleGemini(req, r, m, raw, { store, secrets, log: logFor(ctx) });
+          return handleGemini(req, r, m, raw, { store, secrets, log: logFor(ctx, admitted.name) });
         }, sessionFromHeaders(req.headers), geminiRoute.requested);
         return;
       }
       if (req.method === "POST" && (path === "/v1/chat/completions" || path === "/chat/completions")) {
+        const admitted = admitClient(req, res);
+        if (!admitted) return;
         const raw = mappedRaw(await readBody(req));
         const chatRoute = routeModel(store, modelOfBody(raw));
-        await runWithPool(store, chatRoute.exposed, res, (r, member, ctx) => handleChatCompletions(req, r, member ? withModel(raw, member) : raw, { store, secrets, log: logFor(ctx) }), sessionFromHeaders(req.headers), chatRoute.requested);
+        await runWithPool(store, chatRoute.exposed, res, (r, member, ctx) => handleChatCompletions(req, r, member ? withModel(raw, member) : raw, { store, secrets, log: logFor(ctx, admitted.name) }), sessionFromHeaders(req.headers), chatRoute.requested);
         return;
       }
       if (req.method === "POST" && (path === "/v1/messages/count_tokens" || path === "/messages/count_tokens")) {
@@ -1406,9 +1457,11 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
         return;
       }
       if (req.method === "POST" && (path === "/v1/messages" || path === "/messages")) {
+        const admitted = admitClient(req, res);
+        if (!admitted) return;
         const raw = mappedRaw(await readBody(req));
         const messagesRoute = routeModel(store, modelOfBody(raw));
-        await runWithPool(store, messagesRoute.exposed, res, (r, member, ctx) => handleMessages(req, r, member ? withModel(raw, member) : raw, { store, secrets, log: logFor(ctx) }), sessionFromHeaders(req.headers), messagesRoute.requested);
+        await runWithPool(store, messagesRoute.exposed, res, (r, member, ctx) => handleMessages(req, r, member ? withModel(raw, member) : raw, { store, secrets, log: logFor(ctx, admitted.name) }), sessionFromHeaders(req.headers), messagesRoute.requested);
         return;
       }
       if (req.method === "GET" && (path === "/v1/models" || path === "/models")) {

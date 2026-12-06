@@ -5,7 +5,7 @@ import { dataDir } from "./paths.ts";
 import type { SiwcAccount, SiwcStorage } from "./siwc.ts";
 import { catalogModels, type CatalogModel } from "./catalog.ts";
 import type { Profile } from "./types.ts";
-import type { Account, AccountSettings, DisplaySettings, HarnessBinding, Instruction, Pool, Provider, SavedMcp, Settings, Skill, Subagent } from "./types.ts";
+import type { Account, AccountSettings, ClientAccess, DisplaySettings, HarnessBinding, Instruction, Pool, Provider, SavedMcp, Settings, Skill, Subagent } from "./types.ts";
 
 interface StateFile {
   version: 1;
@@ -24,6 +24,7 @@ interface StateFile {
   skills?: Skill[];
   subagents?: Subagent[];
   mcpServers?: SavedMcp[];
+  clients?: ClientAccess[];
   /** Per agent, apart from its main model: thinking level and the other models it runs (sub-agent, small tasks). */
   prefs?: Record<string, AgentPrefs>;
 }
@@ -334,6 +335,15 @@ export class Store {
       if (!prefs.mcpIds.length) delete prefs.mcpIds;
       if (!Object.keys(prefs).length) delete this.state.prefs?.[agent];
     }
+    this.save();
+  }
+
+  clients(): ClientAccess[] {
+    return structuredClone(this.state.clients ?? []);
+  }
+
+  saveClients(list: ClientAccess[]): void {
+    this.state.clients = structuredClone(list);
     this.save();
   }
 
