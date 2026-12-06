@@ -996,6 +996,17 @@ function barPath(x, y, w, h) {
   return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
 }
 
+
+function chartTip(day) {
+  const parts = [`${thousands((day.inputTokens ?? 0) + (day.outputTokens ?? 0))} tokens`, `${day.calls ?? 0} 次调用`];
+  if (day.errors) parts.push(`${day.errors} 次失败`);
+  if (day.unmetered) parts.push(`${day.unmetered} 次未计量`);
+  if (day.subscription) parts.push(`${day.subscription} 次套餐内`);
+  if (day.unpriced) parts.push(`${day.unpriced} 次没有价格`);
+  return `<b>${day.day}</b><br>${parts.join(" · ")}${day.costUsd ? `<br>估算 ${money(day.costUsd)}` : ""}`;
+}
+globalThis.chartTip = chartTip;
+
 function drawChart() {
   const host = $("#chart");
   if (!host || !usage) return;
@@ -1028,7 +1039,7 @@ function drawChart() {
     const hit = e.target.closest(".bar-hit");
     if (!hit) { tip.hidden = true; return; }
     const d = days[Number(hit.dataset.i)];
-    tip.innerHTML = `<b>${d.day}</b><br>${thousands(d.inputTokens + d.outputTokens)} tokens · ${d.calls} 次调用${d.costUsd ? `<br>估算 ${money(d.costUsd)}` : ""}`;
+    tip.innerHTML = chartTip(d);
     const hb = host.getBoundingClientRect();
     tip.style.left = `${e.clientX - hb.left}px`;
     tip.style.top = `${e.clientY - hb.top - 10}px`;
