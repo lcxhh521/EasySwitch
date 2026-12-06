@@ -148,6 +148,15 @@ export function recordedCalls(entries: GatewayLogEntry[]): RecordedCall[] {
   });
 }
 
+export const RECENT_CALL_LIMIT = 30;
+
+/** Newest calls in the range, with the same fields exports are allowed to show. */
+export function recentCalls(entries: GatewayLogEntry[], limit = RECENT_CALL_LIMIT): RecordedCall[] {
+  return recordedCalls(entries)
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, Math.max(0, limit));
+}
+
 export function summarize(entries: GatewayLogEntry[], range: UsageRange, now = new Date()) {
   const totals = emptyTotals();
   const byProvider = new Map<string, Totals>();
@@ -210,5 +219,6 @@ export function summarize(entries: GatewayLogEntry[], range: UsageRange, now = n
       map.set(entry.sessionId, row);
       return map;
     }, new Map<string, Map<string, { calls: number; errors: number; unmetered: number; inputTokens: number; outputTokens: number; cachedTokens: number; costUsd: number }>>())].map(([id, models]) => [id, [...models.entries()].map(([model, totals]) => ({ model, ...totals }))])),
+    recentCalls: recentCalls(entries),
   };
 }

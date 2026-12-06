@@ -1079,6 +1079,12 @@ function renderUsage() {
     ? `<div class="tile"><div class="v">包月</div><div class="l">估算花费</div><div class="d">${t.subscription} 次调用在套餐内</div></div>`
     : `<div class="tile"><div class="v">${t.costUsd || !t.unpriced ? money(t.costUsd) : "—"}</div><div class="l">估算花费</div><div class="d">${[t.unpriced ? `${t.unpriced} 次没有价格` : "", t.subscription ? `${t.subscription} 次在套餐内` : ""].filter(Boolean).join(" · ") || "按各家公开的按量价格估算"}</div></div>`;
   const historyRows = usage.sessionModels ? historicalSessionRows(usage).map(row => `<tr><td class="mono">${esc(row.session)}</td><td class="mono">${esc(row.model)}</td><td class="num">${thousands(row.calls)}</td><td class="num">${compact(row.input)}</td><td class="num">${compact(row.output)}</td><td class="num">${compact(row.cached)}</td><td class="num">${row.errors}</td><td class="num">${row.unmetered}</td><td class="num">${row.cost > 0 ? money(row.cost) : "暂无"}</td></tr>`).join("") : "";
+  const recentRows = (usage.recentCalls ?? []).map(call => {
+    const client = call.harness ? agentMeta(call.harness).name : "—";
+    const when = new Date(call.at).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    const cost = call.pricing === "subscription" ? "套餐内" : call.pricing === "unpriced" ? "没有价格" : call.costUsd > 0 ? money(call.costUsd) : "暂无";
+    return "<tr><td>" + esc(when) + "</td><td>" + esc(client) + "</td><td class=\"mono\">" + esc(call.model) + "</td><td class=\"num\">" + call.status + "</td><td class=\"num\">" + call.ms + "</td><td class=\"num\">" + (call.inputTokens ?? "—") + "</td><td class=\"num\">" + (call.outputTokens ?? "—") + "</td><td class=\"num\">" + (call.cachedTokens ?? "—") + "</td><td class=\"num\">" + esc(cost) + "</td></tr>";
+  }).join("");
   const keyRows = usage.byKey ? keyUsageRows(usage, state?.providers).map(row => `<tr><td>${esc(row.source)}</td><td>${esc(row.label)}</td><td class="num">${thousands(row.calls)}</td><td class="num">${compact(row.input)}</td><td class="num">${compact(row.output)}</td><td class="num">${compact(row.cached)}</td><td class="num">${row.errors}</td><td class="num">${row.unmetered}</td><td class="num">${row.subscription}</td><td class="num">${row.unpriced}</td><td class="num">${row.calls ? Math.round((row.duration ?? 0) / row.calls) : "—"}</td><td class="num">${row.calls ? Math.round(((row.translated ?? 0) / row.calls) * 100) + "%" : "—"}</td></tr>`).join("") : "";
   return `
     <div class="section-head"><h2>用量</h2>
@@ -1116,7 +1122,10 @@ function renderUsage() {
     <div class="section-head"><h2>按 Key</h2></div>
     <div class="card">${keyRows ? `<table class="tbl"><tr><th>来源</th><th>Key</th><th class="num">调用</th><th class="num">输入</th><th class="num">输出</th><th class="num">缓存</th><th class="num">失败</th><th class="num">未计量</th><th class="num">套餐内</th><th class="num">没有价格</th><th class="num">平均耗时</th><th class="num">翻译</th></tr>${keyRows}</table>` : `<div class="empty">还没有按 Key 分开的用量</div>`}</div>
     <div class="section-head"><h2>历史会话</h2></div>
-    <div class="card">${historyRows ? `<table class="tbl"><tr><th>会话</th><th>模型</th><th class="num">调用</th><th class="num">输入</th><th class="num">输出</th><th class="num">缓存</th><th class="num">失败</th><th class="num">未计量</th><th class="num">估算花费</th></tr>${historyRows}</table>` : `<div class="empty">这个范围里还没有历史会话用量</div>`}</div>`;
+    <div class="card">${historyRows ? `<table class="tbl"><tr><th>会话</th><th>模型</th><th class="num">调用</th><th class="num">输入</th><th class="num">输出</th><th class="num">缓存</th><th class="num">失败</th><th class="num">未计量</th><th class="num">估算花费</th></tr>${historyRows}</table>` : `<div class="empty">这个范围里还没有历史会话用量</div>`}</div>
+    <div class="section-head"><h2>最近的调用</h2></div>
+    <p class="hint">没有余额接口的来源也列出每一次调用。页面只显示最近 30 次，完整名单在「导出范围内调用 CSV」里。</p>
+    <div class="card">${recentRows ? `<table class="tbl"><tr><th>时间</th><th>客户端</th><th>模型</th><th class="num">状态</th><th class="num">耗时</th><th class="num">输入</th><th class="num">输出</th><th class="num">缓存</th><th class="num">估算</th></tr>${recentRows}</table>` : `<div class="empty">这个范围里还没有调用</div>`}</div>`;
 }
 
 async function loadUsage() {
