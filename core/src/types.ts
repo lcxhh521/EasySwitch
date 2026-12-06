@@ -67,7 +67,7 @@ export interface Profile {
   id: string;
   name: string;
   bindings: HarnessBinding[];
-  prefs: Record<string, { effort?: string; tiers?: Record<string, string> }>;
+  prefs: Record<string, { effort?: string; tiers?: Record<string, string>; instructionId?: string; skillIds?: string[] }>;
   createdAt: string;
 }
 
@@ -172,6 +172,15 @@ export interface MaskRule {
 export interface Instruction {
   id: string;
   name: string;
+  text: string;
+}
+
+/** A skill carried only by augmented requests. It is not installed into an agent directory. */
+export interface Skill {
+  id: string;
+  name: string;
+  /** When the skill should be used. */
+  description: string;
   text: string;
 }
 

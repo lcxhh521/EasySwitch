@@ -5,7 +5,7 @@ import { dataDir } from "./paths.ts";
 import type { SiwcAccount, SiwcStorage } from "./siwc.ts";
 import { catalogModels, type CatalogModel } from "./catalog.ts";
 import type { Profile } from "./types.ts";
-import type { Account, AccountSettings, DisplaySettings, HarnessBinding, Instruction, Pool, Provider, Settings } from "./types.ts";
+import type { Account, AccountSettings, DisplaySettings, HarnessBinding, Instruction, Pool, Provider, Settings, Skill } from "./types.ts";
 
 interface StateFile {
   version: 1;
@@ -21,6 +21,7 @@ interface StateFile {
   pools?: Pool[];
   profiles?: Profile[];
   instructions?: Instruction[];
+  skills?: Skill[];
   /** Per agent, apart from its main model: thinking level and the other models it runs (sub-agent, small tasks). */
   prefs?: Record<string, AgentPrefs>;
 }
@@ -31,6 +32,8 @@ export interface AgentPrefs {
   tiers?: Record<string, string>;
   /** Saved instruction used on this agent's augmented requests. */
   instructionId?: string;
+  /** Saved skills added to this agent's augmented requests. */
+  skillIds?: string[];
 }
 
 const EMPTY: StateFile = { version: 1, providers: [], bindings: [] };
@@ -253,11 +256,12 @@ export class Store {
   }
 
   /** Changes one agent's preferences. `effort: ""` clears the level; a tier set to `""` clears that tier. */
-  setPrefs(agent: string, patch: { effort?: string; tiers?: Record<string, string>; instructionId?: string }): AgentPrefs {
+  setPrefs(agent: string, patch: { effort?: string; tiers?: Record<string, string>; instructionId?: string; skillIds?: string[] }): AgentPrefs {
     const cur = this.prefs(agent);
     const next: AgentPrefs = { ...cur };
     if (patch.effort !== undefined) { if (patch.effort) next.effort = patch.effort; else delete next.effort; }
     if (patch.instructionId !== undefined) { if (patch.instructionId) next.instructionId = patch.instructionId; else delete next.instructionId; }
+    if (patch.skillIds !== undefined) { if (patch.skillIds.length) next.skillIds = patch.skillIds; else delete next.skillIds; }
     if (patch.tiers) {
       const tiers = { ...(cur.tiers ?? {}) };
       for (const [k, v] of Object.entries(patch.tiers)) { if (v) tiers[k] = v; else delete tiers[k]; }
@@ -275,6 +279,21 @@ export class Store {
 
   saveInstructions(list: Instruction[]): void {
     this.state.instructions = structuredClone(list);
+    this.save();
+  }
+
+  skills(): Skill[] {
+    return structuredClone(this.state.skills ?? []);
+  }
+
+  saveSkills(list: Skill[]): void {
+    const ids = new Set(list.map(item => item.id));
+    this.state.skills = structuredClone(list);
+    for (const prefs of Object.values(this.state.prefs ?? {})) {
+      if (!prefs.skillIds) continue;
+      prefs.skillIds = prefs.skillIds.filter(id => ids.has(id));
+      if (!prefs.skillIds.length) delete prefs.skillIds;
+    }
     this.save();
   }
 

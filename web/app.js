@@ -829,6 +829,28 @@ function instructionCard() {
     </form>`;
 }
 
+function skillCard() {
+  const items = state.skills ?? [];
+  const checks = (id, label) => {
+    if (!items.length) return "";
+    const on = new Set(state.prefs?.[id]?.skillIds ?? []);
+    const boxes = items.map(item => `<label class="hint"><input type="checkbox" data-skill="${esc(id)}" value="${esc(item.id)}" ${on.has(item.id) ? "checked" : ""}> ${esc(item.name)}</label>`).join(" ");
+    return `<div class="hint">${esc(label)}：${boxes}</div>`;
+  };
+  const rows = items.map(item => `<div class="row"><div class="grow"><div class="title">${esc(item.name)}</div><div class="sub">${esc(item.description)} · ${esc(item.text.slice(0, 80))}</div></div><button class="btn secondary" type="button" data-skill-del="${esc(item.id)}">删除</button></div>`).join("");
+  return `<div class="section-head"><h2>技能</h2><span class="aside">只加在发往外接来源的增强请求里，原样转发的原生请求不动，也不写入 agent 自己的文件</span></div>
+    <div class="card" style="padding:16px 18px">
+      <form class="form" data-skill-form>
+        <div class="field"><label>名称</label><input type="text" name="name" required maxlength="40"></div>
+        <div class="field"><label>什么时候用</label><input type="text" name="description" required maxlength="200"></div>
+        <div class="field"><label>正文</label><textarea name="text" rows="4" required></textarea></div>
+        <div class="controls"><button class="btn secondary" type="submit">保存一个技能</button></div>
+      </form>
+      ${checks("codex", "ChatGPT")}${checks("claude", "Claude Code")}
+      ${rows}
+    </div>`;
+}
+
 function maskCard() {
   const lines = (state.settings?.mask ?? []).map(rule => (rule.block ? "!" : "") + rule.find).join("\n");
   return `<div class="section-head"><h2>脱敏</h2><span class="aside">请求离开发送前替换这些原文，成功的回复再还原。失败记录里仍是替换后的文本。行首加 ! 表示命中就拦住，不发出。</span></div>
@@ -849,6 +871,7 @@ function renderProviders() {
     </div>
     ${state.providers.length ? poolsCard() : ""}
     ${instructionCard()}
+    ${skillCard()}
     ${maskCard()}
     ${backupCard()}`;
 }
@@ -1608,6 +1631,17 @@ function syncTaskForm() {
 }
 document.addEventListener("input", e => { if (e.target.closest?.("form[data-task-form]")) syncTaskForm(); });
 document.addEventListener("change", async e => {
+  const skill = e.target.closest?.("[data-skill]");
+  if (skill) {
+    const agent = skill.dataset.skill;
+    const ids = [...document.querySelectorAll(`[data-skill="${agent}"]:checked`)].map(el => el.value);
+    try {
+      await call("PUT", `/api/bindings/${agent}/skills`, { ids });
+      toast(ids.length ? "这些技能会加在这个 agent 发往外接来源的请求里" : "已不再附加技能");
+    } catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
   const instruction = e.target.closest?.("[data-instruction]");
   if (instruction) {
     try {
@@ -1654,6 +1688,14 @@ async function refresh(force = false) {
 
 document.addEventListener("click", async e => {
   const t = e.target;
+  const skillDel = t.closest("[data-skill-del]");
+  if (skillDel) {
+    const skills = (state.skills ?? []).filter(item => item.id !== skillDel.dataset.skillDel);
+    try { await call("PUT", "/api/skills", { skills }); toast("已删除技能"); }
+    catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
   const instructionDel = t.closest("[data-instruction-del]");
   if (instructionDel) {
     const instructions = (state.instructions ?? []).filter(item => item.id !== instructionDel.dataset.instructionDel);
@@ -1975,6 +2017,16 @@ document.addEventListener("input", e => {
   }
 });
 document.addEventListener("submit", async e => {
+  const skillForm = e.target.closest?.("form[data-skill-form]");
+  if (skillForm) {
+    e.preventDefault();
+    const data = new FormData(skillForm);
+    const skills = [...(state.skills ?? []), { id: "s" + Date.now().toString(36), name: String(data.get("name") ?? ""), description: String(data.get("description") ?? ""), text: String(data.get("text") ?? "") }];
+    try { await call("PUT", "/api/skills", { skills }); toast("已保存技能"); }
+    catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
   const instructionForm = e.target.closest?.("form[data-instruction-form]");
   if (instructionForm) {
     e.preventDefault();

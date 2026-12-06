@@ -31,7 +31,7 @@ import { sessionFromHeaders } from "./session-id.ts";
 import { normalizeProxy } from "./proxy-fetch.ts";
 import { decryptBackup, encryptBackup, type BackupFile } from "./backup.ts";
 import { instructionText, withChatInstruction, withMessagesInstruction, withResponsesInstruction } from "./instructions.ts";
-import type { Instruction } from "./types.ts";
+import type { Instruction, Skill } from "./types.ts";
 import { TaskBook, type Task } from "./tasks.ts";
 import { sessionToken } from "./gateway-chat.ts";
 import { chatgptStatus, gatewayBase, prepareLauncher, restartChatgpt } from "./chatgpt.ts";
@@ -373,6 +373,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
         claudeLogin: store.settings().claudeNative && await claudeLoggedIn(),
         prefs: store.allPrefs(),
         instructions: store.instructions(),
+        skills: store.skills(),
         pools: store.pools().map(p => ({ ...p, live: liveMembers(store, p) })),
         profiles: store.profiles().map(p => ({ id: p.id, name: p.name, agents: p.bindings.length })),
         modelEfforts: Object.fromEntries(store.catalog().map(m => [`${m.providerId}/${m.model}`, m.efforts])),
@@ -1123,6 +1124,42 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       const chosen = String(body.id ?? "").trim();
       if (chosen && !store.instructions().some(item => item.id === chosen)) { json(res, 400, { error: "没有这条指令" }); return; }
       json(res, 200, store.setPrefs(id, { instructionId: chosen }));
+      return;
+    }
+    if (path === "/api/skills" && method === "PUT") {
+      if (!Array.isArray(body.skills)) { json(res, 400, { error: "技能需要是列表" }); return; }
+      const skills: Skill[] = [];
+      for (const item of body.skills) {
+        if (!item || typeof item !== "object") { json(res, 400, { error: "技能无效" }); return; }
+        const name = String((item as { name?: unknown }).name ?? "").trim();
+        const description = String((item as { description?: unknown }).description ?? "").trim();
+        const text = String((item as { text?: unknown }).text ?? "").trim();
+        const id = String((item as { id?: unknown }).id ?? "s" + (skills.length + 1)).replace(/[^a-z0-9-]/gi, "").slice(0, 40) || "s" + (skills.length + 1);
+        if (!name || !description || text.length < 1 || name.length > 40 || description.length > 200 || text.length > 8000) {
+          json(res, 400, { error: "技能需要名称和用途，正文最多 8000 字" });
+          return;
+        }
+        if (skills.some(saved => saved.id === id)) { json(res, 400, { error: "技能编号重复" }); return; }
+        skills.push({ id, name, description, text });
+        if (skills.length > 20) { json(res, 400, { error: "最多 20 个技能" }); return; }
+      }
+      store.saveSkills(skills);
+      json(res, 200, { skills });
+      return;
+    }
+    const skillPick = /^\/api\/bindings\/([a-z0-9-]+)\/skills$/.exec(path);
+    if (skillPick && method === "PUT") {
+      const id = skillPick[1] ?? "";
+      if (!Array.isArray(body.ids)) { json(res, 400, { error: "技能需要是列表" }); return; }
+      const known = new Set(store.skills().map(item => item.id));
+      const ids: string[] = [];
+      for (const item of body.ids) {
+        const skillId = String(item ?? "").trim();
+        if (!known.has(skillId)) { json(res, 400, { error: "没有这个技能" }); return; }
+        if (!ids.includes(skillId)) ids.push(skillId);
+        if (ids.length > 8) { json(res, 400, { error: "一个 agent 最多附加 8 个技能" }); return; }
+      }
+      json(res, 200, store.setPrefs(id, { skillIds: ids }));
       return;
     }
 

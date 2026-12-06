@@ -1,0 +1,30 @@
+import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { augmentedPreface, withChatInstruction } from "../src/instructions.ts";
+import { skillBlock } from "../src/skills.ts";
+import { Store } from "../src/store.ts";
+
+test("a skill is added only for the agent that selected it", () => {
+  const store = new Store(mkdtempSync(join(tmpdir(), "es-skill-")));
+  store.saveSkills([{ id: "review", name: "Review", description: "Review a diff", text: "Look for bugs." }]);
+  store.saveInstructions([{ id: "focus", name: "Focus", text: "Be brief." }]);
+  assert.equal(skillBlock(store, "codex"), "");
+  store.setPrefs("codex", { skillIds: ["missing", "review"], instructionId: "focus" });
+  const block = skillBlock(store, "codex");
+  assert.match(block, /not written into the agent's own files/);
+  assert.match(block, /# Review/);
+  assert.match(block, /Look for bugs/);
+  assert.equal(skillBlock(store, "claude"), "");
+  const preface = augmentedPreface(store, "codex");
+  assert.equal(preface.startsWith("Be brief."), true);
+  assert.match(preface, /# Review/);
+  const chat = withChatInstruction({ messages: [{ role: "user", content: "Hi" }] }, preface);
+  assert.match(String(chat.messages[0]?.content), /Be brief\.[\s\S]*# Review/);
+  store.saveSkills([]);
+  assert.deepEqual(store.prefs("codex").skillIds, undefined);
+  store.setPrefs("codex", { skillIds: [] });
+  assert.equal(augmentedPreface(store, "codex"), "Be brief.");
+});

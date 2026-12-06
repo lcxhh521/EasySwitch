@@ -1,4 +1,5 @@
 import type { Store } from "./store.ts";
+import { skillBlock } from "./skills.ts";
 
 type ChatMessage = { role?: string; content?: unknown };
 
@@ -6,6 +7,11 @@ export function instructionText(store: Store, harness: string): string {
   const id = store.prefs(harness).instructionId;
   if (!id) return "";
   return store.instructions().find(item => item.id === id)?.text.trim() ?? "";
+}
+
+/** Instruction first, then any selected skills. Empty when the agent selected neither. */
+export function augmentedPreface(store: Store, harness: string): string {
+  return [instructionText(store, harness), skillBlock(store, harness)].filter(Boolean).join("\n\n");
 }
 
 export function withChatInstruction<T extends { messages?: ChatMessage[] }>(payload: T, text: string): T {
