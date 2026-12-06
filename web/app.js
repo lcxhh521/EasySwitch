@@ -888,6 +888,7 @@ function renderSessions() {
     </div></div>
 
     <div class="section-head"><h2>运行中的增强会话</h2></div>
+    <div class="section-head"><button class="btn secondary" data-session-context-export ${running.length ? "" : "disabled"}>导出会话上下文 CSV</button></div>
     <div class="card">${running.length ? `<table class="tbl"><tr><th>Agent</th><th>模型</th><th>启动于</th><th>进程</th><th></th></tr>
       ${running.map(s => `<tr><td>${icon(agentMeta(s.harness).icon, "sm")} ${esc(agentMeta(s.harness).name)}</td><td class="mono">${esc(s.model ?? "")}</td>
         <td>${s.startedAt ? ago(s.startedAt) : "—"}</td><td class="mono">${s.pid}</td>
@@ -1133,6 +1134,38 @@ function downloadModelDayUsageCsv() {
   }
 }
 
+function sessionContextCsv(sessions) {
+  if (!Array.isArray(sessions)) throw new Error("Invalid session context");
+  const rows = sessions.flatMap(session => (session.recordedModels ?? []).map(row => {
+    const input = row.inputTokens ?? 0, cached = row.cachedTokens ?? 0;
+    if (!Number.isFinite(input) || input < 0 || !Number.isFinite(cached) || cached < 0 || !Number.isSafeInteger(row.calls) || row.calls < 0) throw new Error("Invalid session context");
+    return [session.pid, row.model, row.calls, input, cached, input > 0 ? Math.round((cached / input) * 100) : ""];
+  }));
+  return "\uFEFF" + [["会话", "模型", "调用次数", "已记录输入 Token", "已记录缓存 Token", "缓存占比"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
+}
+globalThis.sessionContextCsv = sessionContextCsv;
+
+function downloadSessionContextCsv() {
+  const sessions = state?.sessionDetails ?? [];
+  if (!sessions.length) return;
+  let url, link;
+  try {
+    url = URL.createObjectURL(new Blob([sessionContextCsv(sessions)], { type: "text/csv;charset=utf-8" }));
+    link = document.createElement("a");
+    link.href = url;
+    link.download = "easyswitch-session-context.csv";
+    link.hidden = true;
+    document.body.append(link);
+    link.click();
+    toast("已请求下载会话上下文 CSV。");
+  } catch {
+    toast("未能导出会话上下文。");
+  } finally {
+    link?.remove();
+    if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+
 function downloadTotalUsageCsv() {
   if (!usage) return;
   let url, link;
@@ -1296,6 +1329,7 @@ document.addEventListener("click", async e => {
   if (t.closest("[data-client-usage-export]")) { downloadClientUsageCsv(); return; }
   if (t.closest("[data-total-usage-export]")) { downloadTotalUsageCsv(); return; }
   if (t.closest("[data-model-day-export]")) { downloadModelDayUsageCsv(); return; }
+  if (t.closest("[data-session-context-export]")) { downloadSessionContextCsv(); return; }
   if (t.closest("#guard-chip")) { if (popover) closePopover(); else if (state) openGuard($("#guard-chip")); return; }
 
   const pick = t.closest("[data-pick]");
