@@ -909,7 +909,8 @@ function renderSessions() {
 
     <div class="section-head"><h2>运行中的增强会话</h2></div>
     <p class="hint">${contextSummary}</p>
-    <div class="section-head"><button class="btn secondary" data-session-context-export ${running.length ? "" : "disabled"}>导出会话上下文 CSV</button></div>
+    <div class="section-head"><button class="btn secondary" data-session-context-export ${running.length ? "" : "disabled"}>导出会话上下文 CSV</button>
+      <button class="btn secondary" data-session-call-export ${running.length ? "" : "disabled"}>导出调用明细 CSV</button></div>
     <div class="card">${running.length ? `<table class="tbl"><tr><th>Agent</th><th>模型</th><th>启动于</th><th>进程</th><th></th></tr>
       ${running.map(s => `<tr><td>${icon(agentMeta(s.harness).icon, "sm")} ${esc(agentMeta(s.harness).name)}</td><td class="mono">${esc(s.model ?? "")}</td>
         <td>${s.startedAt ? ago(s.startedAt) : "—"}</td><td class="mono">${s.pid}</td>
@@ -1238,6 +1239,55 @@ function downloadSessionContextCsv() {
   }
 }
 
+function sessionCallCsv(sessions, entries) {
+  if (!Array.isArray(sessions) || !Array.isArray(entries)) throw new Error("Invalid session calls");
+  const known = new Map(sessions.map(session => [String(session.pid), session]));
+  const rows = entries.flatMap(entry => {
+    const session = known.get(String(entry.sessionId ?? ""));
+    if (!session) return [];
+    const startedAt = typeof session.startedAt === "string" && Number.isFinite(Date.parse(session.startedAt)) ? new Date(session.startedAt).toISOString() : "";
+    const at = typeof entry.at === "string" && Number.isFinite(Date.parse(entry.at)) ? new Date(entry.at).toISOString() : "";
+    const input = entry.inputTokens ?? "";
+    const output = entry.outputTokens ?? "";
+    const cached = entry.cachedTokens ?? "";
+    for (const value of [input, output, cached]) {
+      if (value !== "" && (!Number.isFinite(value) || value < 0)) throw new Error("Invalid session calls");
+    }
+    if (!Number.isSafeInteger(entry.status) || !Number.isFinite(entry.ms) || entry.ms < 0) throw new Error("Invalid session calls");
+    const cost = entry.costUsd ?? "";
+    if (cost !== "" && (!Number.isFinite(cost) || cost < 0)) throw new Error("Invalid session calls");
+    const route = entry.route === "chat-translate" ? "翻译" : "原样";
+    const retry = (entry.attempt ?? 1) > 1 ? "是" : "否";
+    const unmetered = entry.inputTokens === undefined && entry.outputTokens === undefined ? "是" : "否";
+    const pricing = entry.costNote === "subscription" ? "套餐内" : entry.costNote === "unpriced" ? "没有价格" : cost === "" ? "" : "已估算";
+    const dropped = Array.isArray(entry.dropped) ? entry.dropped.length : 0;
+    return [[session.pid, startedAt, at, entry.model ?? "", entry.status, entry.ms, input, output, cached, cost, route, retry, unmetered, pricing, dropped]];
+  });
+  return "\uFEFF" + [["会话", "启动时间", "请求时间", "模型", "状态", "耗时", "已记录输入 Token", "已记录输出 Token", "已记录缓存 Token", "已记录估算费用", "路由", "重试", "未计量", "费用说明", "丢弃数量"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
+}
+globalThis.sessionCallCsv = sessionCallCsv;
+
+function downloadSessionCallCsv() {
+  const sessions = state?.sessionDetails ?? [];
+  if (!sessions.length) return;
+  let url, link;
+  try {
+    url = URL.createObjectURL(new Blob([sessionCallCsv(sessions, state?.log ?? [])], { type: "text/csv;charset=utf-8" }));
+    link = document.createElement("a");
+    link.href = url;
+    link.download = "easyswitch-session-calls.csv";
+    link.hidden = true;
+    document.body.append(link);
+    link.click();
+    toast("已请求下载调用明细 CSV。");
+  } catch {
+    toast("未能导出调用明细。");
+  } finally {
+    link?.remove();
+    if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+
 function downloadTotalUsageCsv() {
   if (!usage) return;
   let url, link;
@@ -1402,6 +1452,7 @@ document.addEventListener("click", async e => {
   if (t.closest("[data-total-usage-export]")) { downloadTotalUsageCsv(); return; }
   if (t.closest("[data-model-day-export]")) { downloadModelDayUsageCsv(); return; }
   if (t.closest("[data-session-context-export]")) { downloadSessionContextCsv(); return; }
+  if (t.closest("[data-session-call-export]")) { downloadSessionCallCsv(); return; }
   if (t.closest("#guard-chip")) { if (popover) closePopover(); else if (state) openGuard($("#guard-chip")); return; }
 
   const pick = t.closest("[data-pick]");
