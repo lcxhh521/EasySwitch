@@ -369,12 +369,13 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
         sessionDetails: (await sessionDetails()).map(session => {
           const rows = log.filter(entry => entry.sessionId === String(session.pid));
           const models = [...rows.reduce((map, entry) => {
-            const current = map.get(entry.model) ?? { calls: 0, errors: 0, unmetered: 0, retries: 0, subscription: 0, unpriced: 0, costUsd: 0, inputTokens: 0, outputTokens: 0, cachedTokens: 0, durationMs: 0, lastAt: "" };
+            const current = map.get(entry.model) ?? { calls: 0, errors: 0, unmetered: 0, retries: 0, subscription: 0, unpriced: 0, dropped: 0, costUsd: 0, inputTokens: 0, outputTokens: 0, cachedTokens: 0, durationMs: 0, lastAt: "" };
             current.calls += 1;
             if (entry.status >= 400) current.errors += 1;
             if ((entry.attempt ?? 1) > 1) current.retries += 1;
             if (entry.costNote === "subscription") current.subscription += 1;
             if (entry.costNote === "unpriced") current.unpriced += 1;
+            if (entry.dropped?.length) current.dropped += 1;
             if (entry.inputTokens === undefined && entry.outputTokens === undefined) current.unmetered += 1;
             current.costUsd += entry.costUsd ?? 0;
             current.inputTokens += entry.inputTokens ?? 0;
@@ -384,7 +385,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
             if (entry.at > current.lastAt) current.lastAt = entry.at;
             map.set(entry.model, current);
             return map;
-          }, new Map<string, { calls: number; errors: number; unmetered: number; costUsd: number; inputTokens: number; outputTokens: number; cachedTokens: number; durationMs: number; retries: number; subscription: number; unpriced: number; lastAt: string }>()).entries()].map(([model, totals]) => ({ model, ...totals }));
+          }, new Map<string, { calls: number; errors: number; unmetered: number; costUsd: number; inputTokens: number; outputTokens: number; cachedTokens: number; durationMs: number; retries: number; subscription: number; unpriced: number; dropped: number; lastAt: string }>()).entries()].map(([model, totals]) => ({ model, ...totals }));
           return { ...session, recordedCostUsd: rows.reduce((sum, entry) => sum + (entry.costUsd ?? 0), 0), recordedModels: models };
         }),
         accounts: store.accounts().map(publicAccount),
