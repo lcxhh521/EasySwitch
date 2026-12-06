@@ -1,5 +1,5 @@
-import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
+import { execFile, execFileSync } from "node:child_process";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -11,7 +11,8 @@ const run = promisify(execFile);
  * Entries come from a survey of what opencodex (MIT), Magpie (MIT) and CC Switch
  * list as supported, plus the vendors' own agents; the survey and the per-agent
  * launch hooks are recorded in PROVENANCE.md. Detection is read-only: a binary
- * on PATH or an app bundle, nothing is started.
+ * on PATH or an app bundle, nothing is started. An app bundle's version is
+ * read from its Info.plist; a command that is not inside an app has no version.
  *
  * support:
  *  - "ready"   EasySwitch can start an augmented session on the user's models.
@@ -141,6 +142,50 @@ export interface DetectedAgent extends AgentInfo {
   installed: boolean;
   /** Where it was found (a path), when installed. */
   where?: string;
+  /** Short version from the app bundle, when it has one. */
+  version?: string;
+}
+
+
+export function versionFromPlist(text: string): string | undefined {
+  const short = text.match(/<key>\s*CFBundleShortVersionString\s*<\/key>\s*<string>([^<]*)<\/string>/);
+  const build = text.match(/<key>\s*CFBundleVersion\s*<\/key>\s*<string>([^<]*)<\/string>/);
+  return cleanVersion(short?.[1] ?? build?.[1] ?? "");
+}
+
+function cleanVersion(value: string): string | undefined {
+  const version = value.trim();
+  if (!version || version.length > 40 || /[\u0000-\u001f]/.test(version)) return undefined;
+  return version;
+}
+
+function bundleRoot(where: string): string | undefined {
+  let candidate = where;
+  if (!candidate.endsWith(".app")) {
+    try { candidate = realpathSync(where); } catch { return undefined; }
+  }
+  if (candidate.endsWith(".app")) return candidate;
+  const at = candidate.indexOf(".app/");
+  return at > 0 ? candidate.slice(0, at + 4) : undefined;
+}
+
+function bundleVersion(where: string): string | undefined {
+  const root = bundleRoot(where);
+  if (!root) return undefined;
+  const file = join(root, "Contents", "Info.plist");
+  if (!existsSync(file)) return undefined;
+  try {
+    const buf = readFileSync(file);
+    if (buf.subarray(0, 6).toString("utf8") === "bplist") {
+      const out = execFileSync("/usr/bin/plutil", ["-convert", "json", "-o", "-", file], { timeout: 1000, encoding: "utf8", maxBuffer: 1_000_000 });
+      const parsed = JSON.parse(out) as { CFBundleShortVersionString?: unknown; CFBundleVersion?: unknown };
+      const value = typeof parsed.CFBundleShortVersionString === "string" ? parsed.CFBundleShortVersionString : typeof parsed.CFBundleVersion === "string" ? parsed.CFBundleVersion : "";
+      return cleanVersion(value);
+    }
+    return versionFromPlist(buf.toString("utf8"));
+  } catch {
+    return undefined;
+  }
 }
 
 function appPath(name: string): string | undefined {
@@ -175,6 +220,7 @@ export async function detectAgents(agents: readonly AgentInfo[] = AGENTS): Promi
       (a.bins ?? []).map(b => bins.get(b)).find(Boolean)
       ?? (a.paths ?? []).find(p => existsSync(p))
       ?? (a.apps ?? []).map(appPath).find(Boolean);
-    return { ...a, installed: Boolean(where), ...(where ? { where } : {}) };
+    const version = where ? bundleVersion(where) : undefined;
+    return { ...a, installed: Boolean(where), ...(where ? { where } : {}), ...(version ? { version } : {}) };
   });
 }
