@@ -130,6 +130,10 @@ export const AGENTS: AgentInfo[] = [
   A("pencil", "Pencil", "社区", "desktop", "open", [], "letter:P", "只检测并打开，不写它的配置", { apps: ["Pencil", "pen.dev"] }),
   A("lody", "Lody", "社区", "desktop", "open", [], "letter:L", "只检测并打开，不写它的配置", { apps: ["Lody", "Lody OSS", "Lody Nightly"] }),
   A("paseo", "Paseo", "社区", "desktop", "open", [], "letter:P", "只检测并打开，不写它的配置", { apps: ["Paseo"] }),
+  A("feynman", "Feynman", "社区", "cli", "open", [], "letter:F", "只检测并打开，不写它的配置", { bins: ["feynman"] }),
+  A("prime-agent", "Prime Agent", "社区", "cli", "open", [], "letter:P", "只检测并打开，不写它的配置", { bins: ["prime-agent"] }),
+  A("omo", "OmO", "社区", "cli", "open", [], "letter:O", "只检测并打开，不写它的配置", { bins: ["omo"] }),
+  A("tuanjie-cowork", "Tuanjie Cowork", "团结", "desktop", "open", [], "letter:T", "只检测并打开，不写它的配置", { apps: ["Tuanjie Cowork"] }),
 ];
 
 export interface DetectedAgent extends AgentInfo {
