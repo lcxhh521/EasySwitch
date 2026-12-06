@@ -999,6 +999,7 @@ function barPath(x, y, w, h) {
 
 function chartTip(day) {
   const parts = [`${thousands((day.inputTokens ?? 0) + (day.outputTokens ?? 0))} tokens`, `${day.calls ?? 0} 次调用`];
+  if (day.cachedTokens) parts.push(`${thousands(day.cachedTokens)} 缓存`);
   if (day.errors) parts.push(`${day.errors} 次失败`);
   if (day.unmetered) parts.push(`${day.unmetered} 次未计量`);
   if (day.subscription) parts.push(`${day.subscription} 次套餐内`);
@@ -1063,7 +1064,7 @@ function renderUsage() {
   const providerRows = Object.entries(usage.byProvider).sort((a, b) => b[1].calls - a[1].calls).map(([id, v]) => {
     const p = providerById(id);
     const details = (usage.modelDays ?? []).filter(row => row.provider === id && row.calls > 0).sort((a, b) => b.calls - a.calls || a.model.localeCompare(b.model));
-    const detailRows = details.map(row => `<tr><td></td><td colspan="9" class="hint">${esc(row.day)} · ${esc(row.model)} · ${thousands(row.calls)} 次 · 输入 ${compact(row.inputTokens)} · 输出 ${compact(row.outputTokens)} · 未计量 ${thousands(row.unmetered ?? 0)} 次 · 套餐内 ${thousands(row.subscription ?? 0)} 次 · 没有价格 ${thousands(row.unpriced ?? 0)} 次</td></tr>`).join("");
+    const detailRows = details.map(row => `<tr><td></td><td colspan="9" class="hint">${esc(row.day)} · ${esc(row.model)} · ${thousands(row.calls)} 次 · 输入 ${compact(row.inputTokens)} · 输出 ${compact(row.outputTokens)} · 缓存 ${compact(row.cachedTokens ?? 0)} · 未计量 ${thousands(row.unmetered ?? 0)} 次 · 套餐内 ${thousands(row.subscription ?? 0)} 次 · 没有价格 ${thousands(row.unpriced ?? 0)} 次</td></tr>`).join("");
     return `<tr><td>${p ? icon(p.icon, "sm") : ""} ${esc(p?.name ?? id)}</td><td class="num">${thousands(v.calls)}</td>
       <td class="num">${compact(v.inputTokens)}</td><td class="num">${compact(v.outputTokens)}</td>
       <td class="num">${v.inputTokens ? `${Math.round((v.cachedTokens / v.inputTokens) * 100)}%` : "—"}</td><td class="num">${thousands(v.unmetered ?? 0)}</td><td class="num">${thousands(v.subscription ?? 0)}</td><td class="num">${thousands(v.unpriced ?? 0)}</td><td class="num">${v.errors}</td>
