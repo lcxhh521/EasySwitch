@@ -875,6 +875,10 @@ function renderSessions() {
       <div><div class="t">${esc(p.name)}</div><div class="s">${esc(status)}</div></div></div>`;
   };
   const running = state.sessionDetails ?? [];
+  const contextRows = running.flatMap(session => session.recordedModels ?? []);
+  const contextInput = contextRows.reduce((sum, row) => sum + (row.inputTokens ?? 0), 0);
+  const contextCached = contextRows.reduce((sum, row) => sum + (row.cachedTokens ?? 0), 0);
+  const contextSummary = contextRows.length ? `已记录上下文 ${compact(contextInput)} · 缓存 ${compact(contextCached)}${contextInput > 0 ? ` · 缓存占比 ${Math.round((contextCached / contextInput) * 100)}%` : ""}` : "已记录上下文暂无";
   return `
     <div class="section-head"><h2>会话</h2><span class="aside"><span class="chip ok"><span class="dot"></span>实时</span></span></div>
     <div class="card"><div class="flow" id="flow">
@@ -888,6 +892,7 @@ function renderSessions() {
     </div></div>
 
     <div class="section-head"><h2>运行中的增强会话</h2></div>
+    <p class="hint">${contextSummary}</p>
     <div class="section-head"><button class="btn secondary" data-session-context-export ${running.length ? "" : "disabled"}>导出会话上下文 CSV</button></div>
     <div class="card">${running.length ? `<table class="tbl"><tr><th>Agent</th><th>模型</th><th>启动于</th><th>进程</th><th></th></tr>
       ${running.map(s => `<tr><td>${icon(agentMeta(s.harness).icon, "sm")} ${esc(agentMeta(s.harness).name)}</td><td class="mono">${esc(s.model ?? "")}</td>
