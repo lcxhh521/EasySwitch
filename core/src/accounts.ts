@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import type { Account, AccountSettings } from "./types.ts";
 import type { Store } from "./store.ts";
+import { normalizeProxy } from "./proxy-fetch.ts";
 
 /**
  * Several subscription logins per harness, for one person on one Mac.
@@ -108,10 +109,17 @@ export function touch(store: Store, id: string): void {
 
 /** The environment overrides and variables to clear for one session on this account. */
 export function accountEnv(account: Account): { set: Record<string, string>; unset: string[] } {
-  return account.harness === "codex"
-    ? { set: { [HOME_VAR.codex]: account.home }, unset: ["OPENAI_API_KEY", "CODEX_API_KEY"] }
-    // Claude Code prefers these over the login in the account's directory.
-    : { set: { [HOME_VAR.claude]: account.home }, unset: ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_OAUTH_TOKEN"] };
+  const set: Record<string, string> = { [account.harness === "codex" ? HOME_VAR.codex : HOME_VAR.claude]: account.home };
+  // Claude Code prefers these over the login in the account's directory.
+  const unset = account.harness === "codex"
+    ? ["OPENAI_API_KEY", "CODEX_API_KEY"]
+    : ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_OAUTH_TOKEN"];
+  const proxy = normalizeProxy(account.proxy);
+  if (proxy) {
+    set.HTTP_PROXY = proxy;
+    set.HTTPS_PROXY = proxy;
+  }
+  return { set, unset };
 }
 
 function shellQuote(arg: string): string {

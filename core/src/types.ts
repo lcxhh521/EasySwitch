@@ -164,6 +164,8 @@ export interface Account {
   lastUsedAt?: string;
   /** Marked as out of quota until then; auto-pick skips it, and it comes back by itself. */
   restUntil?: string;
+  /** Optional http proxy for this account's own launch. No username or password. */
+  proxy?: string;
 }
 
 /** Switches that apply to every launch. */

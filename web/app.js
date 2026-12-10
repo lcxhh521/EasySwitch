@@ -424,7 +424,11 @@ function accountRow(a) {
       <button class="btn secondary" data-acc-rest="${esc(a.id)}" data-on="${resting ? "0" : "1"}">${resting ? "恢复" : "撞限额了"}</button>
       <button class="btn secondary" data-acc-toggle="${esc(a.id)}" data-enabled="${a.enabled ? "0" : "1"}">${a.enabled ? "停用" : "启用"}</button>
       <button class="btn danger" data-acc-del="${esc(a.id)}">移除</button>
-    </div>`;
+    </div>
+    <form class="controls" data-acc-proxy="${esc(a.id)}" style="padding:0 18px 12px">
+      <input type="text" name="proxy" value="${esc(a.proxy ?? "")}" placeholder="这个账号单独的代理，可空。http://127.0.0.1:7890" style="flex:1">
+      <button class="btn secondary" type="submit">保存代理</button>
+    </form>`;
 }
 
 function renderAccounts() {
@@ -455,7 +459,7 @@ function renderAccounts() {
       <div class="controls"><button class="btn" data-acc-autopick="on">我已了解，开启</button><button class="btn secondary" data-acc-autopick="cancel">取消</button></div></div>` : ""}
     </div>
     ${section("codex")}${section("claude")}
-    <p class="hint">每个账号有自己的登录目录（ChatGPT用 <code>CODEX_HOME</code>，Claude Code 用 <code>CLAUDE_CONFIG_DIR</code>），只对这一次启动生效，不会改动你平时用的 ~/.codex 和 ~/.claude。移除账号只删记录，目录和登录会保留在 EasySwitch 的数据目录里。</p>`;
+    <p class="hint">每个账号有自己的登录目录（ChatGPT用 <code>CODEX_HOME</code>，Claude Code 用 <code>CLAUDE_CONFIG_DIR</code>），只对这一次启动生效，不会改动你平时用的 ~/.codex 和 ~/.claude。可以为这个账号填一个不带账号密码的 http 代理，只加在这一次启动上。移除账号只删记录，目录和登录会保留在 EasySwitch 的数据目录里。</p>`;
 }
 
 /** First-run onboarding: paste whatever the vendor handed you, everything else is automatic. */
@@ -2547,6 +2551,14 @@ document.addEventListener("submit", async e => {
     return;
   }
       const backupForm = e.target.closest("form[data-backup-form]");
+  const accProxy = e.target.closest("form[data-acc-proxy]");
+  if (accProxy) {
+    e.preventDefault();
+    try { await call("PATCH", `/api/accounts/${accProxy.dataset.accProxy}`, { proxy: String(new FormData(accProxy).get("proxy") ?? "") }); toast("已保存这个账号的代理"); }
+    catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
   if (backupForm) {
     e.preventDefault();
     const passphrase = String(new FormData(backupForm).get("passphrase") ?? "");

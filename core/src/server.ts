@@ -1011,8 +1011,17 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
         return;
       }
       if (method === "PATCH") {
+        if (body.proxy !== undefined) {
+          const proxyText = String(body.proxy ?? "").trim();
+          if (proxyText && !normalizeProxy(proxyText)) { json(res, 400, { error: "代理需要是不带账号密码的 http:// 地址" }); return; }
+        }
         if (typeof body.label === "string" && body.label.trim()) account.label = body.label.trim();
         if (typeof body.enabled === "boolean") account.enabled = body.enabled;
+        if (body.proxy !== undefined) {
+          const proxy = normalizeProxy(String(body.proxy ?? ""));
+          if (proxy) account.proxy = proxy;
+          else delete account.proxy;
+        }
         store.upsertAccount(account);
         if (body.rest === true) markResting(store, account.id, typeof body.restHours === "number" ? new Date(Date.now() + body.restHours * 3_600_000) : undefined);
         if (body.rest === false) clearResting(store, account.id);
