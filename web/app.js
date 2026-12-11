@@ -1173,10 +1173,11 @@ function renderSessions() {
     <p class="hint">${contextSummary}</p>
     <div class="section-head"><button class="btn secondary" data-session-context-export ${running.length ? "" : "disabled"}>导出会话上下文 CSV</button>
       <button class="btn secondary" data-session-call-export ${running.length ? "" : "disabled"}>导出调用明细 CSV</button></div>
-    <div class="card">${running.length ? `<table class="tbl"><tr><th>Agent</th><th>模型</th><th>启动于</th><th>进程</th><th></th></tr>
+    <div class="card">${running.length ? `<table class="tbl"><tr><th>Agent</th><th>模型</th><th>再开一次</th><th>启动于</th><th>进程</th><th></th></tr>
       ${running.map(s => `<tr><td>${icon(agentMeta(s.harness).icon, "sm")} ${esc(agentMeta(s.harness).name)}</td><td class="mono">${esc(s.model ?? "")}</td>
+        <td class="mono">${s.resumeCommand ? esc(s.resumeCommand) : "—"}</td>
         <td>${s.startedAt ? ago(s.startedAt) : "—"}</td><td class="mono">${s.pid}</td>
-        <td class="num"><button class="btn secondary" data-stop="${s.pid}">结束</button></td></tr>
+        <td class="num">${s.resumeCommand ? `<button class="btn secondary" type="button" data-copy-command="${esc(s.resumeCommand)}">复制命令</button> ` : ""}<button class="btn secondary" data-stop="${s.pid}">结束</button></td></tr>
         ${(s.recordedModels ?? []).map(row => {
           const cached = row.cachedTokens ?? 0, input = row.inputTokens ?? 0;
           const output = row.outputTokens ?? 0;
@@ -1207,7 +1208,7 @@ function renderSessions() {
           const providerShare = ` · 来源 ${providers} 个`;
           const statuses = row.statuses ?? 0;
           const statusShare = ` · 状态 ${statuses} 种`;
-          return `<tr><td></td><td colspan="4" class="hint">${esc(row.model)} · ${row.calls} 次 · 成功 ${successes} 次${successShare} · 失败 ${errors} 次${errorShare} · 未计量 ${unmetered} 次${unmeteredShare}${averageDuration}${retryShare}${costNotes}${droppedShare}${routeShare}${providerShare}${statusShare} · 已记录上下文 ${compact(input)}${average} · 输出 ${compact(output)}${averageOutput} · 缓存 ${compact(cached)}${averageCached}${shares}${when} · 已记录估算 ${row.costUsd > 0 ? money(row.costUsd) : "暂无"}</td></tr>`;
+          return `<tr><td></td><td colspan="5" class="hint">${esc(row.model)} · ${row.calls} 次 · 成功 ${successes} 次${successShare} · 失败 ${errors} 次${errorShare} · 未计量 ${unmetered} 次${unmeteredShare}${averageDuration}${retryShare}${costNotes}${droppedShare}${routeShare}${providerShare}${statusShare} · 已记录上下文 ${compact(input)}${average} · 输出 ${compact(output)}${averageOutput} · 缓存 ${compact(cached)}${averageCached}${shares}${when} · 已记录估算 ${row.costUsd > 0 ? money(row.costUsd) : "暂无"}</td></tr>`;
         }).join("")}`).join("")}</table>`
       : `<div class="empty">没有运行中的增强会话；你的 agent 都在走原生</div>`}</div>
 
@@ -1339,7 +1340,7 @@ function renderUsage() {
   const costTile = t.subscription && !t.costUsd
     ? `<div class="tile"><div class="v">包月</div><div class="l">估算花费</div><div class="d">${t.subscription} 次调用在套餐内</div></div>`
     : `<div class="tile"><div class="v">${t.costUsd || !t.unpriced ? money(t.costUsd) : "—"}</div><div class="l">估算花费</div><div class="d">${[t.unpriced ? `${t.unpriced} 次没有价格` : "", t.subscription ? `${t.subscription} 次在套餐内` : ""].filter(Boolean).join(" · ") || "按各家公开的按量价格估算"}</div></div>`;
-  const historyRows = usage.sessionModels ? historicalSessionRows(usage).map(row => `<tr><td class="mono">${esc(row.session)}</td><td class="mono">${esc(row.model)}</td><td class="num">${thousands(row.calls)}</td><td class="num">${compact(row.input)}</td><td class="num">${compact(row.output)}</td><td class="num">${compact(row.cached)}</td><td class="num">${row.errors}</td><td class="num">${row.unmetered}</td><td class="num">${row.cost > 0 ? money(row.cost) : "暂无"}</td></tr>`).join("") : "";
+  const historyRows = usage.sessionModels ? historicalSessionRows(usage).map(row => `<tr><td class="mono">${esc(row.session)}</td><td class="mono">${esc(row.model)}</td><td class="num">${thousands(row.calls)}</td><td class="num">${compact(row.input)}</td><td class="num">${compact(row.output)}</td><td class="num">${compact(row.cached)}</td><td class="num">${row.errors}</td><td class="num">${row.unmetered}</td><td class="num">${row.cost > 0 ? money(row.cost) : "暂无"}</td><td class="mono">${row.command ? esc(row.command) : "—"}${row.command ? ` <button class="btn secondary" type="button" data-copy-command="${esc(row.command)}">复制</button>` : ""}</td></tr>`).join("") : "";
   const recentRows = (usage.recentCalls ?? []).map(call => {
     const client = call.harness ? agentMeta(call.harness).name : "—";
     const when = new Date(call.at).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -1383,7 +1384,7 @@ function renderUsage() {
     <div class="section-head"><h2>按 Key</h2></div>
     <div class="card">${keyRows ? `<table class="tbl"><tr><th>来源</th><th>Key</th><th class="num">调用</th><th class="num">输入</th><th class="num">输出</th><th class="num">缓存</th><th class="num">失败</th><th class="num">未计量</th><th class="num">套餐内</th><th class="num">没有价格</th><th class="num">平均耗时</th><th class="num">翻译</th></tr>${keyRows}</table>` : `<div class="empty">还没有按 Key 分开的用量</div>`}</div>
     <div class="section-head"><h2>历史会话</h2></div>
-    <div class="card">${historyRows ? `<table class="tbl"><tr><th>会话</th><th>模型</th><th class="num">调用</th><th class="num">输入</th><th class="num">输出</th><th class="num">缓存</th><th class="num">失败</th><th class="num">未计量</th><th class="num">估算花费</th></tr>${historyRows}</table>` : `<div class="empty">这个范围里还没有历史会话用量</div>`}</div>
+    <div class="card">${historyRows ? `<table class="tbl"><tr><th>会话</th><th>模型</th><th class="num">调用</th><th class="num">输入</th><th class="num">输出</th><th class="num">缓存</th><th class="num">失败</th><th class="num">未计量</th><th class="num">估算花费</th><th>再开一次</th></tr>${historyRows}</table>` : `<div class="empty">这个范围里还没有历史会话用量</div>`}</div>
     <div class="section-head"><h2>最近的调用</h2></div>
     <p class="hint">没有余额接口的来源也列出每一次调用。页面只显示最近 30 次，完整名单在「导出范围内调用 CSV」里。</p>
     <div class="card">${recentRows ? `<table class="tbl"><tr><th>时间</th><th>客户端</th><th>模型</th><th class="num">状态</th><th class="num">耗时</th><th class="num">输入</th><th class="num">输出</th><th class="num">缓存</th><th class="num">估算</th></tr>${recentRows}</table>` : `<div class="empty">这个范围里还没有调用</div>`}</div>`;
@@ -1487,14 +1488,15 @@ function historicalSessionRows(summary) {
       const calls = row?.calls, cost = row?.costUsd ?? 0, input = row?.inputTokens, output = row?.outputTokens, cached = row?.cachedTokens, errors = row?.errors, unmetered = row?.unmetered;
       if (typeof row?.model !== "string" || !Number.isSafeInteger(calls) || calls < 0 || !Number.isFinite(cost) || cost < 0 || !Number.isFinite(input) || input < 0 || !Number.isFinite(output) || output < 0 || !Number.isFinite(cached) || cached < 0 || !Number.isSafeInteger(errors) || errors < 0 || !Number.isSafeInteger(unmetered) || unmetered < 0) throw new Error("Invalid session usage");
       if (!calls && !cost) return [];
-      return [{ session, model: row.model, calls, input, output, cached, errors, unmetered, cost }];
+      const command = typeof row.resumeCommand === "string" && /^es [a-z0-9-]+ -m \S+$/.test(row.resumeCommand) ? row.resumeCommand : "";
+      return [{ session, model: row.model, calls, input, output, cached, errors, unmetered, cost, command }];
     });
   }).sort((a, b) => b.cost - a.cost || b.calls - a.calls || a.session.localeCompare(b.session) || a.model.localeCompare(b.model));
 }
 
 function historicalSessionCsv(summary) {
-  const rows = historicalSessionRows(summary).map(row => [row.session, row.model, row.calls, row.input, row.output, row.cached, row.errors, row.unmetered, row.cost]);
-  return "\uFEFF" + [["会话", "模型", "调用次数", "输入 Token", "输出 Token", "缓存 Token", "失败次数", "未计量次数", "已记录估算费用"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
+  const rows = historicalSessionRows(summary).map(row => [row.session, row.model, row.calls, row.input, row.output, row.cached, row.errors, row.unmetered, row.cost, row.command]);
+  return "\uFEFF" + [["会话", "模型", "调用次数", "输入 Token", "输出 Token", "缓存 Token", "失败次数", "未计量次数", "已记录估算费用", "再开一次"], ...rows].map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(",")).join("\r\n") + "\r\n";
 }
 globalThis.historicalSessionCsv = historicalSessionCsv;
 
@@ -1918,6 +1920,13 @@ async function refresh(force = false) {
 
 document.addEventListener("click", async e => {
   const t = e.target;
+  const copyCmd = t.closest("[data-copy-command]");
+  if (copyCmd) {
+    const command = copyCmd.dataset.copyCommand ?? "";
+    try { await navigator.clipboard.writeText(command); toast("已复制启动命令"); }
+    catch { toast(command); }
+    return;
+  }
   const wake = t.closest("[data-wake]");
   if (wake) {
     try { await call("PUT", "/api/settings", { keepAwake: wake.dataset.wake === "on" }); toast(wake.dataset.wake === "on" ? "已开启保持唤醒" : "已关闭保持唤醒"); }

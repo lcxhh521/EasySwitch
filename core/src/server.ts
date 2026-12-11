@@ -51,6 +51,7 @@ import { sessionToken } from "./gateway-chat.ts";
 import { chatgptStatus, gatewayBase, prepareLauncher, restartChatgpt } from "./chatgpt.ts";
 import { costOf, ratesFor } from "./pricing/cost.ts";
 import { accountCommandLine, clearResting, createAccount, isResting, markResting, pickAccount, touch as touchAccount } from "./accounts.ts";
+import { resumeCommand } from "./resume-command.ts";
 import { keySecretId, newKeyId } from "./keypool.ts";
 import { nativeFiles } from "./native.ts";
 import { listModels, probeProvider } from "./probe.ts";
@@ -469,7 +470,8 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
             map.set(entry.model, current);
             return map;
           }, new Map<string, { calls: number; errors: number; unmetered: number; costUsd: number; inputTokens: number; outputTokens: number; cachedTokens: number; durationMs: number; retries: number; subscription: number; unpriced: number; dropped: number; translated: number; passthrough: number; providers: Set<string>; statuses: Set<number>; lastAt: string }>()).entries()].map(([model, totals]) => ({ model, ...totals, providers: totals.providers.size, statuses: totals.statuses.size }));
-          return { ...session, recordedCostUsd: rows.reduce((sum, entry) => sum + (entry.costUsd ?? 0), 0), recordedModels: models };
+          const command = resumeCommand(session.harness, session.model);
+          return { ...session, recordedCostUsd: rows.reduce((sum, entry) => sum + (entry.costUsd ?? 0), 0), recordedModels: models, ...(command ? { resumeCommand: command } : {}) };
         }),
         accounts: store.accounts().map(publicAccount),
         accountSettings: store.accountSettings(),

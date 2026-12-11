@@ -2,6 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { dataDir } from "./paths.ts";
 import type { GatewayLogEntry } from "./types.ts";
+import { resumeCommand } from "./resume-command.ts";
 
 /**
  * Usage ledger: one JSON line per gateway request, numbers only — never
@@ -206,7 +207,7 @@ export function summarize(entries: GatewayLogEntry[], range: UsageRange, now = n
     }, new Map<string, number>())]),
     sessionModels: Object.fromEntries([...entries.reduce((map, entry) => {
       if (!entry.sessionId || !entry.model) return map;
-      const row = map.get(entry.sessionId) ?? new Map<string, { calls: number; errors: number; unmetered: number; inputTokens: number; outputTokens: number; cachedTokens: number; costUsd: number }>();
+      const row = map.get(entry.sessionId) ?? new Map<string, { calls: number; errors: number; unmetered: number; inputTokens: number; outputTokens: number; cachedTokens: number; costUsd: number; harness?: string; mixed?: boolean }>();
       const current = row.get(entry.model) ?? { calls: 0, errors: 0, unmetered: 0, inputTokens: 0, outputTokens: 0, cachedTokens: 0, costUsd: 0 };
       current.calls += 1;
       if (entry.status >= 400) current.errors += 1;
@@ -215,10 +216,17 @@ export function summarize(entries: GatewayLogEntry[], range: UsageRange, now = n
       current.outputTokens += entry.outputTokens ?? 0;
       current.cachedTokens += entry.cachedTokens ?? 0;
       current.costUsd += entry.costUsd ?? 0;
+      if (!current.mixed) {
+        if (!current.harness) current.harness = entry.harness;
+        else if (entry.harness && entry.harness !== current.harness) { current.harness = undefined; current.mixed = true; }
+      }
       row.set(entry.model, current);
       map.set(entry.sessionId, row);
       return map;
-    }, new Map<string, Map<string, { calls: number; errors: number; unmetered: number; inputTokens: number; outputTokens: number; cachedTokens: number; costUsd: number }>>())].map(([id, models]) => [id, [...models.entries()].map(([model, totals]) => ({ model, ...totals }))])),
+    }, new Map<string, Map<string, { calls: number; errors: number; unmetered: number; inputTokens: number; outputTokens: number; cachedTokens: number; costUsd: number; harness?: string; mixed?: boolean }>>())].map(([id, models]) => [id, [...models.entries()].map(([model, totals]) => {
+      const command = resumeCommand(totals.harness, model);
+      return { model, calls: totals.calls, errors: totals.errors, unmetered: totals.unmetered, inputTokens: totals.inputTokens, outputTokens: totals.outputTokens, cachedTokens: totals.cachedTokens, costUsd: totals.costUsd, ...(command ? { resumeCommand: command } : {}) };
+    })])),
     recentCalls: recentCalls(entries),
   };
 }
