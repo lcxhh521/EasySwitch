@@ -260,6 +260,8 @@ export interface Settings {
   imageGen?: boolean;
   /** `provider/model` for that image call. Not a key. */
   imageModel?: string;
+  /** Daily recorded-estimate reminder in USD. Not a provider quota or bill. */
+  spendAlertUsd?: number;
 }
 
 /** How money is shown: USD as priced, or converted at the user's own rate. */

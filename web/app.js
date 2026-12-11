@@ -1362,6 +1362,12 @@ function renderUsage() {
       <button class="btn secondary" data-session-usage-export ${usage ? "" : "disabled"}>导出历史会话 CSV</button>
       <button class="btn secondary" data-recorded-calls-export ${usage ? "" : "disabled"}>导出范围内调用 CSV</button>
     </div>
+    ${usage.spendAlert ? `<p class="hint">${usage.spendAlert.over ? "已达到" : "未达到"}今天的估算提醒线：已记录 ${money(usage.spendAlert.todayUsd)}，提醒线 ${money(usage.spendAlert.limit)}。这是 EasySwitch 记下的估算，不是厂商账单或剩余额度。</p>` : ""}
+    <form class="controls" data-spend-alert style="margin:0 0 12px">
+      <label class="hint">每天估算提醒（美元，留空关闭）</label>
+      <input type="number" name="usd" min="0" step="0.01" value="${state.settings?.spendAlertUsd ?? ""}" style="width:140px">
+      <button class="btn secondary" type="submit">保存提醒线</button>
+    </form>
     <div class="card tiles">
       <div class="tile"><div class="v">${compact(t.inputTokens + t.outputTokens)}</div><div class="l">Token</div><div class="d">输入 ${compact(t.inputTokens)} · 输出 ${compact(t.outputTokens)}</div></div>
       <div class="tile"><div class="v">${compact(t.cachedTokens)}</div><div class="l">缓存读取</div><div class="d">命中率 ${hit}</div></div>
@@ -2322,6 +2328,17 @@ document.addEventListener("submit", async e => {
       const created = await call("POST", "/api/clients", body);
       shownClientToken = created.token ?? "";
       toast("已创建客户端");
+    } catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
+  const spendForm = e.target.closest?.("form[data-spend-alert]");
+  if (spendForm) {
+    e.preventDefault();
+    const raw = String(new FormData(spendForm).get("usd") ?? "").trim();
+    try {
+      await call("PUT", "/api/settings", { spendAlertUsd: raw === "" ? "" : Number(raw) });
+      toast(raw === "" ? "已关闭估算提醒" : "已保存估算提醒线");
     } catch (error) { toast(error.message); }
     await refresh(true);
     return;

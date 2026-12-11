@@ -105,6 +105,13 @@ export function rangeStart(range: UsageRange, now = new Date()): Date | undefine
   return start;
 }
 
+/** Compares today's recorded estimate with the user's own reminder. Not a provider quota. */
+export function spendAlert(todayUsd: number, limit: number | undefined): { todayUsd: number; limit: number; over: boolean } | undefined {
+  if (typeof limit !== "number" || !Number.isFinite(limit) || limit <= 0) return undefined;
+  const today = Number.isFinite(todayUsd) && todayUsd > 0 ? todayUsd : 0;
+  return { todayUsd: today, limit, over: today >= limit };
+}
+
 
 export interface RecordedCall {
   at: string;

@@ -13,7 +13,7 @@ import { handleMcp, mcpEndpoint, type McpDeps } from "./mcp.ts";
 import { handleResponses, listExposedModels, resolveModel } from "./gateway.ts";
 import { handleCountTokens, handleMessages } from "./gateway-messages.ts";
 import { augmentedSessions, claudeCapabilities, claudeLoggedIn, findClaude, findCodex, launchInTerminal, sessionDetails } from "./launch.ts";
-import { rangeStart, recordedCalls, summarize, type Ledger, type UsageRange } from "./ledger.ts";
+import { rangeStart, recordedCalls, spendAlert, summarize, type Ledger, type UsageRange } from "./ledger.ts";
 import { iconForBaseUrl, PRESETS } from "./presets.ts";
 import { nameFromUrl, parsePaste } from "./import-parse.ts";
 import { importFromOpencodex, opencodexCandidates } from "./opencodex-import.ts";
@@ -731,11 +731,19 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
     if (path === "/api/settings") {
       if (method === "GET") { json(res, 200, store.settings()); return; }
       if (method === "PUT") {
-        const patch: { agentCalls?: boolean; claudeNative?: boolean; mask?: Array<{ id: string; find: string; block?: boolean; redact?: boolean }>; think?: "keep" | "strip" | "show"; paramRules?: ParamRule[]; otlpUrl?: string; contextWindows?: Record<string, number>; keepAwake?: boolean; webSearch?: boolean; imageGen?: boolean; imageModel?: string } = {};
+        const patch: { agentCalls?: boolean; claudeNative?: boolean; mask?: Array<{ id: string; find: string; block?: boolean; redact?: boolean }>; think?: "keep" | "strip" | "show"; paramRules?: ParamRule[]; otlpUrl?: string; contextWindows?: Record<string, number>; keepAwake?: boolean; webSearch?: boolean; imageGen?: boolean; imageModel?: string; spendAlertUsd?: number } = {};
         if (typeof body.agentCalls === "boolean") patch.agentCalls = body.agentCalls;
         if (typeof body.claudeNative === "boolean") patch.claudeNative = body.claudeNative;
         if (typeof body.keepAwake === "boolean") patch.keepAwake = body.keepAwake;
         if (typeof body.webSearch === "boolean") patch.webSearch = body.webSearch;
+        if (body.spendAlertUsd !== undefined) {
+          if (body.spendAlertUsd === "" || body.spendAlertUsd === null || body.spendAlertUsd === 0) patch.spendAlertUsd = undefined;
+          else {
+            const value = Number(body.spendAlertUsd);
+            if (!Number.isFinite(value) || value < 0 || value > 1_000_000) { json(res, 400, { error: "估算提醒需要是 0 到 1000000 之间的美元数" }); return; }
+            patch.spendAlertUsd = Math.round(value * 100) / 100;
+          }
+        }
         if (typeof body.imageGen === "boolean") patch.imageGen = body.imageGen;
         if (body.imageModel !== undefined) {
           const imageModel = String(body.imageModel ?? "").trim();
@@ -1275,7 +1283,11 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       }
       const since = rangeStart(range);
       const entries = ledger ? ledger.read(since) : [...log].reverse().filter(e => !since || new Date(e.at) >= since);
-      json(res, 200, path === "/api/usage/calls" ? { calls: recordedCalls(entries) } : summarize(entries, range));
+      if (path === "/api/usage/calls") { json(res, 200, { calls: recordedCalls(entries) }); return; }
+      const summary = summarize(entries, range);
+      const today = summary.days.at(-1)?.costUsd ?? 0;
+      const alert = spendAlert(today, store.settings().spendAlertUsd);
+      json(res, 200, { ...summary, ...(alert ? { spendAlert: alert } : {}) });
       return;
     }
 
