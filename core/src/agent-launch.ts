@@ -186,6 +186,15 @@ export const LAUNCHERS: Record<string, AgentLauncher> = {
     interactive: i => piSpec(i, false),
     headless: i => piSpec(i, true),
   },
+
+  // Kimi Code: KIMI_CODE_HOME replaces ~/.kimi-code for this launch only.
+  // The key is written in config.toml; shell KIMI_API_KEY is not read. Not yet run against the real program.
+  "kimi-cli": {
+    verified: false,
+    efforts: ["low", "medium", "high", "xhigh", "max"],
+    interactive: i => kimiSpec(i, false),
+    headless: i => kimiSpec(i, true),
+  },
 };
 
 /** Codex: reasoning level and the model its sub-agents use, as per-launch -c overrides. */
@@ -269,6 +278,42 @@ function piSpec(i: LaunchInput, headless: boolean): LaunchSpec {
         defaultModel: i.model,
       }, null, 2),
     },
+  };
+}
+
+const kimiHome = (i: LaunchInput) => join(i.sessionDir, "kimi-home");
+
+/** Quote a TOML basic string. */
+function toml(value: string): string {
+  return JSON.stringify(value);
+}
+
+/** Kimi Code reads $KIMI_CODE_HOME/config.toml. The key stays in that file. */
+function kimiSpec(i: LaunchInput, headless: boolean): LaunchSpec {
+  const home = kimiHome(i);
+  const alias = "easyswitch";
+  const lines = [
+    `default_model = ${toml(alias)}`,
+    "telemetry = false",
+    "",
+    "[providers.easyswitch]",
+    'type = "openai"',
+    `base_url = ${toml(`${gateway(i)}/v1`)}`,
+    `api_key = ${toml(i.token)}`,
+    "",
+    `[models.${toml(alias)}]`,
+    'provider = "easyswitch"',
+    `model = ${toml(i.model)}`,
+    // The docs default when the window is unknown. Do not invent a real context size.
+    "max_context_size = 262144",
+  ];
+  if (i.effort) lines.push("", "[thinking]", "enabled = true", `effort = ${toml(i.effort)}`);
+  lines.push("");
+  return {
+    command: i.bin,
+    args: headless ? ["-p", i.task ?? ""] : [],
+    env: { KIMI_CODE_HOME: home, KIMI_DISABLE_TELEMETRY: "1" },
+    files: { [join(home, "config.toml")]: lines.join("\n") },
   };
 }
 

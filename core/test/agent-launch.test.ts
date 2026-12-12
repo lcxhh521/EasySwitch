@@ -97,6 +97,42 @@ test("a Pi launch writes models and settings only under its private agent dir", 
   assert.equal(hasLauncher("pi")?.headless, true);
 });
 
+test("a Kimi Code launch writes config only under its private KIMI_CODE_HOME", () => {
+  const dir = newSessionDir();
+  const token = "es-session-kimi-secret";
+  const input = { bin: "/bin/kimi", port: 18765, model: "ds/deepseek-chat", token, sessionDir: dir };
+  const spec = LAUNCHERS["kimi-cli"]!.interactive!(input);
+  materialize(spec, dir);
+  const home = join(dir, "kimi-home");
+  assert.equal(spec.env.KIMI_CODE_HOME, home);
+  assert.equal(spec.env.KIMI_DISABLE_TELEMETRY, "1");
+  assert.deepEqual(spec.args, []);
+  const config = readFileSync(join(home, "config.toml"), "utf8");
+  assert.match(config, /default_model = "easyswitch"/);
+  assert.match(config, /telemetry = false/);
+  assert.match(config, /\[providers\.easyswitch\]/);
+  assert.match(config, /type = "openai"/);
+  assert.match(config, /base_url = "http:\/\/127\.0\.0\.1:18765\/v1"/);
+  assert.match(config, /api_key = "es-session-kimi-secret"/);
+  assert.match(config, /\[models\."easyswitch"\]/);
+  assert.match(config, /provider = "easyswitch"/);
+  assert.match(config, /model = "ds\/deepseek-chat"/);
+  assert.match(config, /max_context_size = 262144/);
+  assert.equal(config.includes("[thinking]"), false);
+  const dumped = JSON.stringify({ ...spec, files: undefined });
+  assert.equal(dumped.includes(token), false, "the token stays out of the command and environment");
+  assert.equal(dumped.includes(".kimi-code"), false);
+  assert.equal(dumped.includes("~/.kimi"), false);
+  const headless = LAUNCHERS["kimi-cli"]!.headless!({ ...input, task: "ping", effort: "high" });
+  assert.deepEqual(headless.args, ["-p", "ping"]);
+  const headlessConfig = headless.files![join(home, "config.toml")]!;
+  assert.match(headlessConfig, /\[thinking\]\nenabled = true\neffort = "high"/);
+  assert.equal(headless.args.includes("-m"), false, "the model comes from the private config, not -m");
+  assert.equal(hasLauncher("kimi-cli")?.verified, false);
+  assert.equal(hasLauncher("kimi-cli")?.headless, true);
+  assert.deepEqual(hasLauncher("kimi-cli")?.efforts, ["low", "medium", "high", "xhigh", "max"]);
+});
+
 test("the real DeepSeek Harness, handed a task headlessly, answers through the gateway", async t => {
   if (!existsSync(DSH)) { t.skip("DeepSeek Harness not installed"); return; }
   const before = relay.requests.length;
