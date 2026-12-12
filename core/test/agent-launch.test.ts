@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -66,6 +66,35 @@ test("a dsh patch is written under the private session directory, not under ~/.d
   materialize(spec, dir);
   assert.ok(existsSync(join(dir, "patch.yml")));
   assert.equal(spec.env.DSH_HOME, join(dir, "dsh-home"), "a private DSH_HOME, so ~/.dsh is untouched");
+});
+
+test("a Pi launch writes models and settings only under its private agent dir", () => {
+  const dir = newSessionDir();
+  const token = "es-session-pi-secret";
+  const input = { bin: "/bin/pi", port: 18765, model: "ds/deepseek-chat", token, sessionDir: dir };
+  const spec = LAUNCHERS.pi!.interactive!(input);
+  materialize(spec, dir);
+  const home = join(dir, "pi-agent");
+  assert.equal(spec.env.PI_CODING_AGENT_DIR, home);
+  assert.deepEqual(spec.args, ["--provider", "easyswitch", "--model", "ds/deepseek-chat"]);
+  const models = JSON.parse(readFileSync(join(home, "models.json"), "utf8")) as {
+    providers: { easyswitch: { baseUrl: string; api: string; apiKey: string; compat: { thinkingFormat: string }; models: Array<{ id: string; reasoning: boolean }> } };
+  };
+  assert.equal(models.providers.easyswitch.baseUrl, "http://127.0.0.1:18765/v1");
+  assert.equal(models.providers.easyswitch.api, "openai-completions");
+  assert.equal(models.providers.easyswitch.apiKey, token);
+  assert.equal(models.providers.easyswitch.compat.thinkingFormat, "openai");
+  assert.deepEqual(models.providers.easyswitch.models, [{ id: "ds/deepseek-chat", reasoning: true, thinkingLevelMap: { xhigh: "xhigh", max: "max" } }]);
+  const settings = readFileSync(join(home, "settings.json"), "utf8");
+  assert.deepEqual(JSON.parse(settings), { defaultProvider: "easyswitch", defaultModel: "ds/deepseek-chat" });
+  assert.equal(settings.includes(token), false, "the token stays out of settings.json");
+  const dumped = JSON.stringify({ ...spec, files: undefined });
+  assert.equal(dumped.includes("/.pi"), false);
+  assert.equal(dumped.includes("~/.pi"), false);
+  const headless = LAUNCHERS.pi!.headless!({ ...input, task: "ping", effort: "high" });
+  assert.deepEqual(headless.args, ["--provider", "easyswitch", "--model", "ds/deepseek-chat", "--thinking", "high", "--no-session", "-p", "ping"]);
+  assert.equal(hasLauncher("pi")?.verified, false);
+  assert.equal(hasLauncher("pi")?.headless, true);
 });
 
 test("the real DeepSeek Harness, handed a task headlessly, answers through the gateway", async t => {

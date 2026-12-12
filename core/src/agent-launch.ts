@@ -177,6 +177,15 @@ export const LAUNCHERS: Record<string, AgentLauncher> = {
     interactive: i => ({ command: i.bin, args: [], env: copilotEnv(i) }),
     headless: i => ({ command: i.bin, args: ["-p", i.task ?? ""], env: copilotEnv(i) }),
   },
+
+  // Pi: PI_CODING_AGENT_DIR replaces ~/.pi/agent for this launch only.
+  // models.json holds the gateway; settings.json only names the provider and model. Not yet run against the real program.
+  pi: {
+    verified: false,
+    efforts: ["off", "minimal", "low", "medium", "high", "xhigh", "max"],
+    interactive: i => piSpec(i, false),
+    headless: i => piSpec(i, true),
+  },
 };
 
 /** Codex: reasoning level and the model its sub-agents use, as per-launch -c overrides. */
@@ -222,6 +231,45 @@ function geminiEnv(i: LaunchInput): Record<string, string> {
 
 function copilotEnv(i: LaunchInput): Record<string, string> {
   return { COPILOT_PROVIDER_BASE_URL: `${gateway(i)}/v1`, COPILOT_PROVIDER_TYPE: "openai", COPILOT_PROVIDER_API_KEY: i.token, COPILOT_MODEL: i.model };
+}
+
+const piDir = (i: LaunchInput) => join(i.sessionDir, "pi-agent");
+
+/** Pi reads models.json and settings.json from PI_CODING_AGENT_DIR. The key stays in models.json. */
+function piSpec(i: LaunchInput, headless: boolean): LaunchSpec {
+  const dir = piDir(i);
+  return {
+    command: i.bin,
+    args: [
+      "--provider", "easyswitch",
+      "--model", i.model,
+      ...(i.effort ? ["--thinking", i.effort] : []),
+      ...(headless ? ["--no-session", "-p", i.task ?? ""] : []),
+    ],
+    env: { PI_CODING_AGENT_DIR: dir },
+    files: {
+      [join(dir, "models.json")]: JSON.stringify({
+        providers: {
+          easyswitch: {
+            baseUrl: `${gateway(i)}/v1`,
+            api: "openai-completions",
+            apiKey: i.token,
+            // The gateway accepts Chat reasoning_effort. Pi only sends it when the compat says so.
+            compat: { thinkingFormat: "openai", supportsReasoningEffort: true },
+            models: [{
+              id: i.model,
+              reasoning: true,
+              thinkingLevelMap: { xhigh: "xhigh", max: "max" },
+            }],
+          },
+        },
+      }, null, 2),
+      [join(dir, "settings.json")]: JSON.stringify({
+        defaultProvider: "easyswitch",
+        defaultModel: i.model,
+      }, null, 2),
+    },
+  };
 }
 
 function opencodeConfig(i: LaunchInput): string {
