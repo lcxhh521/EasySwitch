@@ -907,6 +907,17 @@ function imageCard() {
     </form>`;
 }
 
+function visionCard() {
+  const model = state.settings?.visionModel ?? "";
+  const lines = (state.settings?.blindModels ?? []).join("\n");
+  return `<div class="section-head"><h2>看图说明</h2><span class="aside">只有写在下面的模型会先把图片说成文字。能看图的模型，以及没写在这里的，都保持原样</span></div>
+    <form class="card form" data-vision-form style="padding:16px 18px">
+      <div class="field"><label>能看图的来源/模型</label><input type="text" name="model" value="${esc(model)}" placeholder="relay/gpt-4o" autocomplete="off"></div>
+      <div class="field"><label>哪些模型看不见图，一行一个</label><textarea name="blind" rows="3" placeholder="relay/deepseek-chat">${esc(lines)}</textarea></div>
+      <div class="controls"><button class="btn secondary" type="submit">保存看图说明</button></div>
+    </form>`;
+}
+
 function otlpCard() {
   const url = state.settings?.otlpUrl ?? "";
   return `<div class="section-head"><h2>用量导出</h2><span class="aside">每次调用结束后把模型、状态和 token 发到这个地址。不发送提示词、密钥和工具名</span></div>
@@ -1110,6 +1121,7 @@ function extraSummary() {
   if (settings.otlpUrl) bits.push("用量导出");
   if (settings.webSearch) bits.push("网页搜索");
   if (settings.imageGen) bits.push("生图");
+  if (settings.visionModel || (settings.blindModels ?? []).length) bits.push("看图说明");
   if (settings.keepAwake) bits.push("保持唤醒");
   return bits.length ? `已打开：${bits.join("、")}` : "指令、技能、映射、脱敏这些不常用的都在这里";
 }
@@ -1132,6 +1144,7 @@ function extraCards() {
     ${otlpCard()}
     ${searchCard()}
     ${imageCard()}
+    ${visionCard()}
     ${wakeCard()}
     ${backupCard()}
   </details>`;
@@ -2447,6 +2460,18 @@ document.addEventListener("submit", async e => {
     e.preventDefault();
     try { await call("PUT", "/api/settings", { imageModel: String(new FormData(imageForm).get("model") ?? "").trim() }); toast("已保存生图模型"); }
     catch (error) { toast(error.message); }
+    await refresh(true);
+    return;
+  }
+  const visionForm = e.target.closest?.("form[data-vision-form]");
+  if (visionForm) {
+    e.preventDefault();
+    const data = new FormData(visionForm);
+    const blindModels = String(data.get("blind") ?? "").split(/\n/).map(line => line.trim()).filter(Boolean);
+    try {
+      await call("PUT", "/api/settings", { visionModel: String(data.get("model") ?? "").trim(), blindModels });
+      toast("已保存看图说明");
+    } catch (error) { toast(error.message); }
     await refresh(true);
     return;
   }

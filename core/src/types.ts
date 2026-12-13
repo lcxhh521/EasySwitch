@@ -260,6 +260,10 @@ export interface Settings {
   imageGen?: boolean;
   /** `provider/model` for that image call. Not a key. */
   imageModel?: string;
+  /** `provider/model` that can see images. Not a key. Empty means no image descriptions. */
+  visionModel?: string;
+  /** Catalog ids that cannot see images, so a saved vision model describes pictures first. */
+  blindModels?: string[];
   /** Daily recorded-estimate reminder in USD. Not a provider quota or bill. */
   spendAlertUsd?: number;
 }

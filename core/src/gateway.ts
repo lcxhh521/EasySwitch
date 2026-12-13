@@ -12,6 +12,7 @@ import { flatModelId, unflatModelId } from "./flat-id.ts";
 import { modelEfforts } from "./model-efforts.ts";
 import { liveMembers, poolOf } from "./pools.ts";
 import { sendChat, sendResponses } from "./upstream-chat.ts";
+import { helpBlindModel } from "./vision-help.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Readable } from "node:stream";
 import type { SecretStore } from "./secrets.ts";
@@ -162,12 +163,13 @@ export async function handleResponses(req: IncomingMessage, res: ServerResponse,
     return;
   }
   const { provider, model } = resolved;
+  let visionNote: string | undefined;
   const finish = (status: number, note?: string, extra: Partial<GatewayLogEntry> = {}) =>
     deps.log({
       at: new Date().toISOString(), model: replyAs ?? exposed, providerId: provider.id, route: provider.route, harness: agentOf(req.headers.authorization, "codex"),
       ...(replyAs ? { mappedTo: exposed } : {}),
       sessionId: sessionFromHeaders(req.headers),
-      status, ms: Math.round(performance.now() - started), ...(note ? { note } : {}), ...extra,
+      status, ms: Math.round(performance.now() - started), ...([visionNote, note].filter(Boolean).join("；") ? { note: [visionNote, note].filter(Boolean).join("；") } : {}), ...extra,
     });
 
   const abort = new AbortController();
@@ -205,6 +207,11 @@ export async function handleResponses(req: IncomingMessage, res: ServerResponse,
     return;
   }
 
+  const helped = await helpBlindModel(deps, [exposed, replyAs ?? ""], body, "responses", abort.signal);
+  if (helped.note) {
+    visionNote = helped.note;
+    body = helped.body;
+  }
   const { chat, customTools, dropped, namespaced } = responsesToChat(body, model, { streamUsage: provider.streamUsage });
   const quirks = quirksFor(provider.baseUrl, model);
   applyThinking(chat, deps.store, agentOf(req.headers.authorization, "codex"), (body.reasoning as Json | undefined)?.effort, provider, quirks);

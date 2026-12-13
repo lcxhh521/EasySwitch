@@ -14,6 +14,7 @@ import type { GatewayLogEntry } from "./types.ts";
 import { describeFailure, endpointUrl, sseData, upstreamHeaders } from "./upstream.ts";
 import { missingModelMessage, resolveModel, type GatewayDeps } from "./gateway.ts";
 import { sendChat } from "./upstream-chat.ts";
+import { helpBlindModel } from "./vision-help.ts";
 
 /**
  * Inbound OpenAI Chat Completions: what most coding agents (Qwen Code, opencode,
@@ -86,12 +87,13 @@ export async function handleChatCompletions(req: IncomingMessage, res: ServerRes
   }
   const { provider, model } = resolved;
   const harness = agentFromAuth(req.headers.authorization);
+  let visionNote: string | undefined;
   const finish = (status: number, note?: string, extra: Partial<GatewayLogEntry> = {}) =>
     deps.log({
       at: new Date().toISOString(), model: replyAs ?? exposed, providerId: provider.id, route: "chat-translate", harness,
       ...(replyAs ? { mappedTo: exposed } : {}),
       sessionId: sessionFromHeaders(req.headers),
-      status, ms: Math.round(performance.now() - started), ...(note ? { note } : {}), ...extra,
+      status, ms: Math.round(performance.now() - started), ...([visionNote, note].filter(Boolean).join("；") ? { note: [visionNote, note].filter(Boolean).join("；") } : {}), ...extra,
     });
 
   const stream = body.stream === true;
@@ -110,6 +112,11 @@ export async function handleChatCompletions(req: IncomingMessage, res: ServerRes
     return;
   }
   res.on("close", () => abort.abort());
+  const helped = await helpBlindModel(deps, [exposed, replyAs ?? ""], chat as unknown as Json, "chat", abort.signal);
+  if (helped.note) {
+    visionNote = helped.note;
+    chat.messages = (helped.body as { messages: ChatRequest["messages"] }).messages;
+  }
   const { response: upstream, keyId, keyNote } = await withKey(deps.store, deps.secrets, provider, (apiKey, picked) =>
     sendChat(provider, apiKey, withChatInstruction(chat, hooked.text), abort.signal, outboundProxy(provider, picked), deps.store.settings().mask, deps.store.settings().paramRules));
   if (upstream instanceof Error) {

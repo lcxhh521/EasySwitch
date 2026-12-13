@@ -17,6 +17,7 @@ import { maskBlockedResponse, maskText, restoreResponse } from "./mask.ts";
 import { quirksFor, reasoningDelta, reasoningMemory, shapeChat, upstreamModelId } from "./quirks.ts";
 import { applyThinking, missingModelMessage, resolveModel } from "./gateway.ts";
 import { sendChat } from "./upstream-chat.ts";
+import { helpBlindModel } from "./vision-help.ts";
 import { forwardNative, isNativeClaude } from "./claude-native.ts";
 import { agentOf } from "./gateway-chat.ts";
 import { anthropicHeaders } from "./probe.ts";
@@ -70,12 +71,13 @@ export async function handleMessages(req: IncomingMessage, res: ServerResponse, 
   const effect = hookEffect(hooksFor(deps.store, agentOf(req.headers.authorization, "claude")), userText(body));
   const { provider, model } = resolved;
   const route = provider.messagesRoute ?? "chat-translate";
+  let visionNote: string | undefined;
   const finish = (status: number, note?: string, extra: Partial<GatewayLogEntry> = {}) =>
     deps.log({
       at: new Date().toISOString(), model: replyAs ?? exposed, providerId: provider.id, route, harness: agentOf(req.headers.authorization, "claude"),
       ...(replyAs ? { mappedTo: exposed } : {}),
       sessionId: sessionFromHeaders(req.headers),
-      status, ms: Math.round(performance.now() - started), ...(note ? { note } : {}), ...extra,
+      status, ms: Math.round(performance.now() - started), ...([visionNote, note].filter(Boolean).join("；") ? { note: [visionNote, note].filter(Boolean).join("；") } : {}), ...extra,
     });
   const abort = new AbortController();
   if (effect.block) {
@@ -121,6 +123,11 @@ export async function handleMessages(req: IncomingMessage, res: ServerResponse, 
     return;
   }
 
+  const helped = await helpBlindModel(deps, [exposed, replyAs ?? ""], body, "anthropic", abort.signal);
+  if (helped.note) {
+    visionNote = helped.note;
+    body = helped.body;
+  }
   const { chat, dropped } = messagesToChat(body, model, { streamUsage: provider.streamUsage });
   const sessionKey = typeof (body.metadata as Json | undefined)?.user_id === "string"
     ? createHash("sha256").update(String((body.metadata as Json).user_id)).digest("hex").slice(0, 32)

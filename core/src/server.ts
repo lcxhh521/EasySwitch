@@ -732,7 +732,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
     if (path === "/api/settings") {
       if (method === "GET") { json(res, 200, store.settings()); return; }
       if (method === "PUT") {
-        const patch: { agentCalls?: boolean; claudeNative?: boolean; mask?: Array<{ id: string; find: string; block?: boolean; redact?: boolean }>; think?: "keep" | "strip" | "show"; paramRules?: ParamRule[]; otlpUrl?: string; contextWindows?: Record<string, number>; keepAwake?: boolean; webSearch?: boolean; imageGen?: boolean; imageModel?: string; spendAlertUsd?: number } = {};
+        const patch: { agentCalls?: boolean; claudeNative?: boolean; mask?: Array<{ id: string; find: string; block?: boolean; redact?: boolean }>; think?: "keep" | "strip" | "show"; paramRules?: ParamRule[]; otlpUrl?: string; contextWindows?: Record<string, number>; keepAwake?: boolean; webSearch?: boolean; imageGen?: boolean; imageModel?: string; visionModel?: string; blindModels?: string[]; spendAlertUsd?: number } = {};
         if (typeof body.agentCalls === "boolean") patch.agentCalls = body.agentCalls;
         if (typeof body.claudeNative === "boolean") patch.claudeNative = body.claudeNative;
         if (typeof body.keepAwake === "boolean") patch.keepAwake = body.keepAwake;
@@ -751,6 +751,26 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
           if (imageModel && !/^[A-Za-z0-9._-]{1,40}\/[A-Za-z0-9._:-]{1,80}$/.test(imageModel)) { json(res, 400, { error: "生图模型要写成 来源/模型" }); return; }
           if (imageModel && !store.provider(imageModel.slice(0, imageModel.indexOf("/")))) { json(res, 400, { error: "没有这个来源" }); return; }
           patch.imageModel = imageModel;
+        }
+        const modelId = /^[A-Za-z0-9._-]{1,40}\/[A-Za-z0-9._:-]{1,80}$/;
+        if (body.visionModel !== undefined) {
+          const visionModel = String(body.visionModel ?? "").trim();
+          if (visionModel && !modelId.test(visionModel)) { json(res, 400, { error: "看图模型要写成 来源/模型" }); return; }
+          if (visionModel && !store.provider(visionModel.slice(0, visionModel.indexOf("/")))) { json(res, 400, { error: "没有这个来源" }); return; }
+          patch.visionModel = visionModel;
+        }
+        if (body.blindModels !== undefined) {
+          if (!Array.isArray(body.blindModels)) { json(res, 400, { error: "看不见图的模型需要是列表" }); return; }
+          const blindModels: string[] = [];
+          for (const item of body.blindModels) {
+            const name = String(item ?? "").trim();
+            if (!name) continue;
+            if (!modelId.test(name)) { json(res, 400, { error: "看不见图的模型要写成 来源/模型" }); return; }
+            if (!store.provider(name.slice(0, name.indexOf("/")))) { json(res, 400, { error: "没有这个来源" }); return; }
+            if (!blindModels.includes(name)) blindModels.push(name);
+            if (blindModels.length > 40) { json(res, 400, { error: "最多 40 个看不见图的模型" }); return; }
+          }
+          patch.blindModels = blindModels;
         }
         if (body.think === "keep" || body.think === "strip" || body.think === "show") patch.think = body.think;
         if (body.mask !== undefined) {
