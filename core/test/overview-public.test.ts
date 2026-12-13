@@ -22,3 +22,11 @@ test("an overview with no source points at the client page", () => {
   assert.match(html, /还没有来源。到「客户端」页，把说明粘进去，然后点「启动」。/);
   assert.match(html, /用量还没读到/);
 });
+
+test("an overview with a source and no calls points at Start", () => {
+  const context = vm.createContext({ state: { providers: [{ id: "relay", name: "中转" }] }, usage: { totals: { calls: 0 }, byProvider: {} }, esc: (value: unknown) => String(value) });
+  vm.runInContext(readFileSync(new URL("../../web/overview.js", import.meta.url), "utf8"), context);
+  const html = vm.runInContext("renderOverview()", context) as string;
+  assert.match(html, /来源已经有了。到「客户端」页点「启动」。/);
+  assert.doesNotMatch(html, /还没有来源/);
+});
