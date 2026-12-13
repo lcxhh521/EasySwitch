@@ -1412,6 +1412,10 @@ function renderUsage() {
       <span style="display:flex;gap:10px;align-items:center">
         <nav class="seg" id="currency"><button data-currency="CNY" class="${state.display?.currency !== "USD" ? "on" : ""}">¥</button><button data-currency="USD" class="${state.display?.currency === "USD" ? "on" : ""}">$</button></nav>
         <nav class="seg" id="range">${Object.entries(ranges).map(([k, v]) => `<button data-range="${k}" class="${usageRange === k ? "on" : ""}">${v}</button>`).join("")}</nav></span>
+    </div>
+    <details class="extra" data-keep="usage-export"${keepOpen("usage-export") ? " open" : ""}>
+      <summary class="section-head"><h2>导出</h2><span class="aside">来源、每日、客户端、合计、模型、Key、会话和调用</span></summary>
+      <div class="controls">
       <button class="btn secondary" data-source-usage-export ${usage ? "" : "disabled"}>导出来源 CSV</button>
       <button class="btn secondary" data-daily-usage-export ${usage ? "" : "disabled"}>导出每日 CSV</button>
       <button class="btn secondary" data-client-usage-export ${usage ? "" : "disabled"}>导出客户端 CSV</button>
@@ -1420,7 +1424,8 @@ function renderUsage() {
       <button class="btn secondary" data-key-usage-export ${usage ? "" : "disabled"}>导出 Key CSV</button>
       <button class="btn secondary" data-session-usage-export ${usage ? "" : "disabled"}>导出历史会话 CSV</button>
       <button class="btn secondary" data-recorded-calls-export ${usage ? "" : "disabled"}>导出范围内调用 CSV</button>
-    </div>
+      </div>
+    </details>
     ${usage.spendAlert ? `<p class="hint">${usage.spendAlert.over ? "已达到" : "未达到"}今天的估算提醒线：已记录 ${money(usage.spendAlert.todayUsd)}，提醒线 ${money(usage.spendAlert.limit)}。这是 EasySwitch 记下的估算，不是厂商账单或剩余额度。</p>` : ""}
     <form class="controls" data-spend-alert style="margin:0 0 12px">
       <label class="hint">每天估算提醒（美元，留空关闭）</label>
