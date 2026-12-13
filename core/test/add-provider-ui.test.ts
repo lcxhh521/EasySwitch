@@ -13,9 +13,12 @@ test("adding a relay starts with name, address, and key", () => {
   const context = page();
   vm.runInContext("addForm = { preset: null }; presets = []; presetQuery = \"\";", context);
   const html = context.renderAddForm();
-  const keyAt = html.indexOf("API Key");
+  const addressAt = html.indexOf("<label>地址</label>");
+  const keyAt = html.indexOf("<label>Key</label>");
   const extraAt = html.indexOf("data-keep=\"add-more\"");
-  assert.ok(html.indexOf("OpenAI 兼容地址") < keyAt && keyAt < extraAt);
+  assert.ok(addressAt >= 0 && addressAt < keyAt && keyAt < extraAt);
+  assert.match(html, /Key 只存在这台 Mac 的钥匙串里/);
+  assert.doesNotMatch(html, /OpenAI 兼容地址|API Key/);
   assert.match(html, /<details data-keep="add-more">/);
   assert.doesNotMatch(html, /data-keep="add-more" open/);
   assert.match(html, /普通中转站不用填/);

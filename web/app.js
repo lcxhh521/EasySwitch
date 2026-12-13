@@ -704,7 +704,7 @@ function providerRow(p) {
         <span class="hint">${p.probe ? `上次测试：${ago(p.probe.at)}` : "还没测过"}</span>
       </div>
       ${checks ? `<div class="checks">${checks}</div>` : ""}
-      <div class="hint">OpenAI 兼容地址：<span class="mono">${esc(p.baseUrl)}</span>${p.anthropicBaseUrl ? ` · Anthropic 地址：<span class="mono">${esc(p.anthropicBaseUrl)}</span>` : ""}</div>
+      <div class="hint">地址：<span class="mono">${esc(p.baseUrl)}</span>${p.anthropicBaseUrl ? ` · Anthropic 地址：<span class="mono">${esc(p.anthropicBaseUrl)}</span>` : ""}</div>
       ${plainHttp(p.baseUrl) ? `<button class="btn secondary" type="button" data-copy-add="${esc(p.id)}">复制添加链接</button>` : ""}
       ${keyList(p)}
       <details data-keep="provider-more-${esc(p.id)}"${keepOpen(`provider-more-${p.id}`) || p.proxy || p.billing === "subscription" || Object.keys(p.prices ?? {}).length ? " open" : ""}>
@@ -717,7 +717,7 @@ function providerRow(p) {
         ${billingBlock(p)}
         <form class="form" data-add-key>
           <div class="field"><label>再加一把 Key 的备注</label><input type="text" name="label" placeholder="Key ${(p.keys ?? []).length + 1}"></div>
-          <div class="field"><label>API Key（存进 macOS 钥匙串）</label><input type="password" name="apiKey" autocomplete="off" required></div>
+          <div class="field"><label>Key</label><input type="password" name="apiKey" autocomplete="off" required></div>
           <div class="field"><label>这把 Key 的代理（可选）</label><input type="text" name="proxy" placeholder="http://127.0.0.1:7890"></div>
           <div class="controls"><button class="btn secondary" type="submit">添加 Key</button></div>
         </form>
@@ -805,8 +805,9 @@ function renderAddForm() {
       <div class="field"><label>名称</label><input type="text" name="name" required value="${esc(preset && preset.id !== "relay" ? preset.name : "")}" placeholder="例如：我的中转站"></div>
       ${(preset?.urlParams ?? []).map(x => `
       <div class="field"><label>${esc(x.label)}（填进地址里的 {${esc(x.key)}}）</label><input type="text" name="param:${esc(x.key)}" required autocomplete="off" placeholder="${esc(x.example ?? "")}"></div>`).join("")}
-      <div class="field"><label>OpenAI 兼容地址</label><input type="text" name="baseUrl" required value="${esc(preset?.baseUrl ?? "")}" placeholder="https://relay.example.com/v1"></div>
-      <div class="field"><label>API Key（存进 macOS 钥匙串）${preset?.keyUrl ? ` · <a href="${esc(preset.keyUrl)}" target="_blank" rel="noopener">去哪里拿 Key</a>` : ""}</label><input type="password" name="apiKey" value="${esc(addForm.draftKey ?? "")}" autocomplete="off"></div>
+      <div class="field"><label>地址</label><input type="text" name="baseUrl" required value="${esc(preset?.baseUrl ?? "")}" placeholder="https://relay.example.com/v1"></div>
+      <div class="field"><label>Key${preset?.keyUrl ? ` · <a href="${esc(preset.keyUrl)}" target="_blank" rel="noopener">去哪里拿 Key</a>` : ""}</label><input type="password" name="apiKey" value="${esc(addForm.draftKey ?? "")}" autocomplete="off"></div>
+      <p class="hint">Key 只存在这台 Mac 的钥匙串里。</p>
       ${addForm.preset?.id === "link" ? `<p class="hint">这是从链接带进来的，点「添加并测试」后才会保存。</p>` : ""}
       <details data-keep="add-more"${keepOpen("add-more") || preset?.anthropicBaseUrl ? " open" : ""}>
         <summary class="hint" style="cursor:pointer">Anthropic 地址和代理，普通中转站不用填</summary>
