@@ -38,3 +38,14 @@ test("subscription sign-in uses the same words as the rest of the page", () => {
   assert.doesNotMatch(html, /Continue with ChatGPT|Hermes/);
   assert.doesNotMatch(html, /<details class="extra" open/);
 });
+
+test("the agent page explains setup once", () => {
+  const context = page();
+  context.__usageTest.state = { providers: [{ id: "relay", name: "中转", models: ["coder"], icon: "letter:中" }], bindings: {}, profiles: [], prefs: {}, codexPath: "/bin/codex", claudePath: "/bin/claude" };
+  const empty = context.renderAgents();
+  assert.match(empty, /设好模型之后，可以存成一个方案，以后一键切回/);
+  assert.match(empty, /不改它们自己的配置/);
+  assert.doesNotMatch(empty, /平时都走原生|档位、小模型/);
+  context.__usageTest.state.profiles = [{ id: "f-1", name: "省钱", agents: 1, line: "ChatGPT 用 coder" }];
+  assert.match(context.renderAgents(), /把现在每个程序用的模型存下来，之后一键切回/);
+});

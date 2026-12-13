@@ -382,7 +382,7 @@ function profileBar() {
   const list = state.profiles ?? [];
   return `
     <div class="card"><div class="row" style="gap:10px;flex-wrap:wrap">
-      <div class="grow"><div class="title">方案</div><div class="sub">${list.length ? "把所有 agent 现在的模型、档位、小模型和常用一起存下来，之后一键切回" : "还没有方案：设好各个 agent 的主模型、档位、小模型和常用后，存成一个方案"}</div></div>
+      <div class="grow"><div class="title">方案</div><div class="sub">${list.length ? "把现在每个程序用的模型存下来，之后一键切回" : "设好模型之后，可以存成一个方案，以后一键切回"}</div></div>
       ${list.length ? `<select data-profile-pick>${list.map(p => `<option value="${esc(p.id)}" data-line="${esc(p.line ?? "")}">${esc(p.name)}（${p.agents} 个 agent）</option>`).join("")}</select>
         <button class="btn" data-profile-apply>切换到它</button><button class="btn secondary" data-profile-del>删除</button>` : ""}
       ${list.length ? `<p class="hint" id="profile-line">${esc(list[0]?.line || "切换后，这些 agent 会回到保存时的模型")} </p>` : ""}
@@ -420,7 +420,7 @@ function renderAgents() {
   return `
     ${profileBar()}
     ${importNote ? `<div class="card" id="import-note"><div class="row"><div class="grow"><div class="title">来源已接上</div><div class="sub">${esc(importNote)}</div></div><button class="btn secondary" type="button" data-import-note-dismiss>知道了</button></div></div>` : ""}
-    <div class="section-head"><h2>已安装</h2><span class="aside">${inst.length ? `${agentList ? agentList.filter(a => a.installed).length : inst.length} 个` : ""}；每个 agent 平时都走原生，增强会话只在 EasySwitch 打开的终端窗口里生效</span></div>
+    <div class="section-head"><h2>已安装</h2><span class="aside">${inst.length ? `${agentList ? agentList.filter(a => a.installed).length : inst.length} 个` : ""}</span></div>
     <div class="card">${inst.join("") || `<div class="empty">${agentList ? "这台 Mac 上还没检测到 agent" : "正在检测…"}</div>`}</div>
     <p class="hint">平时直接打开的都走原生。点「启动」只在那个窗口里用这里选的模型，不改它们自己的配置。</p>
     ${state.providers.length ? "" : onboarding()}
