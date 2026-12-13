@@ -28,3 +28,16 @@ test("a preset with its own Anthropic address shows that field open", () => {
   assert.match(html, /<details data-keep="add-more" open>/);
   assert.match(html, /value="https:\/\/api.anthropic.com"/);
 });
+
+test("preset buttons stay hidden until a name is typed", () => {
+  const context = page();
+  vm.runInContext('presets = [{ id: "relay", name: "自定义中转站", category: "自定义", icon: "letter:中", baseUrl: "" }, { id: "kimi", name: "Kimi", category: "国内官方", icon: "letter:K", baseUrl: "https://api.moonshot.cn/v1" }, { id: "deepseek", name: "DeepSeek", category: "国内官方", icon: "letter:D", baseUrl: "https://api.deepseek.com/v1" }]; presetQuery = ""; addForm = { preset: null };', context);
+  const quiet = context.presetGroups();
+  assert.match(quiet, /自定义中转站/);
+  assert.doesNotMatch(quiet, /data-preset="kimi"|data-preset="deepseek"/);
+  assert.match(quiet, /例如 DeepSeek、Kimi/);
+  vm.runInContext('presetQuery = "kimi";', context);
+  const found = context.presetGroups();
+  assert.match(found, /data-preset="kimi"/);
+  assert.doesNotMatch(found, /data-preset="deepseek"/);
+});

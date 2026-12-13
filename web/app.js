@@ -717,16 +717,19 @@ let presetQuery = "";
 /** Presets grouped by category, filtered by the search box. */
 function presetGroups() {
   const q = presetQuery.trim().toLowerCase();
-  const hit = x => !q || `${x.name} ${x.id} ${x.note ?? ""} ${x.baseUrl}`.toLowerCase().includes(q);
-  const order = [...new Set(presets.map(x => x.category ?? "其他"))];
   const preset = addForm?.preset;
+  const button = x => `<button class="preset ${preset?.id === x.id ? "on" : ""}" data-preset="${esc(x.id)}" title="${esc(x.note ?? x.baseUrl)}">${icon(x.icon, "lg")}<span>${esc(x.name)}</span></button>`;
+  if (!q) {
+    const shown = presets.filter(x => x.id === "relay" || x.id === preset?.id);
+    return `<div id="preset-groups">${shown.length ? `<div class="presets">${shown.map(button).join("")}</div>` : ""}<p class="hint">要官方来源或已知中转站，在上面输入名字，例如 DeepSeek、Kimi。</p></div>`;
+  }
+  const hit = x => `${x.name} ${x.id} ${x.note ?? ""} ${x.baseUrl}`.toLowerCase().includes(q);
+  const order = [...new Set(presets.map(x => x.category ?? "其他"))];
   const html = order.map(cat => {
     const items = presets.filter(x => (x.category ?? "其他") === cat && hit(x));
     return items.length ? `
       <div class="hint" style="margin:10px 0 4px">${esc(cat)}</div>
-      <div class="presets">${items.map(x => `
-        <button class="preset ${preset?.id === x.id ? "on" : ""}" data-preset="${esc(x.id)}" title="${esc(x.note ?? x.baseUrl)}">${icon(x.icon, "lg")}<span>${esc(x.name)}</span></button>`).join("")}
-      </div>` : "";
+      <div class="presets">${items.map(button).join("")}</div>` : "";
   }).join("");
   return `<div id="preset-groups">${html || `<div class="empty">没有匹配的预设；可以选「自定义中转站」手动填</div>`}</div>`;
 }
