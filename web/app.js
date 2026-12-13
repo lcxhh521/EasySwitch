@@ -140,6 +140,7 @@ function stayForPaste() {
   const box = document.querySelector("#onboard textarea");
   if (!box) return false;
   box.focus();
+  box.scrollIntoView?.({ block: "center" });
   return true;
 }
 async function openAddSource() {

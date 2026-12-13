@@ -89,6 +89,7 @@ test("the empty agent page says to paste a source and then press start", () => {
   assert.match(body, /\/api\/presets/);
   assert.match(source, /function stayForPaste/);
   assert.match(source, /#onboard textarea/);
+  assert.match(source, /scrollIntoView/);
   assert.match(source, /if \(!stayForPaste\(\)\) openAddSource\(\)/);
 });
 
