@@ -261,7 +261,7 @@ function agentRow(harness) {
       </div>
       <div class="ctl"><small>主模型</small><button class="popbtn" data-pick="${harness}" title="这个窗口用哪个模型">${face}<span class="caret">▾</span></button></div>
       ${agentControls(harness)}
-      <div class="acts"><button class="btn launch" data-launch="${harness}" title="${sole ? "先选上这个模型，再打开" : "只在这次打开的窗口里用这里选的模型"}" ${(binding || sole || (harness === "claude" && state.claudeLogin)) && binary ? "" : "disabled"}>${sole ? `用 ${esc(sole.model)} 启动` : "启动"}</button></div>
+      <div class="acts"><button class="btn launch" data-launch="${harness}" title="${sole ? "先选上这个模型，再打开" : "只在这次打开的窗口里用这里选的模型"}" ${(binding || sole || (harness === "claude" && state.claudeLogin)) && binary ? "" : "disabled"}>${!binary ? "启动" : sole ? `用 ${esc(sole.model)} 启动` : (binding || (harness === "claude" && state.claudeLogin)) ? "启动" : "先选模型"}</button></div>
     </div>${agentEditor(harness)}`;
 }
 
@@ -310,7 +310,7 @@ function genericAgentRow(a) {
     ${can ? `<div class="ctl"><small>主模型</small><button class="popbtn" data-pick="${esc(a.id)}">${face}<span class="caret">▾</span></button></div>` : ""}
     ${can ? agentControls(a.id) : ""}
     <div class="acts">
-      ${can?.interactive ? `<button class="btn" data-agent-launch="${esc(a.id)}" ${binding || soleModel() ? "" : "disabled"}>${binding || !soleModel() ? "启动" : `用 ${esc(soleModel().model)} 启动`}</button>` : ""}
+      ${can?.interactive ? `<button class="btn" data-agent-launch="${esc(a.id)}" ${binding || soleModel() ? "" : "disabled"}>${binding ? "启动" : soleModel() ? `用 ${esc(soleModel().model)} 启动` : "先选模型"}</button>` : ""}
       ${a.installed ? `<button class="btn secondary" data-agent-open="${esc(a.id)}">打开</button>` : `<span class="hint">未安装</span>`}
     </div>
   </div>${can ? agentEditor(a.id) : ""}`;
