@@ -27,5 +27,6 @@ test("historical session usage lists recorded calls and cost without request con
   const html = context.renderUsage();
   assert.match(html, /relay\/demo/);
   assert.match(html, /\$1.00/);
+  assert.doesNotMatch(html, /<th class="num">未计量<\/th>/);
   assert.doesNotMatch(html, /relay\/idle/);
 });

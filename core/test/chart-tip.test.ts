@@ -9,7 +9,8 @@ test("chart tip shows recorded failures and coverage without request content", (
   context.__usageTest.state = { display: { currency: "USD" } };
   const html = context.chartTip({ day: "2026-11-30", calls: 4, inputTokens: 10, outputTokens: 2, cachedTokens: 3, errors: 1, unmetered: 1, subscription: 1, unpriced: 1, costUsd: 0.5 }) as string;
   assert.match(html, /2026-11-30/);
-  assert.match(html, /12 tokens · 4 次调用 · 3 缓存 · 1 次失败 · 1 次未计量 · 1 次套餐内 · 1 次没有价格/);
+  assert.match(html, /12 token，4 次，缓存 3，失败 1，1 次没记下 token，1 次在套餐里，1 次没有价格/);
+  assert.doesNotMatch(html, /未计量|套餐内|次调用/);
   assert.match(html, /估算 \$0.500/);
   assert.doesNotMatch(html, /prompt|key/i);
 });
