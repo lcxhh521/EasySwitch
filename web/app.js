@@ -1179,23 +1179,14 @@ function renderSessions() {
   const contextRows = running.flatMap(session => session.recordedModels ?? []);
   const contextCalls = contextRows.reduce((sum, row) => sum + (row.calls ?? 0), 0);
   const contextErrors = contextRows.reduce((sum, row) => sum + (row.errors ?? 0), 0);
-  const contextUnmetered = contextRows.reduce((sum, row) => sum + (row.unmetered ?? 0), 0);
   const contextInput = contextRows.reduce((sum, row) => sum + (row.inputTokens ?? 0), 0);
   const contextOutput = contextRows.reduce((sum, row) => sum + (row.outputTokens ?? 0), 0);
   const contextCached = contextRows.reduce((sum, row) => sum + (row.cachedTokens ?? 0), 0);
   const contextCost = contextRows.reduce((sum, row) => sum + (row.costUsd ?? 0), 0);
-  const contextDuration = contextRows.reduce((sum, row) => sum + (row.durationMs ?? 0), 0);
-  const contextRetries = contextRows.reduce((sum, row) => sum + (row.retries ?? 0), 0);
-  const contextSubscription = contextRows.reduce((sum, row) => sum + (row.subscription ?? 0), 0);
-  const contextUnpriced = contextRows.reduce((sum, row) => sum + (row.unpriced ?? 0), 0);
-  const contextDropped = contextRows.reduce((sum, row) => sum + (row.dropped ?? 0), 0);
-  const contextTranslated = contextRows.reduce((sum, row) => sum + (row.translated ?? 0), 0);
-  const contextPassthrough = contextRows.reduce((sum, row) => sum + (row.passthrough ?? 0), 0);
-  const contextProviders = contextRows.reduce((sum, row) => sum + (row.providers ?? 0), 0);
-  const contextStatuses = contextRows.reduce((sum, row) => sum + (row.statuses ?? 0), 0);
   const contextSuccesses = Math.max(0, contextCalls - contextErrors);
-  const contextStarted = running.map(session => session.startedAt).filter(at => typeof at === "string" && Number.isFinite(Date.parse(at))).sort()[0];
-  const contextSummary = contextRows.length ? `调用 ${contextCalls} 次 · 成功 ${contextSuccesses} 次${contextCalls > 0 ? ` · 成功占比 ${Math.round((contextSuccesses / contextCalls) * 100)}%` : ""} · 失败 ${contextErrors} 次${contextCalls > 0 ? ` · 失败占比 ${Math.round((contextErrors / contextCalls) * 100)}%` : ""} · 未计量 ${contextUnmetered} 次${contextCalls > 0 ? ` · 未计量占比 ${Math.round((contextUnmetered / contextCalls) * 100)}%` : ""} · 已记录上下文 ${compact(contextInput)}${contextCalls > 0 ? ` · 平均已记录上下文 ${compact(Math.round(contextInput / contextCalls))}` : ""} · 输出 ${compact(contextOutput)}${contextCalls > 0 ? ` · 平均输出 ${compact(Math.round(contextOutput / contextCalls))}` : ""}${contextInput > 0 ? ` · 输出占比 ${Math.round((contextOutput / contextInput) * 100)}%` : ""} · 缓存 ${compact(contextCached)}${contextCalls > 0 ? ` · 平均缓存 ${compact(Math.round(contextCached / contextCalls))}` : ""}${contextInput > 0 ? ` · 缓存占比 ${Math.round((contextCached / contextInput) * 100)}%` : ""} · 已记录估算 ${contextCost > 0 ? money(contextCost) : "暂无"}${contextCalls > 0 ? ` · 平均耗时 ${Math.round(contextDuration / contextCalls)}ms` : ""}${contextCalls > 0 ? ` · 重试 ${contextRetries} 次 · 重试占比 ${Math.round((contextRetries / contextCalls) * 100)}%` : ""}${contextCalls > 0 ? ` · 套餐内 ${contextSubscription} 次 · 套餐内占比 ${Math.round((contextSubscription / contextCalls) * 100)}% · 没有价格 ${contextUnpriced} 次 · 没有价格占比 ${Math.round((contextUnpriced / contextCalls) * 100)}% · 有丢弃 ${contextDropped} 次 · 有丢弃占比 ${Math.round((contextDropped / contextCalls) * 100)}% · 翻译 ${contextTranslated} 次 · 翻译占比 ${Math.round((contextTranslated / contextCalls) * 100)}% · 原样 ${contextPassthrough} 次 · 原样占比 ${Math.round((contextPassthrough / contextCalls) * 100)}% · 来源 ${contextProviders} 个 · 状态 ${contextStatuses} 种` : ""}${contextStarted ? ` · 最早启动 ${new Date(contextStarted).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}` : ""}` : "已记录上下文暂无";
+  const contextSummary = contextRows.length
+    ? `一共 ${contextCalls} 次，成功 ${contextSuccesses}，失败 ${contextErrors}${contextCost > 0 ? `，估算 ${money(contextCost)}` : ""}。上下文 ${compact(contextInput)}，输出 ${compact(contextOutput)}，缓存 ${compact(contextCached)}。`
+    : "还没有记下这次会话的上下文。";
   return `
     <div class="section-head"><h2>会话</h2><span class="aside"><span class="chip ok"><span class="dot"></span>实时</span></span></div>
     <div class="card"><div class="flow" id="flow">
@@ -1220,34 +1211,9 @@ function renderSessions() {
         ${(s.recordedModels ?? []).map(row => {
           const cached = row.cachedTokens ?? 0, input = row.inputTokens ?? 0;
           const output = row.outputTokens ?? 0;
-          const shares = input > 0 ? ` · 输出占比 ${Math.round((output / input) * 100)}% · 缓存占比 ${Math.round((cached / input) * 100)}%` : "";
-          const when = row.lastAt ? ` · 最近请求 ${new Date(row.lastAt).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}` : "";
           const errors = row.errors ?? 0;
           const successes = Math.max(0, (row.calls ?? 0) - errors);
-          const successShare = row.calls > 0 ? ` · 成功占比 ${Math.round((successes / row.calls) * 100)}%` : "";
-          const errorShare = row.calls > 0 ? ` · 失败占比 ${Math.round((errors / row.calls) * 100)}%` : "";
-          const average = row.calls > 0 ? ` · 平均已记录上下文 ${compact(Math.round(input / row.calls))}` : "";
-          const averageOutput = row.calls > 0 ? ` · 平均输出 ${compact(Math.round(output / row.calls))}` : "";
-          const averageCached = row.calls > 0 ? ` · 平均缓存 ${compact(Math.round(cached / row.calls))}` : "";
-          const unmetered = row.unmetered ?? 0;
-          const unmeteredShare = row.calls > 0 ? ` · 未计量占比 ${Math.round((unmetered / row.calls) * 100)}%` : "";
-          const duration = row.durationMs ?? 0;
-          const averageDuration = row.calls > 0 ? ` · 平均耗时 ${Math.round(duration / row.calls)}ms` : "";
-          const retries = row.retries ?? 0;
-          const retryShare = row.calls > 0 ? ` · 重试 ${retries} 次 · 重试占比 ${Math.round((retries / row.calls) * 100)}%` : "";
-          const subscription = row.subscription ?? 0;
-          const unpriced = row.unpriced ?? 0;
-          const costNotes = row.calls > 0 ? ` · 套餐内 ${subscription} 次 · 套餐内占比 ${Math.round((subscription / row.calls) * 100)}% · 没有价格 ${unpriced} 次 · 没有价格占比 ${Math.round((unpriced / row.calls) * 100)}%` : "";
-          const dropped = row.dropped ?? 0;
-          const droppedShare = row.calls > 0 ? ` · 有丢弃 ${dropped} 次 · 有丢弃占比 ${Math.round((dropped / row.calls) * 100)}%` : "";
-          const translated = row.translated ?? 0;
-          const passthrough = row.passthrough ?? 0;
-          const routeShare = row.calls > 0 ? ` · 翻译 ${translated} 次 · 翻译占比 ${Math.round((translated / row.calls) * 100)}% · 原样 ${passthrough} 次 · 原样占比 ${Math.round((passthrough / row.calls) * 100)}%` : "";
-          const providers = row.providers ?? 0;
-          const providerShare = ` · 来源 ${providers} 个`;
-          const statuses = row.statuses ?? 0;
-          const statusShare = ` · 状态 ${statuses} 种`;
-          return `<tr><td></td><td colspan="5" class="hint">${esc(row.model)} · ${row.calls} 次 · 成功 ${successes} 次${successShare} · 失败 ${errors} 次${errorShare} · 未计量 ${unmetered} 次${unmeteredShare}${averageDuration}${retryShare}${costNotes}${droppedShare}${routeShare}${providerShare}${statusShare} · 已记录上下文 ${compact(input)}${average} · 输出 ${compact(output)}${averageOutput} · 缓存 ${compact(cached)}${averageCached}${shares}${when} · 已记录估算 ${row.costUsd > 0 ? money(row.costUsd) : "暂无"}</td></tr>`;
+          return `<tr><td></td><td colspan="5" class="hint">${esc(row.model)} · ${row.calls} 次 · 成功 ${successes} · 失败 ${errors} · 上下文 ${compact(input)} · 输出 ${compact(output)} · 缓存 ${compact(cached)}${row.costUsd > 0 ? ` · 估算 ${money(row.costUsd)}` : ""}</td></tr>`;
         }).join("")}`).join("")}</table>`
       : `<div class="empty">没有运行中的增强会话；你的 agent 都在走原生</div>`}</div>
 
