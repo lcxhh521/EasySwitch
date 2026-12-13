@@ -1442,8 +1442,8 @@ function renderUsage() {
         <nav class="seg" id="metric"><button data-metric="tokens" class="${chartMetric === "tokens" ? "on" : ""}">Token</button><button data-metric="cost" class="${chartMetric === "cost" ? "on" : ""}">花费</button></nav></div>
       <div class="chart" id="chart"></div>
       <details data-keep="usage-days" ${keepOpen("usage-days")} style="padding:0 18px 12px"><summary class="hint">查看每日数据表</summary>
-        <table class="tbl"><tr><th>日期</th><th class="num">输入</th><th class="num">输出</th><th class="num">缓存</th><th class="num">调用</th><th class="num">失败</th><th class="num">未计量</th><th class="num">套餐内</th><th class="num">没有价格</th><th class="num">平均耗时</th><th class="num">估算花费</th></tr>
-        ${usage.days.map(d => `<tr><td>${d.day}</td><td class="num">${thousands(d.inputTokens)}</td><td class="num">${thousands(d.outputTokens)}</td><td class="num">${thousands(d.cachedTokens)}</td><td class="num">${d.calls}</td><td class="num">${d.errors}</td><td class="num">${d.unmetered}</td><td class="num">${d.subscription ?? 0}</td><td class="num">${d.unpriced ?? 0}</td><td class="num">${d.calls ? Math.round((d.durationMs ?? 0) / d.calls) : "—"}</td><td class="num">${d.costUsd ? money(d.costUsd) : "—"}</td></tr>`).join("")}</table>
+        <table class="tbl"><tr><th>日期</th><th class="num">调用</th><th class="num">失败</th><th class="num">输入</th><th class="num">输出</th><th class="num">缓存</th><th class="num">估算</th></tr>
+        ${usage.days.map(d => `<tr><td>${d.day}</td><td class="num">${d.calls}</td><td class="num">${d.errors}</td><td class="num">${thousands(d.inputTokens)}</td><td class="num">${thousands(d.outputTokens)}</td><td class="num">${thousands(d.cachedTokens)}</td><td class="num">${d.costUsd ? money(d.costUsd) : "—"}</td></tr>`).join("")}</table>
       </details>
     </div>
     <div class="section-head"><h2>按模型来源</h2></div>

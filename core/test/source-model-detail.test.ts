@@ -18,7 +18,7 @@ test("source usage rows show model and day detail without requiring a balance en
   assert.match(html, /导出模型明细 CSV/);
   assert.doesNotMatch(html, /data-keep="usage-export" open/);
   assert.doesNotMatch(html, /平均 150ms|翻译 2 次|未计量 1 次|套餐内 1 次 · 没有价格 0 次/);
-  assert.match(html, /平均耗时/);
+  assert.match(html, /日期<\/th><th class="num">调用<\/th><th class="num">失败<\/th>/);
   assert.match(html, />成功</);
   assert.match(html, /<td class="num">2<\/td><td class="num">2<\/td>/);
   const csv = context.modelDayUsageCsv(context.__usageTest.usage, context.__usageTest.state.providers) as string;
