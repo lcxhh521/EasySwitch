@@ -968,7 +968,7 @@ function wakeCard() {
 function searchCard() {
   const on = state.settings?.webSearch === true;
   const saved = state.settings?.webSearchKeySet === true;
-  return `<div class="section-head"><h2>网页搜索</h2><span class="aside">开启后，增强会话可以搜索公开网页，或读取一条公网链接。Key 只进钥匙串，搜索词和链接不写入设置或调用记录</span></div>
+  return `<div class="section-head"><h2>网页搜索</h2><span class="aside">开启后，这次打开的窗口可以搜索公开网页，或读取一条公网链接。Key 只进钥匙串，搜索词和链接不写入设置或调用记录</span></div>
     <form class="card form" data-search-form style="padding:16px 18px">
       <div class="row"><div class="grow"><div class="title">${on ? "已开启" : "未开启"}</div><div class="sub">${saved ? "Key 已保存在钥匙串" : "还没有 Key"}</div></div><button class="btn secondary" type="button" data-search="${on ? "off" : "on"}">${on ? "关闭" : "开启"}</button></div>
       <div class="field"><label>Tavily API Key</label><input type="password" name="key" autocomplete="off" placeholder="${saved ? "已保存，留空则不改" : "tvly-…"}"></div>
@@ -979,7 +979,7 @@ function searchCard() {
 function imageCard() {
   const on = state.settings?.imageGen === true;
   const model = state.settings?.imageModel ?? "";
-  return `<div class="section-head"><h2>生图</h2><span class="aside">开启后，增强会话可以用已经添加的来源生成一张 PNG。不另存 Key。提示词不写入设置或调用记录，图片放在 EasySwitch 自己的数据目录</span></div>
+  return `<div class="section-head"><h2>生图</h2><span class="aside">开启后，这次打开的窗口可以用已经添加的来源生成一张 PNG。不另存 Key。提示词不写入设置或调用记录，图片放在 EasySwitch 自己的数据目录</span></div>
     <form class="card form" data-image-form style="padding:16px 18px">
       <div class="row"><div class="grow"><div class="title">${on ? "已开启" : "未开启"}</div><div class="sub">${model ? esc(model) : "还没有选择模型"}</div></div><button class="btn secondary" type="button" data-image="${on ? "off" : "on"}">${on ? "关闭" : "开启"}</button></div>
       <div class="field"><label>来源/模型</label><input type="text" name="model" value="${esc(model)}" placeholder="openai/gpt-image-1" autocomplete="off"></div>
@@ -2226,7 +2226,7 @@ document.addEventListener("click", async e => {
       }
       const { model } = await call("POST", `/api/launch/${launch.dataset.launch}`);
       importNote = "";
-      toast(`已在终端里打开 ${HARNESS[launch.dataset.launch].name} 增强会话（${model}）`);
+      toast(`已在终端里打开 ${HARNESS[launch.dataset.launch].name}（${model}）`);
     } catch (error) { toast(error.message); }
     setTimeout(() => refresh(true), 1500);
     return;
@@ -2411,7 +2411,7 @@ document.addEventListener("click", async e => {
 
   const stop = t.closest("[data-stop]");
   if (stop) {
-    try { await call("POST", `/api/sessions/${stop.dataset.stop}/stop`); toast("已结束这个增强会话"); } catch (error) { toast(error.message); }
+    try { await call("POST", `/api/sessions/${stop.dataset.stop}/stop`); toast("已结束这个窗口"); } catch (error) { toast(error.message); }
     setTimeout(() => refresh(true), 800);
     return;
   }
