@@ -311,6 +311,18 @@ export const LAUNCHERS: Record<string, AgentLauncher> = {
     interactive: i => openclawSpec(i, false),
     headless: i => openclawSpec(i, true),
   },
+
+  // Trae Agent reads --config-file before ./trae_config.yaml. The file is private,
+  // so this launch does not read or write a project config. provider openai is the
+  // OpenAI-compatible client; OPENAI_API_KEY and OPENAI_BASE_URL override that file.
+  // Lakeview is off because it needs a second model. Temperature and retries are
+  // fields the parser requires; they are the upstream example, not a guessed window.
+  // Not yet run against the real program.
+  "trae-agent": {
+    verified: false,
+    interactive: i => traeSpec(i, false),
+    headless: i => traeSpec(i, true),
+  },
 };
 
 /** Codex: reasoning level and the model its sub-agents use, as per-launch -c overrides. */
@@ -916,6 +928,50 @@ function openclawSpec(i: LaunchInput, headless: boolean): LaunchSpec {
     env: { OPENCLAW_STATE_DIR: state, OPENCLAW_CONFIG_PATH: config },
     unset: ["OPENCLAW_PROFILE"],
     files: { [config]: openclawConfig(i) },
+  };
+}
+
+const traeHome = (i: LaunchInput) => join(i.sessionDir, "trae-home");
+
+/** Trae Agent's YAML. The key stays in this file. No context size is invented. */
+function traeConfig(i: LaunchInput): string {
+  return [
+    "model_providers:",
+    "  easyswitch:",
+    `    api_key: ${q(i.token)}`,
+    "    provider: openai",
+    `    base_url: ${q(gateway(i) + "/v1")}`,
+    "models:",
+    "  easyswitch:",
+    "    model_provider: easyswitch",
+    `    model: ${q(i.model)}`,
+    "    temperature: 0.5",
+    "    top_p: 1",
+    "    top_k: 0",
+    "    parallel_tool_calls: true",
+    "    max_retries: 10",
+    "agents:",
+    "  trae_agent:",
+    "    model: easyswitch",
+    "    max_steps: 200",
+    "    enable_lakeview: false",
+    "",
+  ].join("\n");
+}
+
+/** Trae Agent reads --config-file. The key stays in that file. */
+function traeSpec(i: LaunchInput, headless: boolean): LaunchSpec {
+  const home = traeHome(i);
+  const config = join(home, "trae_config.yaml");
+  const trajectory = join(home, "trajectory.json");
+  return {
+    command: i.bin,
+    args: headless
+      ? ["run", i.task ?? "", "--config-file", config, "--trajectory-file", trajectory, "--console-type", "simple"]
+      : ["interactive", "--config-file", config, "--trajectory-file", trajectory],
+    env: {},
+    unset: ["OPENAI_API_KEY", "OPENAI_BASE_URL", "TRAE_CONFIG_FILE"],
+    files: { [config]: traeConfig(i) },
   };
 }
 

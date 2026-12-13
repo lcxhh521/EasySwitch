@@ -623,6 +623,38 @@ test("an OpenClaw launch writes openclaw.json only under its private state direc
   assert.deepEqual(hasLauncher("openclaw")?.efforts, ["off", "minimal", "low", "medium", "high", "xhigh", "max"]);
 });
 
+test("a Trae Agent launch writes trae_config.yaml only under its private directory", () => {
+  const dir = newSessionDir();
+  const token = "es-session-trae-secret";
+  const input = { bin: "/bin/trae-cli", port: 18765, model: "ds/deepseek-chat", token, sessionDir: dir };
+  const spec = LAUNCHERS["trae-agent"]!.interactive!(input);
+  materialize(spec, dir);
+  const home = join(dir, "trae-home");
+  const configPath = join(home, "trae_config.yaml");
+  const trajectory = join(home, "trajectory.json");
+  assert.deepEqual(spec.args, ["interactive", "--config-file", configPath, "--trajectory-file", trajectory]);
+  assert.deepEqual(spec.unset, ["OPENAI_API_KEY", "OPENAI_BASE_URL", "TRAE_CONFIG_FILE"]);
+  assert.deepEqual(spec.env, {});
+  const yaml = readFileSync(configPath, "utf8");
+  assert.match(yaml, /api_key: "es-session-trae-secret"/);
+  assert.match(yaml, /provider: openai/);
+  assert.match(yaml, /base_url: "http:\/\/127\.0\.0\.1:18765\/v1"/);
+  assert.match(yaml, /model: "ds\/deepseek-chat"/);
+  assert.match(yaml, /enable_lakeview: false/);
+  assert.equal(yaml.includes("max_tokens"), false);
+  assert.equal(yaml.includes("context"), false);
+  const dumped = JSON.stringify({ ...spec, files: undefined });
+  assert.equal(dumped.includes(token), false, "the token stays out of the command and environment");
+  assert.equal(dumped.includes("trae_config.yaml") && dumped.includes(home), true);
+  assert.equal(dumped.includes(".trae"), false);
+  const headless = LAUNCHERS["trae-agent"]!.headless!({ ...input, task: "ping" });
+  assert.deepEqual(headless.args, ["run", "ping", "--config-file", configPath, "--trajectory-file", trajectory, "--console-type", "simple"]);
+  assert.equal(hasLauncher("trae-agent")?.verified, false);
+  assert.equal(hasLauncher("trae-agent")?.headless, true);
+  assert.equal(hasLauncher("trae-agent")?.anyEffort, true);
+  assert.equal(hasLauncher("trae"), undefined);
+});
+
 test("the real DeepSeek Harness, handed a task headlessly, answers through the gateway", async t => {
   if (!existsSync(DSH)) { t.skip("DeepSeek Harness not installed"); return; }
   const before = relay.requests.length;
