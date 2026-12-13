@@ -21,6 +21,19 @@ test("uncommon provider tools stay behind one closed section", () => {
   assert.ok(html.indexOf("模型映射") > detailsAt);
 });
 
+test("importing an existing config stays behind the add button", () => {
+  const context = page();
+  context.__usageTest.state = { providers: [], bindings: {}, display: { currency: "USD" }, settings: {} };
+  const html = context.renderProviders();
+  const addAt = html.indexOf("＋ 添加模型来源");
+  const importAt = html.indexOf('data-keep="provider-import"');
+  assert.ok(addAt >= 0 && importAt > addAt);
+  assert.doesNotMatch(html, /data-keep="provider-import" open/);
+  assert.match(html, /从 OpenCodex 配置导入/);
+  assert.match(html, /从本机的 Claude、Codex、CC Switch 导入/);
+  assert.doesNotMatch(html, /从 opencodex 导入/);
+});
+
 test("the closed section names the extras that are already on", () => {
   const context = page();
   context.__usageTest.state = {

@@ -817,7 +817,7 @@ function renderOcxImport() {
   const usable = cands.filter(c => !c.skipReason);
   return `
     <div class="detail" style="display:block">
-      <div class="controls"><b>从 opencodex 导入</b><span class="hint">读 ~/.opencodex/config.json；Key 直接进钥匙串，不会显示或保存明文</span></div>
+      <div class="controls"><b>从 OpenCodex 配置导入</b><span class="hint">只读 ~/.opencodex/config.json。勾选后 Key 才进钥匙串，原文件不动</span></div>
       ${cands.length ? usable.map(c => `
         <label class="row" style="cursor:pointer">
           <input type="checkbox" data-ocx="${esc(c.sourceId)}" ${ocxImport.chosen.has(c.sourceId) ? "checked" : ""}>
@@ -1177,7 +1177,12 @@ function renderProviders() {
       ${state.providers.map(providerRow).join("") || `<div class="empty">还没有模型来源</div>`}
       ${ocxImport ? renderOcxImport() : ""}
       ${localImport ? renderLocalImport() : ""}
-      ${addForm ? renderAddForm() : `<button class="add-row" data-add>＋ 添加模型来源</button><button class="add-row" data-local-open>从本机配置导入</button><button class="add-row" data-ocx-open>从 opencodex 导入</button>`}
+      ${addForm ? renderAddForm() : `<button class="add-row" data-add>＋ 添加模型来源</button>
+      <details class="extra" data-keep="provider-import"${keepOpen("provider-import") ? " open" : ""}>
+        <summary class="hint" style="cursor:pointer">从已有配置导入</summary>
+        <button class="add-row" data-local-open>从本机的 Claude、Codex、CC Switch 导入</button>
+        <button class="add-row" data-ocx-open>从 OpenCodex 配置导入</button>
+      </details>`}
     </div>
     ${state.providers.length ? poolsCard() : ""}
     ${extraCards()}`;
