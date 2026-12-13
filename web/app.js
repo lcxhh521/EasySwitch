@@ -339,6 +339,11 @@ function renderTasks() {
   const chosen = agents.find(a => a.id === (taskForm.agent || keep("es.taskAgent"))) ?? agents[0];
   const levels = chosen?.can?.efforts ?? [];
   const effort = levels.includes(taskForm.effort) ? taskForm.effort : "";
+  const bound = state.bindings?.[chosen?.id];
+  const autoModel = bound?.providerId && bound.model ? `${bound.providerId}/${bound.model}` : (models[0] ?? "");
+  const using = taskForm.model || autoModel;
+  const usingName = using.includes("/") ? using.slice(using.lastIndexOf("/") + 1) : using;
+  const modelHint = usingName ? `这次用 ${usingName}` : "还没有模型。先到「客户端」页接上来源。";
   const form = agents.length ? `
     <form class="form card" data-task-form style="padding:16px 18px">
       <textarea name="task" rows="3" required style="font-size:15px" placeholder="想让谁做什么？比如：读一下 README，告诉我这个项目是做什么的">${esc(taskForm.task)}</textarea>
@@ -347,10 +352,11 @@ function renderTasks() {
         <span class="grow"></span>
         <button class="btn" type="submit">派出去</button>
       </div>
+      <p class="hint" id="task-model">${esc(modelHint)}</p>
       ${levels.length ? `<div class="controls" style="margin-top:8px;flex-wrap:wrap"><span class="hint">想得多深</span>
         ${["", ...levels].map(l => `<button type="button" class="btn ${l === effort ? "" : "secondary"}" data-task-effort="${esc(l)}" title="${l ? `${esc(chosen.name)} 的「${esc(l)}」档` : "不指定，用它自己的默认"}">${EFFORT_LABEL[l] ?? l}</button>`).join("")}</div>` : ""}
       <details data-keep="task-more" ${keepOpen("task-more")} style="margin-top:10px"><summary class="hint" style="cursor:pointer">更多选项（模型、工作目录）</summary>
-        <div class="field"><label>用哪个模型</label><select name="model"><option value="">${state.bindings?.[chosen.id] ? "它自己的模型" : "自动选一个"}</option>${models.map(m => `<option value="${esc(m)}" ${m === taskForm.model ? "selected" : ""}>${esc(m)}</option>`).join("")}</select></div>
+        <div class="field"><label>用哪个模型</label><select name="model"><option value="">${usingName ? "用 " + usingName : "还没有模型"}</option>${models.map(m => `<option value="${esc(m)}" ${m === taskForm.model ? "selected" : ""}>${esc(m)}</option>`).join("")}</select></div>
         <div class="field"><label>在哪个文件夹里干活（绝对路径；不填是一个空的临时文件夹）</label><input type="text" name="cwd" value="${esc(taskForm.cwd)}" placeholder="/Users/你/项目"></div>
       </details>
       ${taskNote ? `<p class="hint" style="color:var(--bad)">${esc(taskNote)}</p>` : ""}

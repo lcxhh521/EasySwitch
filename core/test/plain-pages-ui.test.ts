@@ -38,6 +38,17 @@ test("the task page says what to click and that work stays read only", () => {
   assert.doesNotMatch(html, /接活的 agent/);
 });
 
+test("a task names the model it will use before it is sent", () => {
+  const context = page();
+  context.__usageTest.state.providers = [{ id: "relay", name: "中转", models: ["coder", "mini"], icon: "letter:中" }];
+  vm.runInContext('agentList = [{ id: "codex", name: "ChatGPT", installed: true, can: { headless: true, efforts: [], tiers: [] } }]', context);
+  const first = context.renderTasks();
+  assert.match(first, /id="task-model">这次用 coder/);
+  assert.doesNotMatch(first, /自动选一个/);
+  context.__usageTest.state.bindings = { codex: { providerId: "relay", model: "mini" } };
+  assert.match(context.renderTasks(), /id="task-model">这次用 mini/);
+});
+
 test("account explanations stay short until the storage detail is opened", () => {
   const html = page().renderAccounts();
   assert.match(html, /同一个程序的多个登录，不改平时的配置/);
