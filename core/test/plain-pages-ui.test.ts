@@ -86,3 +86,13 @@ test("adding a source tells the user to press start", () => {
   assert.equal(context.sourceAddedNote("中转", null, 2), "已添加「中转」，读到 2 个模型。选一个，再点「启动」。");
   assert.equal(context.sourceAddedNote("中转", null, 0), "已添加「中转」。到来源页确认地址和 Key。");
 });
+
+test("the model list does not explain how the request is sent", () => {
+  const source = readFileSync(new URL("../../web/app.js", import.meta.url), "utf8");
+  const start = source.indexOf("function openPicker");
+  const end = source.indexOf("const choose = async", start);
+  const body = source.slice(start, end);
+  assert.match(body, /只显示常用。搜索，或点左边的图标，能看到全部。/);
+  assert.match(body, /留在常用/);
+  assert.doesNotMatch(body, /ROUTE[o.route]|加到这个 agent/);
+});

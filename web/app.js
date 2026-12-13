@@ -565,7 +565,8 @@ function openPicker(anchor, target) {
     const opts = options();
     kb = Math.min(kb, Math.max(0, opts.length - 1));
     let lastGroup = null;
-    el.querySelector(".list").innerHTML = opts.map((o, i) => {
+    const showAll = shortlist().length > 0 && !filter.trim() && !only;
+    el.querySelector(".list").innerHTML = (showAll ? `<div class="hint">只显示常用。搜索，或点左边的图标，能看到全部。</div>` : "") + opts.map((o, i) => {
       if (o.native) {
         const on = !binding;
         return `<button class="opt native ${i === kb ? "kb" : ""}" data-i="${i}">${icon(agentMeta(harness).icon)}
@@ -577,7 +578,7 @@ function openPicker(anchor, target) {
       const key = o.provider.id + "/" + o.model;
       const star = shortlist().includes(key);
       return `${head}<button class="opt ${i === kb ? "kb" : ""}" data-i="${i}">${icon(o.provider.icon)}
-        <span class="name">${esc(o.model)}</span><span class="meta">${ROUTE[o.route]}</span><span class="star" data-star="${esc(key)}" title="${star ? "移出常用" : "加到这个 agent 的常用"}">${star ? "★" : "☆"}</span><span class="tick">${on ? "✓" : ""}</span></button>`;
+        <span class="name">${esc(o.model)}</span><span class="star" data-star="${esc(key)}" title="${star ? "移出常用" : "留在常用"}">${star ? "★" : "☆"}</span><span class="tick">${on ? "✓" : ""}</span></button>`;
     }).join("") || `<div class="empty">没有匹配的模型</div>`;
     el.querySelector(".opt.kb")?.scrollIntoView({ block: "nearest" });
     return opts;
