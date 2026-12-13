@@ -247,6 +247,17 @@ export const LAUNCHERS: Record<string, AgentLauncher> = {
     interactive: i => crushSpec(i, false),
     headless: i => crushSpec(i, true),
   },
+
+  // Grok Build: GROK_HOME replaces ~/.grok for this launch only.
+  // The key is a literal in config.toml. Campaigns are off so a remote launch cannot replace models.default.
+  // Unknown models stay on Chat Completions. Not yet run against the real program.
+  // A project .grok/config.toml can still contribute MCP servers, plugins, and permissions.
+  "grok-build": {
+    verified: false,
+    efforts: ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
+    interactive: i => grokSpec(i, false),
+    headless: i => grokSpec(i, true),
+  },
 };
 
 /** Codex: reasoning level and the model its sub-agents use, as per-launch -c overrides. */
@@ -608,6 +619,47 @@ function crushSpec(i: LaunchInput, headless: boolean): LaunchSpec {
       [join(home, "config", "crush.json")]: body,
       [join(home, "data", "crush.json")]: body,
     },
+  };
+}
+
+const grokHome = (i: LaunchInput) => join(i.sessionDir, "grok-home");
+
+/** Grok Build reads $GROK_HOME/config.toml. The key stays in that file. */
+function grokSpec(i: LaunchInput, headless: boolean): LaunchSpec {
+  const home = grokHome(i);
+  const selector = `easyswitch/${i.model}`;
+  const efforts = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
+  const lines = [
+    "[models]",
+    `default = ${toml(selector)}`,
+    ...(i.effort ? [`default_reasoning_effort = ${toml(i.effort)}`] : []),
+    "",
+    "[features]",
+    "campaigns = false",
+    "",
+    "[cli]",
+    "auto_update = false",
+    "",
+    `[model.${toml(selector)}]`,
+    `model = ${toml(i.model)}`,
+    `name = ${toml(i.model)}`,
+    `base_url = ${toml(`${gateway(i)}/v1`)}`,
+    `api_key = ${toml(i.token)}`,
+    'api_backend = "chat_completions"',
+    "supports_reasoning_effort = true",
+    "supports_backend_search = false",
+    `reasoning_efforts = [${efforts.map(toml).join(", ")}]`,
+    "",
+  ];
+  return {
+    command: i.bin,
+    args: [
+      ...(headless ? ["-p", i.task ?? ""] : []),
+      "-m", selector,
+      ...(i.effort ? ["--effort", i.effort] : []),
+    ],
+    env: { GROK_HOME: home, GROK_DISABLE_AUTOUPDATER: "1" },
+    files: { [join(home, "config.toml")]: lines.join("\n") },
   };
 }
 

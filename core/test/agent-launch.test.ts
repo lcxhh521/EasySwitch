@@ -366,6 +366,44 @@ test("a Crush launch writes crush.json only under its private config and data di
   assert.deepEqual(hasLauncher("crush")?.efforts, ["low", "medium", "high"]);
 });
 
+test("a Grok Build launch writes config.toml only under its private GROK_HOME", () => {
+  const dir = newSessionDir();
+  const token = "es-session-grok-secret";
+  const input = { bin: "/bin/grok", port: 18765, model: "ds/deepseek-chat", token, sessionDir: dir };
+  const spec = LAUNCHERS["grok-build"]!.interactive!(input);
+  materialize(spec, dir);
+  const home = join(dir, "grok-home");
+  assert.equal(spec.env.GROK_HOME, home);
+  assert.equal(spec.env.GROK_DISABLE_AUTOUPDATER, "1");
+  assert.deepEqual(spec.args, ["-m", "easyswitch/ds/deepseek-chat"]);
+  const config = readFileSync(join(home, "config.toml"), "utf8");
+  assert.match(config, /\[models\]\ndefault = "easyswitch\/ds\/deepseek-chat"\n/);
+  assert.equal(config.includes("default_reasoning_effort"), false);
+  assert.match(config, /\[features\]\ncampaigns = false/);
+  assert.match(config, /\[cli\]\nauto_update = false/);
+  assert.match(config, /\[model\."easyswitch\/ds\/deepseek-chat"\]/);
+  assert.match(config, /model = "ds\/deepseek-chat"/);
+  assert.match(config, /name = "ds\/deepseek-chat"/);
+  assert.match(config, /base_url = "http:\/\/127\.0\.0\.1:18765\/v1"/);
+  assert.match(config, /api_key = "es-session-grok-secret"/);
+  assert.match(config, /api_backend = "chat_completions"/);
+  assert.match(config, /supports_reasoning_effort = true/);
+  assert.match(config, /supports_backend_search = false/);
+  assert.match(config, /reasoning_efforts = \["none", "minimal", "low", "medium", "high", "xhigh", "max"\]/);
+  assert.equal(config.includes("context_window"), false);
+  const dumped = JSON.stringify({ ...spec, files: undefined });
+  assert.equal(dumped.includes(token), false, "the token stays out of the command and environment");
+  assert.equal(dumped.includes("/.grok"), false);
+  assert.equal(dumped.includes("~/.grok"), false);
+  const headless = LAUNCHERS["grok-build"]!.headless!({ ...input, task: "ping", effort: "high" });
+  assert.deepEqual(headless.args, ["-p", "ping", "-m", "easyswitch/ds/deepseek-chat", "--effort", "high"]);
+  const picked = headless.files![join(home, "config.toml")]!;
+  assert.match(picked, /default = "easyswitch\/ds\/deepseek-chat"\ndefault_reasoning_effort = "high"/);
+  assert.equal(hasLauncher("grok-build")?.verified, false);
+  assert.equal(hasLauncher("grok-build")?.headless, true);
+  assert.deepEqual(hasLauncher("grok-build")?.efforts, ["none", "minimal", "low", "medium", "high", "xhigh", "max"]);
+});
+
 test("the real DeepSeek Harness, handed a task headlessly, answers through the gateway", async t => {
   if (!existsSync(DSH)) { t.skip("DeepSeek Harness not installed"); return; }
   const before = relay.requests.length;
