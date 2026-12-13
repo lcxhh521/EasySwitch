@@ -18,3 +18,15 @@ test("agents that are not installed stay behind one closed list", () => {
   assert.match(html, /不改它们自己的配置/);
 });
 
+test("an installed agent with a launcher says it can start", () => {
+  const context = vm.createContext({ URLSearchParams, fetch() { return Promise.resolve(); }, setInterval() {}, location: { search: "", hash: "" }, window: { addEventListener() {} }, document: { querySelector() { return null; }, addEventListener() {} } });
+  vm.runInContext(readFileSync(new URL("../../web/app.js", import.meta.url), "utf8"), context);
+  context.__usageTest.state = { providers: [{ id: "relay", name: "中转", models: ["coder"], icon: "letter:中" }], bindings: {}, profiles: [], prefs: {}, codexPath: "/usr/bin/codex", claudePath: "/usr/bin/claude" };
+  vm.runInContext('agentList = [{ id: "pi", name: "Pi", vendor: "pi", icon: "letter:P", support: "planned", installed: true, note: "私有目录", can: { interactive: true, verified: false, efforts: [], tiers: [] } }]', context);
+  const html = context.renderAgents();
+  const row = html.slice(html.indexOf("Pi"));
+  assert.match(row, /可启动/);
+  assert.doesNotMatch(row, /接入中/);
+  assert.match(row, /还没在真实程序上实测/);
+});
+
