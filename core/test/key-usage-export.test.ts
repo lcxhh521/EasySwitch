@@ -29,7 +29,7 @@ test("key usage CSV uses labels and omits key identifiers", () => {
   const html = context.renderUsage();
   assert.match(html, /主 Key/);
   assert.match(html, /平均耗时/);
-  assert.match(html, />150</);
-  assert.match(html, /主 Key<\/td><td class="num">2<\/td><td class="num">10<\/td><td class="num">4<\/td><td class="num">6<\/td><td class="num">1<\/td><td class="num">1<\/td><td class="num">0<\/td><td class="num">1<\/td>/);
+  assert.match(html, /主 Key<\/td><td class="num">2<\/td><td class="num">10<\/td><td class="num">4<\/td><td class="num">6<\/td><td class="num">1<\/td>/);
+  assert.doesNotMatch(html, /主 Key<\/td><td class="num">2<\/td><td class="num">10<\/td><td class="num">4<\/td><td class="num">6<\/td><td class="num">1<\/td><td class="num">1<\/td>/);
   assert.doesNotMatch(html, /k-secret|k-hidden/);
 });
