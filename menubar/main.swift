@@ -68,14 +68,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     status.isEnabled = false
     menu.addItem(status)
     let sessions = augmentedSessionPids().count
-    let sessionsItem = NSMenuItem(title: "增强会话：\(sessions) 个运行中", action: nil, keyEquivalent: "")
+    let sessionsItem = NSMenuItem(title: "现在开着：\(sessions) 个", action: nil, keyEquivalent: "")
     sessionsItem.isEnabled = false
     menu.addItem(sessionsItem)
     menu.addItem(.separator())
     if healthy {
       menu.addItem(item("打开控制台", #selector(openConsole), "o"))
-      menu.addItem(item("启动 ChatGPT增强会话", #selector(launchCodex), "l"))
-      menu.addItem(item("启动 Claude Code 增强会话", #selector(launchClaude), "k"))
+      menu.addItem(item("用 EasySwitch 启动 ChatGPT", #selector(launchCodex), "l"))
+      menu.addItem(item("用 EasySwitch 启动 Claude Code", #selector(launchClaude), "k"))
       menu.addItem(item("停止核心服务", #selector(stopCore), ""))
     } else {
       menu.addItem(item("启动核心服务", #selector(startCore), "s"))
@@ -211,7 +211,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
       let code = (response as? HTTPURLResponse)?.statusCode ?? 0
       let body = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
       DispatchQueue.main.async {
-        if code != 200 { self?.alert("没能启动增强会话", body) }
+        if code != 200 { self?.alert("没能启动", body) }
         self?.refreshHealth()
       }
     }.resume()
@@ -229,7 +229,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     for pid in pids { kill(pid, SIGTERM) }
     stopCore()
     let report = nativeReport()
-    alert("已全部退回原生", "结束了 \(pids.count) 个增强会话，核心服务已停止。\n\n\(report)")
+    alert("已全部退回原生", "结束了 \(pids.count) 个现在开着的窗口，核心服务已停止。\n\n\(report)")
   }
 
   @objc private func checkNative() {

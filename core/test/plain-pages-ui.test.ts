@@ -12,6 +12,14 @@ test("the main navigation calls the page 客户端", () => {
   assert.doesNotMatch(html, /data-page="agents">Agent</);
 });
 
+test("the menu bar starts a client without calling it an enhanced session", () => {
+  const swift = readFileSync(new URL("../../menubar/main.swift", import.meta.url), "utf8");
+  assert.match(swift, /用 EasySwitch 启动 ChatGPT/);
+  assert.match(swift, /用 EasySwitch 启动 Claude Code/);
+  assert.match(swift, /现在开着：/);
+  assert.doesNotMatch(swift, /增强会话/);
+});
+
 function page() {
   const context = vm.createContext({ URLSearchParams, fetch() { return Promise.resolve({ ok: false, status: 500, json: async () => ({}) }); }, setInterval() {}, location: { search: "", hash: "" }, window: { addEventListener() {} }, document: { querySelector() { return { textContent: "", className: "", innerHTML: "", remove() {} }; }, querySelectorAll() { return []; }, addEventListener() {} } });
   vm.runInContext(readFileSync(new URL("../../web/app.js", import.meta.url), "utf8"), context);
