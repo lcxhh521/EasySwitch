@@ -17,6 +17,7 @@ import { rangeStart, recordedCalls, spendAlert, summarize, type Ledger, type Usa
 import { iconForBaseUrl, PRESETS } from "./presets.ts";
 import { nameFromUrl, parsePaste } from "./import-parse.ts";
 import { importFromOpencodex, opencodexCandidates } from "./opencodex-import.ts";
+import { importLocal, localCandidates, readLocalSource } from "./local-import.ts";
 import { AGENTS, detectAgents, type DetectedAgent } from "./agents.ts";
 import { commandLine, effortsOf, hasLauncher, LAUNCHERS, materialize, newSessionDir, runHeadless, type LaunchSpec } from "./agent-launch.ts";
 import { catalogModels } from "./catalog.ts";
@@ -1084,6 +1085,26 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
           return;
         }
         const result = await importFromOpencodex(chosen, configPath, store, secrets, async (provider, apiKey) => {
+          const { models } = await listModels(provider, apiKey);
+          return { models };
+        });
+        json(res, 200, result);
+        return;
+      }
+    }
+
+    // Read Claude Code, Codex, and CC Switch. Nothing is written back.
+    // Nothing is saved until the user checks a row.
+    if (path === "/api/import/local") {
+      const source = readLocalSource();
+      if (method === "GET") {
+        json(res, 200, { candidates: localCandidates(source).map(c => ({ ...c, icon: c.baseUrl ? iconForBaseUrl(c.baseUrl, c.name) : "newapi-color" })) });
+        return;
+      }
+      if (method === "POST") {
+        const chosen = Array.isArray(body.chosen) ? body.chosen.filter((c: unknown) => typeof c === "string") : [];
+        if (!chosen.length) { json(res, 400, { error: "没有选择要导入的来源" }); return; }
+        const result = await importLocal(chosen, source, store, secrets, async (provider, apiKey) => {
           const { models } = await listModels(provider, apiKey);
           return { models };
         });

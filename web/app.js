@@ -38,6 +38,7 @@ const taskOpenIds = new Set(); // task ids whose output is expanded
 let taskNote = "";
 let agentList = null; // every agent we know of, from /api/agents
 let ocxImport = null; // { candidates, chosen:Set } while the opencodex import panel is open
+let localImport = null; // same shape; nothing is checked until the user says so
 let presets = [];
 let popover = null;
 
@@ -732,6 +733,24 @@ function renderOcxImport() {
     </div>`;
 }
 
+function renderLocalImport() {
+  const cands = localImport.candidates;
+  const usable = cands.filter(c => !c.skipReason);
+  return `
+    <div class="detail" style="display:block">
+      <div class="controls"><b>从本机已有配置导入</b><span class="hint">只读 Claude Code、Codex 和 CC Switch。默认不导入，勾选后 Key 才进钥匙串，原文件不动</span></div>
+      ${cands.length ? usable.map(c => `
+        <label class="row" style="cursor:pointer">
+          <input type="checkbox" data-local="${esc(c.id)}" ${localImport.chosen.has(c.id) ? "checked" : ""}>
+          ${icon(c.icon ?? "newapi-color", "sm")}
+          <div class="grow"><div class="title">${esc(c.name)}</div><div class="sub">${esc(c.baseUrl)}</div></div>
+        </label>`).join("") : `<div class="hint">没有找到可以导入的来源</div>`}
+        ${cands.filter(c => c.skipReason).map(c => `<div class="hint">· ${esc(c.name || c.id)}：${esc(c.skipReason)}</div>`).join("")}
+      <div class="controls"><button class="btn" data-local-go ${localImport.chosen.size ? "" : "disabled"}>导入选中的来源</button>
+        <button class="btn secondary" data-local-cancel>取消</button></div>
+    </div>`;
+}
+
 let planInfo = null; // /api/plan
 let planConfirmOut = null; // account id whose sign-out is waiting for a second click
 
@@ -1043,7 +1062,8 @@ function renderProviders() {
     <div class="card">
       ${state.providers.map(providerRow).join("") || `<div class="empty">还没有模型来源</div>`}
       ${ocxImport ? renderOcxImport() : ""}
-      ${addForm ? renderAddForm() : `<button class="add-row" data-add>＋ 添加模型来源</button><button class="add-row" data-ocx-open>从 opencodex 导入</button>`}
+      ${localImport ? renderLocalImport() : ""}
+      ${addForm ? renderAddForm() : `<button class="add-row" data-add>＋ 添加模型来源</button><button class="add-row" data-local-open>从本机配置导入</button><button class="add-row" data-ocx-open>从 opencodex 导入</button>`}
     </div>
     ${state.providers.length ? poolsCard() : ""}
     ${instructionCard()}
@@ -1815,7 +1835,7 @@ function render() {
 
 /** Re-render unless the user is in the middle of something we would wipe out. */
 function busy() {
-  return popover || addForm || ocxImport || importFormOpen || poolForm || profileNaming || document.activeElement?.matches("input, select, textarea");
+  return popover || addForm || ocxImport || localImport || importFormOpen || poolForm || profileNaming || document.activeElement?.matches("input, select, textarea");
 }
 /** Typing survives a re-render: copy what is in the task form into taskForm first. */
 function syncTaskForm() {
@@ -2232,6 +2252,37 @@ document.addEventListener("click", async e => {
     }
     addForm = null;
     render();
+    return;
+  }
+  if (t.closest("[data-local-open]")) {
+    try {
+      const { candidates } = await call("GET", "/api/import/local");
+      localImport = { candidates: candidates ?? [], chosen: new Set() };
+    } catch (error) {
+      localImport = { candidates: [], chosen: new Set() };
+      toast(error.message);
+    }
+    addForm = null;
+    ocxImport = null;
+    render();
+    return;
+  }
+  if (t.closest("[data-local-cancel]")) { localImport = null; render(); return; }
+  const localBox = t.closest("[data-local]");
+  if (localBox && localImport) {
+    localImport.chosen.has(localBox.dataset.local) ? localImport.chosen.delete(localBox.dataset.local) : localImport.chosen.add(localBox.dataset.local);
+    render();
+    return;
+  }
+  if (t.closest("[data-local-go]")) {
+    try {
+      const result = await call("POST", "/api/import/local", { chosen: [...localImport.chosen] });
+      const ok = result.imported.length;
+      const bad = result.failed.map(f => f.id + ": " + f.reason).join("；");
+      toast(ok ? "已导入 " + ok + " 个来源" + (bad ? "；没导入的：" + bad : "") : "没有导入：" + bad);
+      localImport = null;
+    } catch (error) { toast(error.message); }
+    await refresh(true);
     return;
   }
   if (t.closest("[data-ocx-cancel]")) { ocxImport = null; render(); return; }
