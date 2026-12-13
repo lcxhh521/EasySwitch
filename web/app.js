@@ -1247,9 +1247,14 @@ function explain(e) {
   const model = e.model.split("/").slice(1).join("/") || e.model;
   const parts = [];
   if (e.pool) {
-    const movedOn = e.status >= 400 && e.attempt < e.attempts;
+    const failed = e.status >= 400;
+    const hasPlace = Number.isFinite(e.attempt) && Number.isFinite(e.attempts);
+    const movedOn = failed && hasPlace && e.attempt < e.attempts;
+    const exhausted = failed && hasPlace && e.attempt >= e.attempts;
     parts.push(movedOn
       ? `模型池「${e.pool}」的第 ${e.attempt} 个来源没答上，已经换下一个`
+      : exhausted
+        ? `模型池「${e.pool}」的来源都试过了，最后一个也没答上`
       : `模型池「${e.pool}」用的是第 ${e.attempt} 个来源${e.poolReason ? `，${e.poolReason}` : ""}`);
   }
   if (e.keyNote) parts.push(e.keyNote);

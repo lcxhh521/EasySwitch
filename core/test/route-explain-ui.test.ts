@@ -33,6 +33,13 @@ test("a pool failure says the next source was tried", () => {
   assert.doesNotMatch(row.why, /按顺序/);
 });
 
+test("the last pool failure says every source was tried", () => {
+  const context = page();
+  const row = context.explain({ harness: "codex", model: "pool/coder", providerId: "relay", route: "responses-native", status: 502, ms: 6, pool: "coder", attempt: 2, attempts: 2 });
+  assert.match(row.why, /模型池「coder」的来源都试过了，最后一个也没答上。请求没有改写，直接发给这个来源。耗时 6ms。/);
+  assert.doesNotMatch(row.why, /已经换下一个|用的是第 2 个来源/);
+});
+
 test("a pool success keeps the reason it was chosen", () => {
   const context = page();
   const row = context.explain({ harness: "codex", model: "pool/coder", providerId: "relay", route: "responses-native", status: 200, ms: 9, pool: "coder", attempt: 2, attempts: 3, poolReason: "按速度，最近成功更快的先试" });
