@@ -583,6 +583,46 @@ test("a CodeBuddy launch writes models.json only under its private config direct
   assert.deepEqual(hasLauncher("codebuddy")?.tiers.map(tier => tier.id), ["small", "subagent"]);
 });
 
+test("an OpenClaw launch writes openclaw.json only under its private state directory", () => {
+  const dir = newSessionDir();
+  const token = "es-session-openclaw-secret";
+  const input = { bin: "/bin/openclaw", port: 18765, model: "ds/deepseek-chat", token, sessionDir: dir };
+  const spec = LAUNCHERS.openclaw!.interactive!(input);
+  materialize(spec, dir);
+  const home = join(dir, "openclaw-home");
+  const state = join(home, "state");
+  const configPath = join(home, "openclaw.json");
+  assert.equal(spec.env.OPENCLAW_STATE_DIR, state);
+  assert.equal(spec.env.OPENCLAW_CONFIG_PATH, configPath);
+  assert.deepEqual(spec.unset, ["OPENCLAW_PROFILE"]);
+  assert.deepEqual(spec.args, ["tui", "--local"]);
+  const config = JSON.parse(readFileSync(configPath, "utf8")) as {
+    models: { providers: { easyswitch: { baseUrl: string; apiKey: string; api: string; models: Array<{ id: string; name: string; input: string[]; reasoning: boolean; contextWindow?: number }> } } };
+    agents: { defaults: { model: string; models: Record<string, unknown> } };
+  };
+  const provider = config.models.providers.easyswitch;
+  assert.equal(provider.baseUrl, "http://127.0.0.1:18765/v1");
+  assert.equal(provider.apiKey, token);
+  assert.equal(provider.api, "openai-completions");
+  assert.equal(provider.models[0]!.id, "ds/deepseek-chat");
+  assert.equal(provider.models[0]!.name, "ds/deepseek-chat");
+  assert.deepEqual(provider.models[0]!.input, ["text"]);
+  assert.equal(provider.models[0]!.reasoning, true);
+  assert.equal(provider.models[0]!.contextWindow, undefined);
+  assert.equal(config.agents.defaults.model, "easyswitch/ds/deepseek-chat");
+  assert.deepEqual(config.agents.defaults.models["easyswitch/ds/deepseek-chat"], {});
+  const dumped = JSON.stringify({ ...spec, files: undefined });
+  assert.equal(dumped.includes(token), false, "the token stays out of the command and environment");
+  assert.equal(dumped.includes(".openclaw"), false);
+  const thinking = LAUNCHERS.openclaw!.interactive!({ ...input, effort: "high" });
+  assert.deepEqual(thinking.args, ["tui", "--local", "--thinking", "high"]);
+  const headless = LAUNCHERS.openclaw!.headless!({ ...input, task: "ping", effort: "high" });
+  assert.deepEqual(headless.args, ["agent", "exec", "--config", configPath, "--model", "easyswitch/ds/deepseek-chat", "--thinking", "high", "ping"]);
+  assert.equal(hasLauncher("openclaw")?.verified, false);
+  assert.equal(hasLauncher("openclaw")?.headless, true);
+  assert.deepEqual(hasLauncher("openclaw")?.efforts, ["off", "minimal", "low", "medium", "high", "xhigh", "max"]);
+});
+
 test("the real DeepSeek Harness, handed a task headlessly, answers through the gateway", async t => {
   if (!existsSync(DSH)) { t.skip("DeepSeek Harness not installed"); return; }
   const before = relay.requests.length;

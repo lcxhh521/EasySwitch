@@ -298,6 +298,19 @@ export const LAUNCHERS: Record<string, AgentLauncher> = {
     interactive: i => codebuddySpec(i, false),
     headless: i => codebuddySpec(i, true),
   },
+
+  // OpenClaw reads OPENCLAW_CONFIG_PATH before ~/.openclaw, and
+  // OPENCLAW_STATE_DIR before its state folder. Both name one private
+  // directory, so this launch does not read or write ~/.openclaw.
+  // agent exec still loads the ordinary config unless --config pins it.
+  // tui --local stays on that private state and does not attach to a Gateway.
+  // The key stays in openclaw.json. Not yet run against the real program.
+  openclaw: {
+    verified: false,
+    efforts: ["off", "minimal", "low", "medium", "high", "xhigh", "max"],
+    interactive: i => openclawSpec(i, false),
+    headless: i => openclawSpec(i, true),
+  },
 };
 
 /** Codex: reasoning level and the model its sub-agents use, as per-launch -c overrides. */
@@ -859,6 +872,50 @@ function codebuddySpec(i: LaunchInput, headless: boolean): LaunchSpec {
       [join(home, "models.json")]: JSON.stringify({ models, availableModels: ids }, null, 2),
       [join(home, "settings.json")]: JSON.stringify(settings, null, 2),
     },
+  };
+}
+
+const openclawHome = (i: LaunchInput) => join(i.sessionDir, "openclaw-home");
+const openclawState = (i: LaunchInput) => join(openclawHome(i), "state");
+const openclawConfigPath = (i: LaunchInput) => join(openclawHome(i), "openclaw.json");
+const openclawRef = (model: string) => "easyswitch/" + model;
+
+/** OpenClaw's provider entry. No context size is invented; vision is not claimed. */
+function openclawConfig(i: LaunchInput): string {
+  const ref = openclawRef(i.model);
+  return JSON.stringify({
+    models: {
+      providers: {
+        easyswitch: {
+          baseUrl: gateway(i) + "/v1",
+          apiKey: i.token,
+          api: "openai-completions",
+          models: [{ id: i.model, name: i.model, input: ["text"], reasoning: true }],
+        },
+      },
+    },
+    agents: {
+      defaults: {
+        model: ref,
+        models: { [ref]: {} },
+      },
+    },
+  }, null, 2);
+}
+
+/** OpenClaw reads $OPENCLAW_CONFIG_PATH. The key stays in that file. */
+function openclawSpec(i: LaunchInput, headless: boolean): LaunchSpec {
+  const state = openclawState(i);
+  const config = openclawConfigPath(i);
+  const ref = openclawRef(i.model);
+  return {
+    command: i.bin,
+    args: headless
+      ? ["agent", "exec", "--config", config, "--model", ref, ...(i.effort ? ["--thinking", i.effort] : []), i.task ?? ""]
+      : ["tui", "--local", ...(i.effort ? ["--thinking", i.effort] : [])],
+    env: { OPENCLAW_STATE_DIR: state, OPENCLAW_CONFIG_PATH: config },
+    unset: ["OPENCLAW_PROFILE"],
+    files: { [config]: openclawConfig(i) },
   };
 }
 
