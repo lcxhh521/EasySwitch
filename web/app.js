@@ -1085,6 +1085,35 @@ function renderProviders() {
       ${addForm ? renderAddForm() : `<button class="add-row" data-add>＋ 添加模型来源</button><button class="add-row" data-local-open>从本机配置导入</button><button class="add-row" data-ocx-open>从 opencodex 导入</button>`}
     </div>
     ${state.providers.length ? poolsCard() : ""}
+    ${extraCards()}`;
+}
+
+/** What is already configured, so a closed section does not look empty. */
+function extraSummary() {
+  const settings = state.settings ?? {};
+  const bits = [];
+  if ((state.instructions ?? []).length) bits.push(`指令 ${state.instructions.length}`);
+  if ((state.skills ?? []).length) bits.push(`技能 ${state.skills.length}`);
+  if ((state.subagents ?? []).length) bits.push(`子代理 ${state.subagents.length}`);
+  if ((state.hooks ?? []).length) bits.push(`钩子 ${state.hooks.length}`);
+  if ((settings.modelMap ?? []).length) bits.push("模型映射");
+  if (settings.think && settings.think !== "keep") bits.push("思考标签");
+  if ((state.mcpServers ?? []).length) bits.push(`MCP ${state.mcpServers.length}`);
+  if ((settings.paramRules ?? []).length) bits.push("参数改写");
+  if (Object.keys(settings.contextWindows ?? {}).length) bits.push("上下文窗口");
+  if ((settings.mask ?? []).length) bits.push("脱敏");
+  if ((state.clients ?? []).length) bits.push(`客户端 ${state.clients.length}`);
+  if (settings.otlpUrl) bits.push("用量导出");
+  if (settings.webSearch) bits.push("网页搜索");
+  if (settings.imageGen) bits.push("生图");
+  if (settings.keepAwake) bits.push("保持唤醒");
+  return bits.length ? `已打开：${bits.join("、")}` : "指令、技能、映射、脱敏这些不常用的都在这里";
+}
+
+function extraCards() {
+  const open = keepOpen("provider-more") || shownClientToken || backupNote ? " open" : "";
+  return `<details class="extra" data-keep="provider-more"${open}>
+    <summary class="section-head"><h2>更多功能</h2><span class="aside">${esc(extraSummary())}</span></summary>
     ${instructionCard()}
     ${skillCard()}
     ${subagentCard()}
@@ -1100,7 +1129,8 @@ function renderProviders() {
     ${searchCard()}
     ${imageCard()}
     ${wakeCard()}
-    ${backupCard()}`;
+    ${backupCard()}
+  </details>`;
 }
 
 async function submitAdd(form) {

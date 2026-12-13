@@ -1,0 +1,51 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import vm from "node:vm";
+
+function page() {
+  const context = vm.createContext({ URLSearchParams, fetch() { return Promise.resolve(); }, setInterval() {}, location: { search: "", hash: "" }, window: { addEventListener() {} }, document: { querySelector() { return null; }, addEventListener() {} } });
+  vm.runInContext(readFileSync(new URL("../../web/app.js", import.meta.url), "utf8"), context);
+  return context;
+}
+
+test("uncommon provider tools stay behind one closed section", () => {
+  const context = page();
+  context.__usageTest.state = { providers: [], bindings: {}, display: { currency: "USD" }, settings: {} };
+  const html = context.renderProviders();
+  const detailsAt = html.indexOf('<details class="extra" data-keep="provider-more">');
+  const sourcesAt = html.indexOf("模型来源");
+  assert.ok(sourcesAt >= 0 && detailsAt > sourcesAt);
+  assert.match(html, /指令、技能、映射、脱敏这些不常用的都在这里/);
+  assert.doesNotMatch(html, /<details class="extra" data-keep="provider-more" open>/);
+  assert.ok(html.indexOf("模型映射") > detailsAt);
+});
+
+test("the closed section names the extras that are already on", () => {
+  const context = page();
+  context.__usageTest.state = {
+    providers: [],
+    bindings: {},
+    display: { currency: "USD" },
+    settings: {
+      modelMap: [{ from: "fast", to: "relay/small" }],
+      think: "strip",
+      paramRules: [{ op: "delete", path: "temperature" }],
+      contextWindows: { "relay/coder": 1000 },
+      mask: [{ find: "secret" }],
+      otlpUrl: "http://127.0.0.1:9",
+      webSearch: true,
+      imageGen: true,
+      keepAwake: true,
+    },
+    instructions: [{ id: "i", name: "写法", text: "短一点" }],
+    skills: [{ id: "s", name: "查资料", description: "需要时", text: "先查" }],
+    subagents: [{ id: "a", name: "校对", description: "收尾", text: "看一遍" }],
+    hooks: [{ id: "h", name: "拦住", action: "block", match: "密钥" }],
+    mcpServers: [{ id: "m", name: "文档", transport: "stdio", command: "docs" }],
+    clients: [{ id: "c", name: "本机", tokens: 0 }],
+  };
+  const html = context.renderProviders();
+  assert.match(html, /已打开：指令 1、技能 1、子代理 1、钩子 1、模型映射、思考标签、MCP 1、参数改写、上下文窗口、脱敏、客户端 1、用量导出、网页搜索、生图、保持唤醒/);
+  assert.doesNotMatch(html, /<details class="extra" data-keep="provider-more" open>/);
+});
