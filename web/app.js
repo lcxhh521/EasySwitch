@@ -404,9 +404,13 @@ function renderAgents() {
     ${profileBar()}
     <div class="section-head"><h2>已安装</h2><span class="aside">${inst.length ? `${agentList ? agentList.filter(a => a.installed).length : inst.length} 个` : ""}；每个 agent 平时都走原生，增强会话只在 EasySwitch 打开的终端窗口里生效</span></div>
     <div class="card">${inst.join("") || `<div class="empty">${agentList ? "这台 Mac 上还没检测到 agent" : "正在检测…"}</div>`}</div>
-    <p class="hint">在每个 agent 那一行里选主模型、想得多深、后台小任务和子 agent 用的模型，再点「启动」。会话里输入 <code>/model</code> 可以随时换。选「原生」就是不用 EasySwitch；你平时直接打开的 ChatGPT 和 Claude Code 永远不受影响。「接入中」的 agent 正在逐个接入；「只能打开」的是闭源或绑定登录的，EasySwitch 只负责检测和打开，不会改动它们的任何配置。</p>
+    <p class="hint">平时直接打开的都走原生。点「启动」只在那个窗口里用这里选的模型，不改它们自己的配置。</p>
     ${state.providers.length ? "" : onboarding()}
-    ${missing.length ? `<div class="section-head"><h2>未安装</h2><span class="aside">${missing.length} 个</span></div><div class="card">${missing.join("")}</div>` : ""}`;
+    ${missing.length ? `<details class="extra" data-keep="agents-missing"${keepOpen("agents-missing") ? " open" : ""}>
+      <summary class="section-head"><h2>还没安装的</h2><span class="aside">${missing.length} 个，点开再看</span></summary>
+      <p class="hint">装好后会出现在上面。「只能打开」的只检测和打开，不写它的配置。</p>
+      <div class="card">${missing.join("")}</div>
+    </details>` : ""}`;
 }
 
 let autoConfirm = false; // the inline terms notice for auto pick is open
