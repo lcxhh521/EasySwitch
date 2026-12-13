@@ -227,6 +227,15 @@ export const LAUNCHERS: Record<string, AgentLauncher> = {
     interactive: i => clineSpec(i, false),
     headless: i => clineSpec(i, true),
   },
+
+  // Goose: GOOSE_PATH_ROOT must be absolute. It replaces the config, data and state roots for this launch only.
+  // The key is a Bearer header in the custom provider file. Goose does not read a key from config.yaml.
+  // Not yet run against the real program. A project .goosehints can still be read.
+  goose: {
+    verified: false,
+    interactive: i => gooseSpec(i, false),
+    headless: i => gooseSpec(i, true),
+  },
 };
 
 /** Codex: reasoning level and the model its sub-agents use, as per-launch -c overrides. */
@@ -480,6 +489,55 @@ function clineSpec(i: LaunchInput, headless: boolean): LaunchSpec {
           },
         },
       }, null, 2),
+    },
+  };
+}
+
+const GOOSE_PROVIDER_ID = "easyswitch";
+const gooseRoot = (i: LaunchInput) => join(i.sessionDir, "goose-root");
+
+/** Goose sends a thinking level for these OpenAI names only. Other models keep the level locally. */
+function gooseSendsThinking(model: string): boolean {
+  return /(?:^|[-/])(?:o\d+(?:$|-)|gpt-(?:5|6)(?:$|[-.]))/i.test(model);
+}
+
+/** Goose reads $GOOSE_PATH_ROOT/config. The key stays in the custom provider file. */
+function gooseSpec(i: LaunchInput, headless: boolean): LaunchSpec {
+  const root = gooseRoot(i);
+  const config = join(root, "config");
+  const provider = {
+    name: GOOSE_PROVIDER_ID,
+    engine: "openai",
+    display_name: "EasySwitch",
+    description: "The model selected in EasySwitch, through its local gateway",
+    api_key_env: "",
+    base_url: `${gateway(i)}/v1`,
+    headers: { Authorization: `Bearer ${i.token}` },
+    requires_auth: false,
+    skip_canonical_filtering: true,
+    dynamic_models: false,
+    models: [{ name: i.model, reasoning: gooseSendsThinking(i.model) }],
+  };
+  return {
+    command: i.bin,
+    args: headless ? ["run", "--no-session", "-t", i.task ?? ""] : ["session"],
+    env: {
+      GOOSE_PATH_ROOT: root,
+      GOOSE_PROVIDER: GOOSE_PROVIDER_ID,
+      GOOSE_MODEL: i.model,
+      GOOSE_DISABLE_KEYRING: "1",
+    },
+    files: {
+      [join(config, "custom_providers", `${GOOSE_PROVIDER_ID}.json`)]: JSON.stringify(provider, null, 2),
+      [join(config, "config.yaml")]: [
+        `active_provider: ${GOOSE_PROVIDER_ID}`,
+        "providers:",
+        `  ${GOOSE_PROVIDER_ID}:`,
+        "    enabled: true",
+        `    model: ${JSON.stringify(i.model)}`,
+        "    configured: true",
+        "",
+      ].join("\n"),
     },
   };
 }

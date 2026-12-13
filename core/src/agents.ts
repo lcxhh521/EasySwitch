@@ -63,7 +63,7 @@ export const AGENTS: AgentInfo[] = [
   A("droid", "Droid", "Factory", "cli", "planned", ["chat", "anthropic", "responses"], "factory-droid", "FACTORY_HOME_OVERRIDE 临时目录 + customModels", { bins: ["droid"] }),
   A("cline", "Cline CLI", "Cline", "cli", "planned", ["chat", "anthropic"], "cline-color", "CLINE_DIR 临时目录 + providers.json", { bins: ["cline"] }),
   A("aider", "Aider", "社区", "cli", "planned", ["chat", "anthropic"], "letter:A", "--openai-api-base / --openai-api-key / --model", { bins: ["aider"] }),
-  A("goose", "Goose", "Block", "cli", "planned", ["chat"], "letter:G", "custom_providers 配置 + 环境变量", { bins: ["goose"], apps: ["Goose"] }),
+  A("goose", "Goose", "Block", "cli", "planned", ["chat"], "letter:G", "GOOSE_PATH_ROOT 临时目录 + custom_providers", { bins: ["goose"], apps: ["Goose"] }),
   A("crush", "Crush", "Charm", "cli", "planned", ["chat", "anthropic"], "letter:C", "CRUSH_GLOBAL_CONFIG / XDG_CONFIG_HOME", { bins: ["crush"] }),
   A("grok-build", "Grok Build", "xAI", "cli", "planned", ["chat"], "grok", "GROK_HOME 临时目录 + config.toml", { bins: ["grok"] }),
   A("minimax-code", "MiniMax Code", "MiniMax", "cli", "planned", ["anthropic"], "minimax-color", "MINIMAX_DATA_DIR + config.yaml", { bins: ["mcode"] }),

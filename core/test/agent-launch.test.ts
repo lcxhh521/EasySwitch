@@ -272,6 +272,54 @@ test("a Cline launch writes its provider only under its private CLINE_DIR", () =
   assert.deepEqual(hasLauncher("cline")?.efforts, ["none", "low", "medium", "high", "xhigh"]);
 });
 
+test("a Goose launch writes its custom provider only under its private GOOSE_PATH_ROOT", () => {
+  const dir = newSessionDir();
+  const token = "es-session-goose-secret";
+  const input = { bin: "/bin/goose", port: 18765, model: "ds/deepseek-chat", token, sessionDir: dir };
+  const spec = LAUNCHERS.goose!.interactive!(input);
+  materialize(spec, dir);
+  const root = join(dir, "goose-root");
+  assert.equal(spec.env.GOOSE_PATH_ROOT, root);
+  assert.equal(root.startsWith("/"), true);
+  assert.equal(spec.env.GOOSE_PROVIDER, "easyswitch");
+  assert.equal(spec.env.GOOSE_MODEL, "ds/deepseek-chat");
+  assert.equal(spec.env.GOOSE_DISABLE_KEYRING, "1");
+  assert.deepEqual(spec.args, ["session"]);
+  const provider = JSON.parse(readFileSync(join(root, "config", "custom_providers", "easyswitch.json"), "utf8")) as {
+    name: string; engine: string; display_name: string; api_key_env: string; base_url: string;
+    headers: { Authorization: string }; requires_auth: boolean; skip_canonical_filtering: boolean;
+    dynamic_models: boolean; models: Array<{ name: string; reasoning: boolean; context_limit?: number }>;
+  };
+  assert.equal(provider.name, "easyswitch");
+  assert.equal(provider.engine, "openai");
+  assert.equal(provider.display_name, "EasySwitch");
+  assert.equal(provider.api_key_env, "");
+  assert.equal(provider.base_url, "http://127.0.0.1:18765/v1");
+  assert.equal(provider.headers.Authorization, `Bearer ${token}`);
+  assert.equal(provider.requires_auth, false);
+  assert.equal(provider.skip_canonical_filtering, true);
+  assert.equal(provider.dynamic_models, false);
+  assert.deepEqual(provider.models, [{ name: "ds/deepseek-chat", reasoning: false }]);
+  assert.equal(provider.models[0]!.context_limit, undefined);
+  const yaml = readFileSync(join(root, "config", "config.yaml"), "utf8");
+  assert.equal(yaml.includes(token), false);
+  assert.match(yaml, /active_provider: easyswitch/);
+  assert.match(yaml, /model: "ds\/deepseek-chat"/);
+  const dumped = JSON.stringify({ ...spec, files: undefined });
+  assert.equal(dumped.includes(token), false, "the token stays out of the command and environment");
+  assert.equal(dumped.includes(".config/goose"), false);
+  assert.equal(dumped.includes("Application Support"), false);
+  const headless = LAUNCHERS.goose!.headless!({ ...input, task: "ping" });
+  assert.deepEqual(headless.args, ["run", "--no-session", "-t", "ping"]);
+  const thinking = LAUNCHERS.goose!.interactive!({ ...input, model: "oa/gpt-5.4" });
+  const thinkingProvider = JSON.parse(thinking.files![join(root, "config", "custom_providers", "easyswitch.json")]!) as { models: Array<{ reasoning: boolean }> };
+  assert.equal(thinkingProvider.models[0]!.reasoning, true);
+  assert.equal(hasLauncher("goose")?.verified, false);
+  assert.equal(hasLauncher("goose")?.headless, true);
+  assert.deepEqual(hasLauncher("goose")?.efforts, []);
+  assert.equal(hasLauncher("goose")?.anyEffort, true);
+});
+
 test("the real DeepSeek Harness, handed a task headlessly, answers through the gateway", async t => {
   if (!existsSync(DSH)) { t.skip("DeepSeek Harness not installed"); return; }
   const before = relay.requests.length;
