@@ -14,3 +14,11 @@ test("public overview lists recorded calls without treating missing balance data
   assert.match(html, /一共记下 8 次。其中 7 次能对上来源，还有 1 次对不上来源。/);
   assert.match(html, /不是厂商账单/);
 });
+
+test("an overview with no source points at the client page", () => {
+  const context = vm.createContext({ state: { providers: [] }, usage: null, esc: (value: unknown) => String(value) });
+  vm.runInContext(readFileSync(new URL("../../web/overview.js", import.meta.url), "utf8"), context);
+  const html = vm.runInContext("renderOverview()", context) as string;
+  assert.match(html, /还没有来源。到「客户端」页，把说明粘进去，然后点「启动」。/);
+  assert.match(html, /用量还没读到/);
+});

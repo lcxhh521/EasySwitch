@@ -17,5 +17,6 @@ function renderOverview() {
   const body = !groups ? '<div class="empty">用量还没读到，不能据此说各个来源没有调用。</div>'
     : rows.length ? rows.slice(0, 6).map(row => '<div class="overview-source"><div class="grow"><b>' + esc(row.name) + '</b><div class="sub">本月 ' + row.calls + ' 次' + (row.subscription ? " · 订阅额度" : "") + '</div></div></div>').join("")
     : '<div class="empty">本月还没有能对上来源的调用。</div>';
-  return '<section class="card overview-section"><div class="section-head"><h2>已记录调用</h2></div><p class="hint">' + esc(note) + '这是记下的调用，不是厂商账单。</p>' + body + (rows.length > 6 ? '<p class="hint">还有 ' + (rows.length - 6) + ' 个来源，到用量页看全部。</p>' : "") + '</section>';
+  const start = providers.length ? "" : '<p class="hint">还没有来源。到「客户端」页，把说明粘进去，然后点「启动」。</p>';
+  return '<section class="card overview-section"><div class="section-head"><h2>已记录调用</h2></div>' + start + '<p class="hint">' + esc(note) + '这是记下的调用，不是厂商账单。</p>' + body + (rows.length > 6 ? '<p class="hint">还有 ' + (rows.length - 6) + ' 个来源，到用量页看全部。</p>' : "") + '</section>';
 }
