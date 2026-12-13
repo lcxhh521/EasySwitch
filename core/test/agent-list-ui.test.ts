@@ -81,6 +81,8 @@ test("the empty agent page says to paste a source and then press start", () => {
   const html = context.renderAgents();
   assert.match(html, /先接上一个来源/);
   assert.match(html, /回到这一页，点「启动」/);
+  assert.match(html, /先接来源/);
+  assert.match(html, /先去添加一个来源/);
   assert.doesNotMatch(html, /启动增强会话|三步接入/);
 });
 

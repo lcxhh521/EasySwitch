@@ -134,6 +134,19 @@ function soleModel() {
   }
   return found[0] ?? null;
 }
+
+function openAddSource() {
+  page = "providers";
+  if (!addForm) addForm = { preset: null };
+  if (!PANEL) { try { history.replaceState(null, "", "#providers"); } catch { /* the form still opens */ } }
+  render();
+}
+
+function modelCount() {
+  let count = 0;
+  for (const provider of state?.providers ?? []) count += modelsOf(provider).length;
+  return count;
+}
 const sessionsOf = h => (state.sessionDetails ?? []).filter(s => s.harness === h).map(s => ({ ...s, recordedCostText: Number.isFinite(s.recordedCostUsd) && s.recordedCostUsd > 0 ? `已记录估算 ${money(s.recordedCostUsd)}` : "已记录估算暂无" }));
 
 function closePopover() {
@@ -261,7 +274,7 @@ function agentRow(harness) {
       </div>
       <div class="ctl"><small>主模型</small><button class="popbtn" data-pick="${harness}" title="这个窗口用哪个模型">${face}<span class="caret">▾</span></button></div>
       ${agentControls(harness)}
-      <div class="acts"><button class="btn launch" data-launch="${harness}" title="${!binary ? "没有找到命令" : sole ? "先选上这个模型，再打开" : (binding || (harness === "claude" && state.claudeLogin)) ? "只在这次打开的窗口里用这里选的模型" : "点这里选出模型"}" ${binary ? "" : "disabled"}>${!binary ? "启动" : sole ? `用 ${esc(sole.model)} 启动` : (binding || (harness === "claude" && state.claudeLogin)) ? "启动" : "先选模型"}</button></div>
+      <div class="acts"><button class="btn launch" data-launch="${harness}" title="${!binary ? "没有找到命令" : sole ? "先选上这个模型，再打开" : (binding || (harness === "claude" && state.claudeLogin)) ? "只在这次打开的窗口里用这里选的模型" : (modelCount() ? "点这里选出模型" : "先去添加一个来源")}" ${binary ? "" : "disabled"}>${!binary ? "启动" : sole ? `用 ${esc(sole.model)} 启动` : (binding || (harness === "claude" && state.claudeLogin)) ? "启动" : (modelCount() ? "先选模型" : "先接来源")}</button></div>
     </div>${agentEditor(harness)}`;
 }
 
@@ -310,7 +323,7 @@ function genericAgentRow(a) {
     ${can ? `<div class="ctl"><small>主模型</small><button class="popbtn" data-pick="${esc(a.id)}">${face}<span class="caret">▾</span></button></div>` : ""}
     ${can ? agentControls(a.id) : ""}
     <div class="acts">
-      ${can?.interactive ? `<button class="btn" data-agent-launch="${esc(a.id)}">${binding ? "启动" : soleModel() ? `用 ${esc(soleModel().model)} 启动` : "先选模型"}</button>` : ""}
+      ${can?.interactive ? `<button class="btn" data-agent-launch="${esc(a.id)}">${binding ? "启动" : soleModel() ? `用 ${esc(soleModel().model)} 启动` : (modelCount() ? "先选模型" : "先接来源")}</button>` : ""}
       ${a.installed ? `<button class="btn secondary" data-agent-open="${esc(a.id)}">打开</button>` : `<span class="hint">未安装</span>`}
     </div>
   </div>${can ? agentEditor(a.id) : ""}`;
@@ -2227,6 +2240,7 @@ document.addEventListener("click", async e => {
   if (launch) {
     const picked = launch.dataset.launch;
     if (!state.bindings?.[picked] && !(picked === "claude" && state.claudeLogin) && !soleModel()) {
+      if (!modelCount()) { openAddSource(); return; }
       const choice = launch.closest(".row")?.querySelector("[data-pick]");
       if (choice) openPicker(choice, choice.dataset.pick);
       return;
@@ -2316,6 +2330,7 @@ document.addEventListener("click", async e => {
   if (agentLaunch) {
     const launchId = agentLaunch.dataset.agentLaunch;
     if (!state.bindings?.[launchId] && !soleModel()) {
+      if (!modelCount()) { openAddSource(); return; }
       const choice = agentLaunch.closest(".row")?.querySelector("[data-pick]");
       if (choice) openPicker(choice, choice.dataset.pick);
       return;
