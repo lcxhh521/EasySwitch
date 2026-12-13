@@ -730,9 +730,12 @@ function renderAddForm() {
       ${(preset?.urlParams ?? []).map(x => `
       <div class="field"><label>${esc(x.label)}（填进地址里的 {${esc(x.key)}}）</label><input type="text" name="param:${esc(x.key)}" required autocomplete="off" placeholder="${esc(x.example ?? "")}"></div>`).join("")}
       <div class="field"><label>OpenAI 兼容地址</label><input type="text" name="baseUrl" required value="${esc(preset?.baseUrl ?? "")}" placeholder="https://relay.example.com/v1"></div>
-      <div class="field"><label>Anthropic 地址（可选，给 Claude Code 原样转发用）</label><input type="text" name="anthropicBaseUrl" value="${esc(preset?.anthropicBaseUrl ?? "")}" placeholder="不填就用上面的地址"></div>
       <div class="field"><label>API Key（存进 macOS 钥匙串）${preset?.keyUrl ? ` · <a href="${esc(preset.keyUrl)}" target="_blank" rel="noopener">去哪里拿 Key</a>` : ""}</label><input type="password" name="apiKey" autocomplete="off"></div>
-      <div class="field"><label>代理（可选，http://，不要写账号密码）</label><input type="text" name="proxy" placeholder="http://127.0.0.1:7890"></div>
+      <details data-keep="add-more"${keepOpen("add-more") || preset?.anthropicBaseUrl ? " open" : ""}>
+        <summary class="hint" style="cursor:pointer">Anthropic 地址和代理，普通中转站不用填</summary>
+        <div class="field"><label>Anthropic 地址（可选，给 Claude Code 原样转发用）</label><input type="text" name="anthropicBaseUrl" value="${esc(preset?.anthropicBaseUrl ?? "")}" placeholder="不填就用上面的地址"></div>
+        <div class="field"><label>代理（可选，http://，不要写账号密码）</label><input type="text" name="proxy" placeholder="http://127.0.0.1:7890"></div>
+      </details>
       <div class="controls"><button class="btn" type="submit">添加并测试</button><button class="btn secondary" type="button" data-cancel-add>取消</button></div>
       <p class="msg" id="add-msg"></p>
     </form>`;
