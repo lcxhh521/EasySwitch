@@ -250,7 +250,7 @@ function agentRow(harness) {
   const sub = !binary
     ? `没有找到 ${meta.name} 的命令`
     : harness === "claude" && state.claudeLogin ? "保留你的 Claude 登录，/model 里两类模型都在"
-    : binding ? "增强会话用右边的模型" : sole ? `只有 ${sole.model}，点右边就能启动` : "选一个模型就能开增强会话";
+    : binding ? "这个窗口用右边的模型" : sole ? `只有 ${sole.model}，点右边就能启动` : "选一个模型，再点「启动」";
   return `
     <div class="row agent" data-harness="${harness}">
       <div class="id">${icon(meta.icon, "lg")}
@@ -259,9 +259,9 @@ function agentRow(harness) {
           <div class="sub">${sub}</div>
         </div>
       </div>
-      <div class="ctl"><small>主模型</small><button class="popbtn" data-pick="${harness}" title="增强会话用哪个模型">${face}<span class="caret">▾</span></button></div>
+      <div class="ctl"><small>主模型</small><button class="popbtn" data-pick="${harness}" title="这个窗口用哪个模型">${face}<span class="caret">▾</span></button></div>
       ${agentControls(harness)}
-      <div class="acts"><button class="btn launch" data-launch="${harness}" title="${sole ? "先选上唯一的模型，再打开增强会话" : "在 EasySwitch 上启动一个增强会话（只在那个终端窗口里生效）"}" ${(binding || sole || (harness === "claude" && state.claudeLogin)) && binary ? "" : "disabled"}>${sole ? `用 ${esc(sole.model)} 启动` : "启动"}</button></div>
+      <div class="acts"><button class="btn launch" data-launch="${harness}" title="${sole ? "先选上这个模型，再打开" : "只在这次打开的窗口里用这里选的模型"}" ${(binding || sole || (harness === "claude" && state.claudeLogin)) && binary ? "" : "disabled"}>${sole ? `用 ${esc(sole.model)} 启动` : "启动"}</button></div>
     </div>${agentEditor(harness)}`;
 }
 
@@ -586,10 +586,10 @@ function openPicker(anchor, target) {
         toast(o.native ? "已改为跟随主模型" : `已设为 ${o.model}，下次启动生效`);
       } else if (o.native) {
         await call("DELETE", `/api/bindings/${harness}`);
-        toast(`${agentMeta(harness).name}：增强会话已关闭，只用原生`);
+        toast(`${agentMeta(harness).name}：已改回原来的方式`);
       } else {
         await call("PUT", `/api/bindings/${harness}`, { providerId: o.provider.id, model: o.model });
-        toast(`${agentMeta(harness).name} 的增强会话将使用 ${o.model}`);
+        toast(`${agentMeta(harness).name} 这次打开会用 ${o.model}`);
       }
     } catch (error) {
       toast(error.message);

@@ -82,6 +82,17 @@ test("the empty agent page says to paste a source and then press start", () => {
   assert.doesNotMatch(html, /启动增强会话|三步接入/);
 });
 
+test("a chosen model says it applies to this window", () => {
+  const context = vm.createContext({ URLSearchParams, fetch() { return Promise.resolve({ ok: false, status: 500, json: async () => ({}) }); }, setInterval() {}, location: { search: "", hash: "" }, window: { addEventListener() {} }, document: { querySelector() { return { textContent: "", className: "", innerHTML: "", remove() {} }; }, querySelectorAll() { return []; }, addEventListener() {} } });
+  vm.runInContext(readFileSync(new URL("../../web/app.js", import.meta.url), "utf8"), context);
+  context.__usageTest.state = { providers: [{ id: "relay", name: "中转", models: ["coder"], icon: "letter:中", usedBy: [] }], bindings: { codex: { providerId: "relay", model: "coder" } }, profiles: [], prefs: {}, codexPath: "/bin/codex", claudePath: "/bin/claude" };
+  vm.runInContext("agentList = []", context);
+  const html = context.renderAgents();
+  assert.match(html, /这个窗口用右边的模型/);
+  assert.match(html, /只在这次打开的窗口里用这里选的模型/);
+  assert.doesNotMatch(html, /增强会话/);
+});
+
 test("a finished import stays visible after the paste box closes", () => {
   const context = vm.createContext({ URLSearchParams, fetch() { return Promise.resolve({ ok: false, status: 500, json: async () => ({}) }); }, setInterval() {}, location: { search: "", hash: "" }, window: { addEventListener() {} }, document: { querySelector() { return { textContent: "", className: "", innerHTML: "", remove() {} }; }, querySelectorAll() { return []; }, addEventListener() {} } });
   vm.runInContext(readFileSync(new URL("../../web/app.js", import.meta.url), "utf8"), context);
