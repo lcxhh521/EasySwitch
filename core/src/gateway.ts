@@ -132,8 +132,14 @@ export function listExposedModels(store: Store, anthropic = false): Json {
     counts.set(m.model, (counts.get(m.model) ?? 0) + 1);
   }
   const taken = new Set(qualified.map(item => item.id));
+  const modelNames = new Set(models.filter(m => m.providerId !== "pool").map(m => m.model));
   const aliases = models.flatMap(m => {
-    if (m.providerId === "pool" || m.model.includes("/") || counts.get(m.model) !== 1 || taken.has(m.model)) return [];
+    if (m.model.includes("/") || taken.has(m.model)) return [];
+    if (m.providerId === "pool") {
+      if (modelNames.has(m.model)) return [];
+      return [{ id: m.model, object: "model", owned_by: "pool" }];
+    }
+    if (counts.get(m.model) !== 1) return [];
     return [{ id: m.model, object: "model", owned_by: m.providerId }];
   });
   return { object: "list", data: [...qualified, ...aliases] };

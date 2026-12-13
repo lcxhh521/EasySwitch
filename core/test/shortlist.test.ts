@@ -32,3 +32,15 @@ test("a client's model menu keeps only the models it marked", () => {
   assert.deepEqual(kept.data.map(item => item.id), [claudeModelId("other", "other-model")]);
   assert.equal(applyModelShortlist(full, ["missing/nope"], false), full);
 });
+
+test("a pool with a unique name is also listed without the pool prefix", () => {
+  const saved = store();
+  saved.upsertPool({ id: "cheap", name: "省钱", strategy: "order", members: ["ds/deepseek-chat"], createdAt: "2026-12-14T00:00:00.000Z" });
+  const ids = (listExposedModels(saved) as { data: Array<{ id: string; owned_by: string }> }).data;
+  assert.equal(ids.some(item => item.id === "cheap" && item.owned_by === "pool"), true);
+  saved.upsertProvider({ id: "x", name: "X", baseUrl: "http://127.0.0.1:9/v1", models: ["busy"], route: "chat-translate", routePinned: true, streamUsage: false, createdAt: "2026-12-14T00:00:00.000Z" });
+  saved.upsertPool({ id: "busy", name: "撞名", strategy: "order", members: ["ds/deepseek-chat"], createdAt: "2026-12-14T00:00:00.000Z" });
+  const again = (listExposedModels(saved) as { data: Array<{ id: string; owned_by: string }> }).data;
+  assert.equal(again.some(item => item.id === "busy" && item.owned_by === "pool"), false);
+  assert.equal(again.some(item => item.id === "x/busy"), true);
+});

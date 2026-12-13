@@ -366,7 +366,7 @@ function profileBar() {
   const list = state.profiles ?? [];
   return `
     <div class="card"><div class="row" style="gap:10px;flex-wrap:wrap">
-      <div class="grow"><div class="title">方案</div><div class="sub">${list.length ? "把所有 agent 现在的设置存成一个名字，之后一键切回" : "还没有方案：设好各个 agent 的主模型、档位和小模型后，存成一个方案"}</div></div>
+      <div class="grow"><div class="title">方案</div><div class="sub">${list.length ? "把所有 agent 现在的模型、档位、小模型和常用一起存下来，之后一键切回" : "还没有方案：设好各个 agent 的主模型、档位、小模型和常用后，存成一个方案"}</div></div>
       ${list.length ? `<select data-profile-pick>${list.map(p => `<option value="${esc(p.id)}">${esc(p.name)}（${p.agents} 个 agent）</option>`).join("")}</select>
         <button class="btn" data-profile-apply>切换到它</button><button class="btn secondary" data-profile-del>删除</button>` : ""}
       ${profileNaming
@@ -492,7 +492,7 @@ function openPicker(anchor, target) {
   const el = document.createElement("div");
   el.className = "popover";
   el.innerHTML = `
-    <div class="search"><span>🔍</span><input placeholder="搜索模型或来源…" autocomplete="off"></div>
+    <div class="search"><span>🔍</span><input placeholder="搜索模型或来源；点☆留在常用" autocomplete="off"></div>
     <div class="body"><div class="rail"></div><div class="list"></div></div>`;
   document.body.append(el);
   popover = el;
