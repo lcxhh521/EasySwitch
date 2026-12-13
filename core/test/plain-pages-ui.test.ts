@@ -18,6 +18,8 @@ test("the menu bar starts a client without calling it an enhanced session", () =
   assert.match(swift, /用 EasySwitch 启动 Claude Code/);
   assert.match(swift, /现在开着：/);
   assert.doesNotMatch(swift, /增强会话/);
+  assert.match(swift, /readableError/);
+  assert.match(swift, /没能启动", self\?\.readableError\(body\)/);
 });
 
 function page() {

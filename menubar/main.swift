@@ -211,7 +211,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
       let code = (response as? HTTPURLResponse)?.statusCode ?? 0
       let body = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
       DispatchQueue.main.async {
-        if code != 200 { self?.alert("没能启动", body) }
+        if code != 200 { self?.alert("没能启动", self?.readableError(body) ?? body) }
         self?.refreshHealth()
       }
     }.resume()
@@ -249,6 +249,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
   @objc private func quit() {
     if let process = coreProcess, process.isRunning { process.terminate() }
     NSApp.terminate(nil)
+  }
+
+
+  /// The API sends {"error":"..."} . The alert should show the sentence, not the JSON.
+  private func readableError(_ body: String) -> String {
+    guard let data = body.data(using: .utf8),
+          let object = try? JSONSerialization.jsonObject(with: data),
+          let json = object as? [String: Any],
+          let error = json["error"] as? String,
+          !error.isEmpty else { return body }
+    return error
   }
 
   private func alert(_ title: String, _ text: String) {
