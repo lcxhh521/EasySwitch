@@ -135,6 +135,13 @@ function soleModel() {
   return found[0] ?? null;
 }
 
+function stayForPaste() {
+  if ((state.providers ?? []).length) return false;
+  const box = document.querySelector("#onboard textarea");
+  if (!box) return false;
+  box.focus();
+  return true;
+}
 async function openAddSource() {
   page = "providers";
   if (!addForm) addForm = { preset: null };
@@ -2260,7 +2267,7 @@ document.addEventListener("click", async e => {
   if (launch) {
     const picked = launch.dataset.launch;
     if (!state.bindings?.[picked] && !(picked === "claude" && state.claudeLogin) && !soleModel()) {
-      if (!modelCount()) { openAddSource(); return; }
+      if (!modelCount()) { if (!stayForPaste()) openAddSource(); return; }
       const choice = launch.closest(".row")?.querySelector("[data-pick]");
       if (choice) openPicker(choice, choice.dataset.pick);
       return;
@@ -2350,7 +2357,7 @@ document.addEventListener("click", async e => {
   if (agentLaunch) {
     const launchId = agentLaunch.dataset.agentLaunch;
     if (!state.bindings?.[launchId] && !soleModel()) {
-      if (!modelCount()) { openAddSource(); return; }
+      if (!modelCount()) { if (!stayForPaste()) openAddSource(); return; }
       const choice = agentLaunch.closest(".row")?.querySelector("[data-pick]");
       if (choice) openPicker(choice, choice.dataset.pick);
       return;

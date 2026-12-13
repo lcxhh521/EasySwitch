@@ -87,6 +87,9 @@ test("the empty agent page says to paste a source and then press start", () => {
   const source = readFileSync(new URL("../../web/app.js", import.meta.url), "utf8");
   const body = source.slice(source.indexOf("async function openAddSource"), source.indexOf("function modelCount"));
   assert.match(body, /\/api\/presets/);
+  assert.match(source, /function stayForPaste/);
+  assert.match(source, /#onboard textarea/);
+  assert.match(source, /if \(!stayForPaste\(\)\) openAddSource\(\)/);
 });
 
 test("a chosen model says it applies to this window", () => {
