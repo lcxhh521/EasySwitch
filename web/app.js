@@ -492,11 +492,11 @@ function onboarding() {
   const saved = importFormOpen ? ($("#import-form textarea")?.value ?? "") : "";
   return `
     <div class="card" id="onboard">
-      <div class="section-head"><h2>三步接入</h2><span class="aside">刚买的中转站或新订阅，把它给你的东西整段粘进来</span></div>
+      <div class="section-head"><h2>先接上一个来源</h2><span class="aside">把中转站给你的说明整段粘进来</span></div>
       <ol class="steps">
-        <li>把<strong>使用说明、地址、Key 或教程链接</strong>整段粘贴到下面的框里（export 命令、JSON、中文说明都行）</li>
-        <li>点「一键接入」，EasySwitch 自动识别地址和 Key、测一遍、给 ChatGPT和 Claude Code 接上</li>
-        <li>回来点「启动增强会话」</li>
+        <li>粘贴地址、Key，或整段使用说明</li>
+        <li>点「一键接入」。认出来之后会测一遍，并给还没选模型的 ChatGPT 和 Claude Code 接上</li>
+        <li>回到这一页，点「启动」</li>
       </ol>
       <form class="form" id="import-form">
         <textarea name="text" rows="4" placeholder="例如：\nexport ANTHROPIC_BASE_URL=https://api.xxx.com\nexport ANTHROPIC_AUTH_TOKEN=sk-xxxx\n或者直接粘贴教程网址、购买页说明……" style="width:100%;resize:vertical">${esc(saved)}</textarea>

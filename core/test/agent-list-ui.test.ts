@@ -71,3 +71,14 @@ test("one model can start without a separate selection", () => {
   assert.doesNotMatch(many, /用 coder 启动|用 mini 启动/);
 });
 
+test("the empty agent page says to paste a source and then press start", () => {
+  const context = vm.createContext({ URLSearchParams, fetch() { return Promise.resolve({ ok: false, status: 500, json: async () => ({}) }); }, setInterval() {}, location: { search: "", hash: "" }, window: { addEventListener() {} }, document: { querySelector() { return { textContent: "", className: "", innerHTML: "", remove() {} }; }, querySelectorAll() { return []; }, addEventListener() {} } });
+  vm.runInContext(readFileSync(new URL("../../web/app.js", import.meta.url), "utf8"), context);
+  context.__usageTest.state = { providers: [], bindings: {}, profiles: [], prefs: {}, codexPath: "/bin/codex", claudePath: "/bin/claude" };
+  vm.runInContext('agentList = []', context);
+  const html = context.renderAgents();
+  assert.match(html, /先接上一个来源/);
+  assert.match(html, /回到这一页，点「启动」/);
+  assert.doesNotMatch(html, /启动增强会话|三步接入/);
+});
+
