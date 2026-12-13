@@ -124,6 +124,16 @@ function agentMeta(id) {
 const POOL_PROVIDER = { id: "pool", name: "模型池", icon: "letter:池", models: [] };
 const providerById = id => (id === "pool" ? POOL_PROVIDER : state.providers.find(p => p.id === id));
 const modelsOf = p => (p.models.length ? p.models : p.defaultModel ? [p.defaultModel] : []);
+function soleModel() {
+  const found = [];
+  for (const p of state?.providers ?? []) {
+    for (const model of modelsOf(p)) {
+      found.push({ providerId: p.id, model });
+      if (found.length > 1) return null;
+    }
+  }
+  return found[0] ?? null;
+}
 const sessionsOf = h => (state.sessionDetails ?? []).filter(s => s.harness === h).map(s => ({ ...s, recordedCostText: Number.isFinite(s.recordedCostUsd) && s.recordedCostUsd > 0 ? `已记录估算 ${money(s.recordedCostUsd)}` : "已记录估算暂无" }));
 
 function closePopover() {
@@ -240,6 +250,7 @@ function agentRow(harness) {
     ? `没有找到 ${meta.name} 的命令`
     : harness === "claude" && state.claudeLogin ? "保留你的 Claude 登录，/model 里两类模型都在"
     : binding ? "增强会话用右边的模型" : "选一个模型就能开增强会话";
+  const sole = !binding && !(harness === "claude" && state.claudeLogin) ? soleModel() : null;
   return `
     <div class="row agent" data-harness="${harness}">
       <div class="id">${icon(meta.icon, "lg")}
@@ -250,7 +261,7 @@ function agentRow(harness) {
       </div>
       <div class="ctl"><small>主模型</small><button class="popbtn" data-pick="${harness}" title="增强会话用哪个模型">${face}<span class="caret">▾</span></button></div>
       ${agentControls(harness)}
-      <div class="acts"><button class="btn launch" data-launch="${harness}" title="在 EasySwitch 上启动一个增强会话（只在那个终端窗口里生效）" ${(binding || (harness === "claude" && state.claudeLogin)) && binary ? "" : "disabled"}>启动</button></div>
+      <div class="acts"><button class="btn launch" data-launch="${harness}" title="${sole ? "先选上唯一的模型，再打开增强会话" : "在 EasySwitch 上启动一个增强会话（只在那个终端窗口里生效）"}" ${(binding || sole || (harness === "claude" && state.claudeLogin)) && binary ? "" : "disabled"}>${sole ? `用 ${esc(sole.model)} 启动` : "启动"}</button></div>
     </div>${agentEditor(harness)}`;
 }
 
@@ -299,7 +310,7 @@ function genericAgentRow(a) {
     ${can ? `<div class="ctl"><small>主模型</small><button class="popbtn" data-pick="${esc(a.id)}">${face}<span class="caret">▾</span></button></div>` : ""}
     ${can ? agentControls(a.id) : ""}
     <div class="acts">
-      ${can?.interactive ? `<button class="btn" data-agent-launch="${esc(a.id)}" ${binding ? "" : "disabled"}>启动</button>` : ""}
+      ${can?.interactive ? `<button class="btn" data-agent-launch="${esc(a.id)}" ${binding || soleModel() ? "" : "disabled"}>${binding || !soleModel() ? "启动" : `用 ${esc(soleModel().model)} 启动`}</button>` : ""}
       ${a.installed ? `<button class="btn secondary" data-agent-open="${esc(a.id)}">打开</button>` : `<span class="hint">未安装</span>`}
     </div>
   </div>${can ? agentEditor(a.id) : ""}`;
@@ -2178,6 +2189,11 @@ document.addEventListener("click", async e => {
   if (launch) {
     launch.disabled = true;
     try {
+      const harness = launch.dataset.launch;
+      if (!state.bindings?.[harness] && !(harness === "claude" && state.claudeLogin)) {
+        const sole = soleModel();
+        if (sole) await call("PUT", `/api/bindings/${harness}`, sole);
+      }
       const { model } = await call("POST", `/api/launch/${launch.dataset.launch}`);
       toast(`已在终端里打开 ${HARNESS[launch.dataset.launch].name} 增强会话（${model}）`);
     } catch (error) { toast(error.message); }
@@ -2253,7 +2269,15 @@ document.addEventListener("click", async e => {
 
   const agentLaunch = t.closest("[data-agent-launch]");
   if (agentLaunch) {
-    try { const r = await call("POST", `/api/agents/${agentLaunch.dataset.agentLaunch}/launch`, {}); toast(`已在终端里启动（${r.model}）`); } catch (error) { toast(error.message); }
+    try {
+      const id = agentLaunch.dataset.agentLaunch;
+      if (!state.bindings?.[id]) {
+        const sole = soleModel();
+        if (sole) await call("PUT", `/api/bindings/${id}`, sole);
+      }
+      const r = await call("POST", `/api/agents/${id}/launch`, {});
+      toast(`已在终端里启动（${r.model}）`);
+    } catch (error) { toast(error.message); }
     return;
   }
   const pickAgent = t.closest("[data-task-agent]");

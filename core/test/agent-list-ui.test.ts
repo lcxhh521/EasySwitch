@@ -56,3 +56,17 @@ test("the profile bar says which models a saved setup will restore", () => {
   assert.match(html, /id="profile-line">ChatGPT 用 gpt/);
 });
 
+test("one model can start without a separate selection", () => {
+  const context = vm.createContext({ URLSearchParams, fetch() { return Promise.resolve({ ok: false, status: 500, json: async () => ({}) }); }, setInterval() {}, location: { search: "", hash: "" }, window: { addEventListener() {} }, document: { querySelector() { return { textContent: "", className: "", innerHTML: "", remove() {} }; }, querySelectorAll() { return []; }, addEventListener() {} } });
+  vm.runInContext(readFileSync(new URL("../../web/app.js", import.meta.url), "utf8"), context);
+  context.__usageTest.state = { providers: [{ id: "relay", name: "中转", models: ["coder"], icon: "letter:中", usedBy: [] }], bindings: {}, profiles: [], prefs: {}, codexPath: "/bin/codex", claudePath: "/bin/claude" };
+  vm.runInContext('agentList = []', context);
+  const one = context.renderAgents();
+  assert.match(one, /用 coder 启动/);
+  assert.doesNotMatch(one, /data-launch="codex"[^>]*disabled/);
+  context.__usageTest.state.providers[0].models = ["coder", "mini"];
+  const many = context.renderAgents();
+  assert.match(many, /data-launch="codex"[^>]*disabled/);
+  assert.doesNotMatch(many, /用 coder 启动|用 mini 启动/);
+});
+
