@@ -4,6 +4,7 @@ import { isAbsolute, join } from "node:path";
 import { tmpdir } from "node:os";
 import { promisify } from "node:util";
 import { sessionToken } from "./gateway-chat.ts";
+import { flatModelId } from "./flat-id.ts";
 import { claudeArgs, claudeEnv, codexArgs, type McpAttach } from "./launch.ts";
 import { mcpEndpoint } from "./mcp.ts";
 import type { SavedMcp } from "./types.ts";
@@ -257,6 +258,17 @@ export const LAUNCHERS: Record<string, AgentLauncher> = {
     efforts: ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
     interactive: i => grokSpec(i, false),
     headless: i => grokSpec(i, true),
+  },
+
+  // MiniMax Code: MINIMAX_DATA_DIR replaces ~/.minimax for this launch only.
+  // The key stays in config.yaml. A model key flattens every slash so the ref has exactly one.
+  // The root command has no model flag; headless uses mcode exec. Not yet run against the real program.
+  "minimax-code": {
+    verified: false,
+    efforts: ["low", "medium", "high", "xhigh", "max"],
+    tiers: [{ id: "small", label: "小任务", hint: "轻量请求用 MiniMax Code 的 defaultLightModel" }],
+    interactive: i => minimaxSpec(i, false),
+    headless: i => minimaxSpec(i, true),
   },
 };
 
@@ -660,6 +672,56 @@ function grokSpec(i: LaunchInput, headless: boolean): LaunchSpec {
     ],
     env: { GROK_HOME: home, GROK_DISABLE_AUTOUPDATER: "1" },
     files: { [join(home, "config.toml")]: lines.join("\n") },
+  };
+}
+
+const minimaxHome = (i: LaunchInput) => join(i.sessionDir, "minimax-home");
+const minimaxEfforts = ["low", "medium", "high", "xhigh", "max"];
+
+/** One MiniMax model entry. The key has no slash; `none` is not an effort it can ask for. */
+function minimaxModel(id: string, effort?: string): string[] {
+  return [
+    `      ${yaml(flatModelId(id))}:`,
+    `        name: ${yaml(id)}`,
+    "        reasoning: true",
+    "        thinking:",
+    `          effortOptions: [${minimaxEfforts.join(", ")}]`,
+    ...(effort ? [`          defaultEffort: ${yaml(effort)}`] : []),
+    "        compat:",
+    "          allowEmptySignature: true",
+  ];
+}
+
+/** MiniMax Code reads $MINIMAX_DATA_DIR/config.yaml. The key stays in that file. */
+function minimaxSpec(i: LaunchInput, headless: boolean): LaunchSpec {
+  const home = minimaxHome(i);
+  const models = [...new Set([i.model, ...(i.tiers?.small ? [i.tiers.small] : [])])];
+  const ref = `custom_provider:easyswitch/${flatModelId(i.model)}`;
+  const lines = [
+    `defaultModel: ${yaml(ref)}`,
+    ...(i.tiers?.small ? [`defaultLightModel: ${yaml(`custom_provider:easyswitch/${flatModelId(i.tiers.small)}`)}`] : []),
+    "custom_provider:",
+    "  easyswitch:",
+    "    name: easyswitch",
+    "    kind: custom",
+    "    enabled: true",
+    "    api: anthropic-messages",
+    "    options:",
+    `      baseURL: ${yaml(gateway(i))}`,
+    `      apiKey: ${yaml(i.token)}`,
+    "      authMode: api-key",
+    "      headers:",
+    `        Authorization: ${yaml(`Bearer ${i.token}`)}`,
+    "        User-Agent: minimax-code",
+    "    models:",
+    ...models.flatMap(model => minimaxModel(model, model === i.model ? i.effort : undefined)),
+    "",
+  ];
+  return {
+    command: i.bin,
+    args: headless ? ["exec", "--model", ref, ...(i.effort ? ["--effort", i.effort] : []), i.task ?? ""] : [],
+    env: { MINIMAX_DATA_DIR: home },
+    files: { [join(home, "config.yaml")]: lines.join("\n") },
   };
 }
 

@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { commandLine, hasLauncher, LAUNCHERS, materialize, newSessionDir, runHeadless } from "../src/agent-launch.ts";
+import { resolveModel } from "../src/gateway.ts";
 import { createSecretStore } from "../src/secrets.ts";
 import { createEasySwitchServer } from "../src/server.ts";
 import { Store } from "../src/store.ts";
@@ -402,6 +403,76 @@ test("a Grok Build launch writes config.toml only under its private GROK_HOME", 
   assert.equal(hasLauncher("grok-build")?.verified, false);
   assert.equal(hasLauncher("grok-build")?.headless, true);
   assert.deepEqual(hasLauncher("grok-build")?.efforts, ["none", "minimal", "low", "medium", "high", "xhigh", "max"]);
+});
+
+test("a MiniMax Code launch writes config.yaml only under its private MINIMAX_DATA_DIR", () => {
+  const dir = newSessionDir();
+  const token = "es-session-minimax-secret";
+  const input = { bin: "/bin/mcode", port: 18765, model: "ds/deepseek-chat", token, sessionDir: dir };
+  const spec = LAUNCHERS["minimax-code"]!.interactive!(input);
+  materialize(spec, dir);
+  const home = join(dir, "minimax-home");
+  assert.equal(spec.env.MINIMAX_DATA_DIR, home);
+  assert.deepEqual(spec.args, []);
+  const config = readFileSync(join(home, "config.yaml"), "utf8");
+  assert.match(config, /defaultModel: "custom_provider:easyswitch\/ds~deepseek-chat"/);
+  assert.equal(config.includes("defaultLightModel"), false);
+  assert.equal(config.includes("defaultEffort"), false);
+  assert.match(config, /custom_provider:\n {2}easyswitch:/);
+  assert.match(config, /name: easyswitch/);
+  assert.match(config, /kind: custom/);
+  assert.match(config, /enabled: true/);
+  assert.match(config, /api: anthropic-messages/);
+  assert.match(config, /baseURL: "http:\/\/127\.0\.0\.1:18765"/);
+  assert.equal(config.includes("/v1"), false);
+  assert.match(config, /apiKey: "es-session-minimax-secret"/);
+  assert.match(config, /authMode: api-key/);
+  assert.match(config, /Authorization: "Bearer es-session-minimax-secret"/);
+  assert.match(config, /User-Agent: minimax-code/);
+  assert.match(config, /"ds~deepseek-chat":/);
+  assert.match(config, /name: "ds\/deepseek-chat"/);
+  assert.match(config, /reasoning: true/);
+  assert.match(config, /effortOptions: \[low, medium, high, xhigh, max\]/);
+  assert.equal(config.includes("none"), false);
+  assert.match(config, /allowEmptySignature: true/);
+  assert.equal(config.includes("context"), false);
+  const dumped = JSON.stringify({ ...spec, files: undefined });
+  assert.equal(dumped.includes(token), false, "the token stays out of the command and environment");
+  assert.equal(dumped.includes(".minimax"), false);
+  assert.equal(dumped.includes("~/.minimax"), false);
+  const headless = LAUNCHERS["minimax-code"]!.headless!({ ...input, task: "ping", effort: "high", tiers: { small: "b/tiny" } });
+  assert.deepEqual(headless.args, ["exec", "--model", "custom_provider:easyswitch/ds~deepseek-chat", "--effort", "high", "ping"]);
+  const picked = headless.files![join(home, "config.yaml")]!;
+  assert.match(picked, /defaultModel: "custom_provider:easyswitch\/ds~deepseek-chat"/);
+  assert.match(picked, /defaultLightModel: "custom_provider:easyswitch\/b~tiny"/);
+  assert.match(picked, /defaultEffort: "high"/);
+  assert.match(picked, /"b~tiny":/);
+  assert.equal(picked.includes("context"), false);
+  assert.equal(hasLauncher("minimax-code")?.verified, false);
+  assert.equal(hasLauncher("minimax-code")?.headless, true);
+  assert.deepEqual(hasLauncher("minimax-code")?.efforts, ["low", "medium", "high", "xhigh", "max"]);
+});
+
+test("a flattened MiniMax model id resolves back to its provider and model", () => {
+  const store = new Store(mkdtempSync(join(tmpdir(), "es-flat-store-")));
+  store.upsertProvider({
+    id: "ds",
+    name: "DeepSeek",
+    baseUrl: "http://127.0.0.1:9/v1",
+    models: ["deepseek-chat", "vendor/model"],
+    route: "chat-translate",
+    routePinned: true,
+    streamUsage: false,
+    createdAt: "2026-12-14T00:00:00.000Z",
+  });
+  const flat = resolveModel(store, "ds~deepseek-chat");
+  assert.equal(flat?.provider.id, "ds");
+  assert.equal(flat?.model, "deepseek-chat");
+  const nested = resolveModel(store, "ds~vendor~model");
+  assert.equal(nested?.provider.id, "ds");
+  assert.equal(nested?.model, "vendor/model");
+  assert.equal(resolveModel(store, "ds/deepseek-chat")?.model, "deepseek-chat");
+  assert.equal(resolveModel(store, "missing~deepseek-chat"), undefined);
 });
 
 test("the real DeepSeek Harness, handed a task headlessly, answers through the gateway", async t => {

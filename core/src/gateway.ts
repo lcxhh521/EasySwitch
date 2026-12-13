@@ -8,6 +8,7 @@ import { requestPreface } from "./hooks.ts";
 import { outboundProxy } from "./proxy-fetch.ts";
 import { applyEffort, quirksFor, reasoningMemory, shapeChat, upstreamModelId, type Quirks } from "./quirks.ts";
 import { agentOf } from "./gateway-chat.ts";
+import { flatModelId, unflatModelId } from "./flat-id.ts";
 import { modelEfforts } from "./model-efforts.ts";
 import { liveMembers, poolOf } from "./pools.ts";
 import { sendChat, sendResponses } from "./upstream-chat.ts";
@@ -35,11 +36,24 @@ export function resolveModel(store: Store, exposed: string): { provider: Provide
     const first = liveMembers(store, pool)[0];
     return first ? resolveModel(store, first) : undefined;
   }
-  const slash = exposed.indexOf("/");
+  const named = canonicalModelId(store, exposed);
+  const slash = named.indexOf("/");
   if (slash <= 0) return undefined;
-  const provider = store.provider(exposed.slice(0, slash));
-  const model = exposed.slice(slash + 1);
+  const provider = store.provider(named.slice(0, slash));
+  const model = named.slice(slash + 1);
   return provider && model ? { provider, model } : undefined;
+}
+
+/**
+ * MiniMax Code sends a catalog id with `~` where the slashes were, because its
+ * model ref may contain only one slash. A listed model is restored exactly.
+ * Anything else keeps the first `~` as the provider boundary.
+ */
+function canonicalModelId(store: Store, exposed: string): string {
+  if (exposed.includes("/") || !exposed.includes("~")) return exposed;
+  const matches = store.catalog().filter(item => flatModelId(`${item.providerId}/${item.model}`) === exposed);
+  if (matches.length === 1) return `${matches[0]!.providerId}/${matches[0]!.model}`;
+  return unflatModelId(exposed);
 }
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
