@@ -206,7 +206,12 @@ function agentControls(id) {
       // A model EasySwitch knows no levels for: the user can say which it has, so the control does not just disappear.
       ? `<div class="ctl"><small>想得多深</small><button class="btn secondary" data-levels-edit="${esc(modelKey)}" title="${esc(binding.model)} 没有已知的思考档位；告诉 EasySwitch 它有哪些">档位未知，设置</button></div>`
       : "";
-  return effort + (can0.tiers ?? []).map(tierCtl).join("");
+  const tierList = can0.tiers ?? [];
+  if (!tierList.length) return effort;
+  const customCount = tierList.filter(t => prefs.tiers?.[t.id]).length;
+  const open = keepOpen(`agent-more-${id}`) || customCount ? " open" : "";
+  const summary = customCount ? `其他模型 · ${customCount} 个已单独设置` : "其他模型";
+  return effort + `<details class="agent-more" data-keep="agent-more-${esc(id)}"${open}><summary>${summary}</summary>${tierList.map(tierCtl).join("")}</details>`;
 }
 
 /** The levels editor for the bound model, shown under the row it was opened from. */

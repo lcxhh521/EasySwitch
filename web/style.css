@@ -95,6 +95,9 @@ main { max-width: 980px; margin: 0 auto; padding: 8px 20px 60px; display: grid; 
 .ctl .popbtn { min-width: 118px; max-width: 150px; padding: 7px 8px; gap: 6px; }
 .ctl select { min-width: 100px; max-width: 130px; padding: 7px 6px; }
 .ctl .btn.secondary { padding: 7px 10px; }
+.agent-more { align-self: flex-end; }
+.agent-more > summary { cursor: pointer; font-size: 12px; color: var(--muted); }
+.agent-more[open] { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; }
 .row.clickable { cursor: pointer; }
 .row.clickable:hover { background: color-mix(in srgb, var(--pill) 55%, transparent); }
 .chev { color: var(--faint); transition: transform .2s; }

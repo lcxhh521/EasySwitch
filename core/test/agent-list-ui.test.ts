@@ -30,3 +30,19 @@ test("an installed agent with a launcher says it can start", () => {
   assert.match(row, /还没在真实程序上实测/);
 });
 
+test("auxiliary models stay closed until one is chosen", () => {
+  const context = vm.createContext({ URLSearchParams, fetch() { return Promise.resolve(); }, setInterval() {}, location: { search: "", hash: "" }, window: { addEventListener() {} }, document: { querySelector() { return null; }, addEventListener() {} } });
+  vm.runInContext(readFileSync(new URL("../../web/app.js", import.meta.url), "utf8"), context);
+  context.__usageTest.state = { providers: [{ id: "relay", name: "中转", models: ["coder"], icon: "letter:中", usedBy: [] }], bindings: {}, profiles: [], prefs: {}, codexPath: "/bin/codex", claudePath: "/bin/claude" };
+  vm.runInContext('agentList = [{ id: "pi", name: "Pi", vendor: "pi", icon: "letter:P", support: "planned", installed: true, note: "私有目录", can: { interactive: true, verified: true, efforts: ["low"], tiers: [{ id: "small", label: "小任务", hint: "标题" }] } }]', context);
+  const html = context.renderAgents();
+  assert.match(html, /想得多深/);
+  assert.match(html, /<details class="agent-more" data-keep="agent-more-pi">/);
+  assert.doesNotMatch(html, /data-keep="agent-more-pi" open/);
+  context.__usageTest.state.prefs = { pi: { tiers: { small: "relay/coder" } } };
+  const chosen = context.renderAgents();
+  assert.match(chosen, /data-keep="agent-more-pi" open/);
+  assert.match(chosen, /其他模型 · 1 个已单独设置/);
+  assert.match(chosen, /coder/);
+});
+
