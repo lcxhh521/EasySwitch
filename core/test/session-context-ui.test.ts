@@ -13,6 +13,8 @@ test("session rows show a short context summary and keep detail in CSV", () => {
   assert.match(html, /1 个开着/);
   assert.match(html, /只在这台电脑上/);
   assert.doesNotMatch(html, /127\.0\.0\.1/);
+  assert.match(html, /还没有请求。先接上一个来源。/);
+  assert.match(html, /<h2>最近的请求<\/h2>/);
   assert.doesNotMatch(html, /增强会话|你的 agent/);
   assert.match(html, /relay\/demo · 2 次 · 成功 1 · 失败 1 · 上下文 100 · 输出 20 · 缓存 25 · 估算 \$0\.500/);
   assert.doesNotMatch(html, /成功占比|失败占比|未计量占比|最早启动|平均耗时/);

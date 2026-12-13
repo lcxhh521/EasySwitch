@@ -1424,11 +1424,11 @@ function renderSessions() {
         }).join("")}`).join("")}</table>`
       : `<div class="empty">现在没有。平时直接打开的程序，仍走原来的方式。</div>`}</div>
 
-    <div class="section-head"><h2>最近的请求是怎么走的</h2></div>
+    <div class="section-head"><h2>最近的请求</h2></div>
     <div class="card events">${state.log.length ? state.log.slice(0, 30).map(e => {
       const x = explain(e);
       return `<div class="event"><div class="when">${new Date(e.at).toLocaleTimeString()}</div><div class="what"><div>${x.title}</div><div class="why">${x.why}</div></div></div>`;
-    }).join("") : `<div class="empty">还没有请求</div>`}</div>`;
+    }).join("") : `<div class="empty">${(state.providers ?? []).length ? "还没有请求。到「客户端」页点「启动」。" : "还没有请求。先接上一个来源。"}</div>`}</div>`;
 }
 
 function drawFlowLines() {
