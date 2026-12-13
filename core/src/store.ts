@@ -56,7 +56,7 @@ export function profileLine(profile: Profile): string {
   const nameOf = (id: string) => id === "codex" ? "ChatGPT" : id === "claude" ? "Claude Code" : id;
   const bits = profile.bindings.slice(0, 3).map(b => `${nameOf(b.harness)} 用 ${b.model}`);
   if (profile.bindings.length > 3) bits.push(`另外 ${profile.bindings.length - 3} 个`);
-  return bits.length ? bits.join("，") : "记下的都回到原生";
+  return bits.length ? bits.join("，") : "记下的都会回到原来的方式";
 }
 
 /** Providers and bindings, without secrets, in one atomically replaced JSON file. */

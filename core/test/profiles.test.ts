@@ -70,7 +70,7 @@ test("a profile line names agents and models without source ids", () => {
   });
   assert.equal(line, "ChatGPT 用 gpt，Claude Code 用 sonnet，pi 用 small，另外 1 个");
   assert.doesNotMatch(line, /secret/);
-  assert.equal(profileLine({ id: "f-2", name: "空", createdAt: "", prefs: {}, bindings: [] }), "记下的都回到原生");
+  assert.equal(profileLine({ id: "f-2", name: "空", createdAt: "", prefs: {}, bindings: [] }), "记下的都会回到原来的方式");
 });
 
 test("profiles survive a restart", () => {

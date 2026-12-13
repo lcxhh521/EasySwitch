@@ -2433,7 +2433,7 @@ document.addEventListener("click", async e => {
     const id = poolDel.dataset.poolDel;
     if (poolConfirmDel !== id) { poolConfirmDel = id; render(); return; }
     poolConfirmDel = null;
-    try { await call("DELETE", `/api/pools/${id}`); toast("已删除模型池；绑定了它的 agent 回到原生"); } catch (error) { toast(error.message); }
+    try { await call("DELETE", `/api/pools/${id}`); toast("已删除模型池。用过它的客户端回到原来的方式"); } catch (error) { toast(error.message); }
     await refresh(true);
     return;
   }
