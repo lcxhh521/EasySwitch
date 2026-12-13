@@ -277,7 +277,7 @@ function agentRow(harness) {
   const sub = !binary
     ? `没有找到 ${meta.name} 的命令`
     : harness === "claude" && state.claudeLogin ? "保留你的 Claude 登录，/model 里两类模型都在"
-    : binding ? "这个窗口用右边的模型" : sole ? `只有 ${sole.model}，点右边就能启动` : "选一个模型，再点「启动」";
+    : binding ? "这个窗口用右边的模型" : sole ? `只有 ${sole.model}，点右边就能启动` : (modelCount() ? "点「先选模型」" : "先接上一个来源，再启动");
   return `
     <div class="row agent" data-harness="${harness}">
       <div class="id">${icon(meta.icon, "lg")}

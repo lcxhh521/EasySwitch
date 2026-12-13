@@ -70,6 +70,7 @@ test("one model can start without a separate selection", () => {
   assert.doesNotMatch(many, /data-launch="codex"[^>]*disabled/);
   assert.match(many, /先选模型/);
   assert.match(many, /点这里选出模型/);
+  assert.match(many, /点「先选模型」/);
   assert.doesNotMatch(many, /用 coder 启动|用 mini 启动/);
 });
 
