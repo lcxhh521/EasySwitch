@@ -872,10 +872,13 @@ function planCard() {
       ${si?.status === "waiting" ? `<div class="row"><div class="grow"><div class="title">${si.userCode ? `在浏览器打开的页面里输入这个码：<span class="mono" style="font-size:20px;letter-spacing:2px">${esc(si.userCode)}</span>` : "已在浏览器里打开登录页"}</div><div class="sub">登录并确认后会自动完成，不用回到这里点什么。没有自动打开的话，<a href="${esc(si.url)}" target="_blank" rel="noopener">点这里打开</a>。</div></div><button class="btn secondary" data-plan-cancel>取消</button></div>` : ""}
       ${si?.status === "error" ? `<div class="row"><div class="grow"><div class="title">没有登录成功</div><div class="sub">${esc(si.message ?? "")}</div></div></div>` : ""}
       ${si?.status === "done" && si.message ? `<div class="row"><div class="grow"><div class="sub">${esc(si.message)}</div></div></div>` : ""}
-      <button class="add-row" data-plan-signin>${icon("openai", "sm")} Continue with ChatGPT</button>
+      <button class="add-row" data-plan-signin>${icon("openai", "sm")} 用 ChatGPT 订阅登录</button>
       <button class="add-row" data-plan-signin data-plan-mode="copilot">${icon("github-copilot-color", "sm")} 用 GitHub Copilot 订阅</button>
     </div>
-    <p class="hint">ChatGPT 这边用 Codex 的登录身份一步完成（Hermes、opencodex 也是这样做的；这不是 OpenAI 给第三方工具的官方登记方式，所以 OpenAI 以后可能调整）。GitHub Copilot 同理，用的是 VS Code Copilot 插件的登录身份，GitHub 对 Copilot 在官方客户端之外的用法管得比较严，高频自动化调用有被限流的可能。额度和你的 ChatGPT 订阅共用，登录只在这台电脑上，令牌存在钥匙串里。Claude 的订阅不在这里用。</p>`;
+    <p class="hint">额度和你的 ChatGPT 或 Copilot 订阅共用。Claude 的订阅不在这里用。</p>
+    <details class="extra"><summary class="hint" style="cursor:pointer">这个登录方式要注意什么</summary>
+      <p class="hint">ChatGPT 用的是 Codex 的登录身份，不是 OpenAI 给第三方工具的官方登记方式，以后可能调整。GitHub Copilot 用的是 VS Code 插件的登录身份，在官方客户端之外高频调用可能被限流。</p>
+    </details>`;
 }
 
 let poolForm = null; // { id?, name, strategy, members: [] } while the pool form is open

@@ -28,3 +28,13 @@ test("account explanations stay short until the storage detail is opened", () =>
   assert.match(html, /CODEX_HOME/);
   assert.doesNotMatch(html, /登录令牌不经过 EasySwitch/);
 });
+
+test("subscription sign-in uses the same words as the rest of the page", () => {
+  const html = page().planCard();
+  assert.match(html, /用 ChatGPT 订阅登录/);
+  assert.match(html, /用 GitHub Copilot 订阅/);
+  assert.match(html, /Claude 的订阅不在这里用/);
+  assert.match(html, /这个登录方式要注意什么/);
+  assert.doesNotMatch(html, /Continue with ChatGPT|Hermes/);
+  assert.doesNotMatch(html, /<details class="extra" open/);
+});
