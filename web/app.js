@@ -435,10 +435,13 @@ function accountRow(a) {
       <button class="btn secondary" data-acc-toggle="${esc(a.id)}" data-enabled="${a.enabled ? "0" : "1"}">${a.enabled ? "停用" : "启用"}</button>
       <button class="btn danger" data-acc-del="${esc(a.id)}">移除</button>
     </div>
-    <form class="controls" data-acc-proxy="${esc(a.id)}" style="padding:0 18px 12px">
-      <input type="text" name="proxy" value="${esc(a.proxy ?? "")}" placeholder="这个账号单独的代理，可空。http://127.0.0.1:7890" style="flex:1">
-      <button class="btn secondary" type="submit">保存代理</button>
-    </form>`;
+    <details data-keep="acc-proxy-${esc(a.id)}"${keepOpen(`acc-proxy-${a.id}`) || a.proxy ? " open" : ""}>
+      <summary class="hint" style="cursor:pointer;padding:0 18px 8px">${a.proxy ? "这个账号用单独的代理" : "单独的代理，一般不用填"}</summary>
+      <form class="controls" data-acc-proxy="${esc(a.id)}" style="padding:0 18px 12px">
+        <input type="text" name="proxy" value="${esc(a.proxy ?? "")}" placeholder="http://127.0.0.1:7890" style="flex:1">
+        <button class="btn secondary" type="submit">保存代理</button>
+      </form>
+    </details>`;
 }
 
 function renderAccounts() {
