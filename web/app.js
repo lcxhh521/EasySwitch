@@ -11,7 +11,7 @@ const HARNESS = {
   codex: { name: "ChatGPT", icon: "openai", protocol: "Responses" },
   claude: { name: "Claude Code", icon: "claudecode-color", protocol: "Anthropic Messages" },
 };
-const ROUTE = { "responses-native": "原样转发", "anthropic-native": "原样转发", "chat-translate": "协议转换", pool: "按池里的顺序" };
+const ROUTE = { "responses-native": "原样转发", "anthropic-native": "原样转发", "chat-translate": "先翻译再发", pool: "按池里的顺序" };
 const TOOL_NAMES = { "tool:web_search": "网页搜索", "tool:namespace:multi_agent_v1": "子 agent 工具" };
 
 let state = null;

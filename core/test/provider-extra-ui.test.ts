@@ -49,3 +49,18 @@ test("the closed section names the extras that are already on", () => {
   assert.match(html, /已打开：指令 1、技能 1、子代理 1、钩子 1、模型映射、思考标签、MCP 1、参数改写、上下文窗口、脱敏、客户端 1、用量导出、网页搜索、生图、保持唤醒/);
   assert.doesNotMatch(html, /<details class="extra" data-keep="provider-more" open>/);
 });
+
+test("a source says it translates instead of using protocol jargon", () => {
+  const context = page();
+  context.__usageTest.state = {
+    providers: [{ id: "relay", name: "中转", models: ["coder"], icon: "letter:中", usedBy: [], baseUrl: "https://relay.example/v1", route: "chat-translate", hasKey: true }],
+    bindings: {},
+    display: { currency: "USD" },
+    settings: {},
+    pools: [],
+  };
+  vm.runInContext('openProvider = "relay";', context);
+  const html = context.renderProviders();
+  assert.match(html, /ChatGPT：先翻译再发/);
+  assert.match(html, /Claude Code：先翻译再发/);
+});
