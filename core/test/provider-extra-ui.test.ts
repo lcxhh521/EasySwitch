@@ -63,4 +63,14 @@ test("a source says it translates instead of using protocol jargon", () => {
   const html = context.renderProviders();
   assert.match(html, /ChatGPT：先翻译再发/);
   assert.match(html, /Claude Code：先翻译再发/);
+  const probeAt = html.indexOf("一致性测试");
+  const moreAt = html.indexOf('data-keep="provider-more-relay"');
+  assert.ok(probeAt > 0 && moreAt > probeAt);
+  assert.match(html, /<details data-keep="provider-more-relay">/);
+  assert.match(html, /价格、代理和再加一把 Key/);
+  assert.doesNotMatch(html, /data-keep="provider-more-relay" open/);
+  context.__usageTest.state.providers[0].proxy = "http://127.0.0.1:7890";
+  const withProxy = context.renderProviders();
+  assert.match(withProxy, /data-keep="provider-more-relay" open/);
+  assert.match(withProxy, /这个来源有单独的代理/);
 });

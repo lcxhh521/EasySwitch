@@ -655,15 +655,8 @@ function keyList(p) {
       <td class="num"><button class="btn secondary" data-key-patch="${esc(k.id)}" data-enabled="${k.enabled ? "0" : "1"}">${k.enabled ? "停用" : "启用"}</button>
         <button class="btn danger" data-key-del="${esc(k.id)}">删除</button></td></tr>`;
   }).join("");
-  return `
-    <div class="section-head"><h3>我的 Key 池</h3><span class="aside">你自己的几把 Key 按顺序用；一把被拒或限流，就休息一会儿，别的先上——全部在本机，不经过任何服务器</span></div>
-    ${rows ? `<table class="tbl"><tr><th>名称</th><th>状态</th><th class="num"></th></tr>${rows}</table>` : `<div class="hint">这把来源只有一把 Key（老的存法）。</div>`}
-    <form class="form" data-add-key>
-      <div class="field"><label>备注（比如“主力订阅”）</label><input type="text" name="label" placeholder="Key ${keys.length + 1}"></div>
-      <div class="field"><label>API Key（存进 macOS 钥匙串）</label><input type="password" name="apiKey" autocomplete="off" required></div>
-      <div class="field"><label>这把 Key 的代理（可选，不填用来源的）</label><input type="text" name="proxy" placeholder="http://127.0.0.1:7890"></div>
-      <div class="controls"><button class="btn secondary" type="submit">添加 Key</button></div>
-    </form>`;
+  if (!rows) return "";
+  return `<table class="tbl"><tr><th>名称</th><th>状态</th><th class="num"></th></tr>${rows}</table>`;
 }
 
 function providerRow(p) {
@@ -690,13 +683,22 @@ function providerRow(p) {
       </div>
       ${checks ? `<div class="checks">${checks}</div>` : ""}
       <div class="hint">OpenAI 兼容地址：<span class="mono">${esc(p.baseUrl)}</span>${p.anthropicBaseUrl ? ` · Anthropic 地址：<span class="mono">${esc(p.anthropicBaseUrl)}</span>` : ""}</div>
-      <form class="controls" data-proxy-form>
-        <label class="hint">代理</label>
-        <input type="text" name="proxy" value="${esc(p.proxy ?? "")}" placeholder="http://127.0.0.1:7890">
-        <button class="btn secondary" type="submit">保存代理</button>
-      </form>
-      ${billingBlock(p)}
       ${keyList(p)}
+      <details data-keep="provider-more-${esc(p.id)}"${keepOpen(`provider-more-${p.id}`) || p.proxy || p.billing === "subscription" || Object.keys(p.prices ?? {}).length ? " open" : ""}>
+        <summary class="hint" style="cursor:pointer">${p.proxy ? "这个来源有单独的代理" : p.billing === "subscription" || Object.keys(p.prices ?? {}).length ? "价格已单独设置" : "价格、代理和再加一把 Key"}</summary>
+        <form class="controls" data-proxy-form>
+          <label class="hint">代理</label>
+          <input type="text" name="proxy" value="${esc(p.proxy ?? "")}" placeholder="http://127.0.0.1:7890">
+          <button class="btn secondary" type="submit">保存代理</button>
+        </form>
+        ${billingBlock(p)}
+        <form class="form" data-add-key>
+          <div class="field"><label>再加一把 Key 的备注</label><input type="text" name="label" placeholder="Key ${(p.keys ?? []).length + 1}"></div>
+          <div class="field"><label>API Key（存进 macOS 钥匙串）</label><input type="password" name="apiKey" autocomplete="off" required></div>
+          <div class="field"><label>这把 Key 的代理（可选）</label><input type="text" name="proxy" placeholder="http://127.0.0.1:7890"></div>
+          <div class="controls"><button class="btn secondary" type="submit">添加 Key</button></div>
+        </form>
+      </details>
       <div><button class="btn danger" data-remove>删除这个来源</button></div>
     </div>` : "";
   return `
