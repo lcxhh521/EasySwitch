@@ -216,6 +216,17 @@ export const LAUNCHERS: Record<string, AgentLauncher> = {
     interactive: i => droidSpec(i, false),
     headless: i => droidSpec(i, true),
   },
+
+  // Cline: CLINE_DIR replaces ~/.cline for this launch only.
+  // The key is a literal in providers.json. Cline's built-in compatible list is only gpt-4o,
+  // so models.json names the gateway model. Not yet run against the real program.
+  // A project .cline can still be read.
+  cline: {
+    verified: false,
+    efforts: ["none", "low", "medium", "high", "xhigh"],
+    interactive: i => clineSpec(i, false),
+    headless: i => clineSpec(i, true),
+  },
 };
 
 /** Codex: reasoning level and the model its sub-agents use, as per-launch -c overrides. */
@@ -417,6 +428,58 @@ function droidSpec(i: LaunchInput, headless: boolean): LaunchSpec {
     env: { FACTORY_HOME_OVERRIDE: home },
     files: {
       [join(home, ".factory", "settings.json")]: JSON.stringify(settings, null, 2),
+    },
+  };
+}
+
+const CLINE_PROVIDER = "openai-compatible";
+const clineHome = (i: LaunchInput) => join(i.sessionDir, "cline-home");
+
+/** Cline reads $CLINE_DIR/data/settings. The key stays in providers.json. */
+function clineSpec(i: LaunchInput, headless: boolean): LaunchSpec {
+  const data = join(clineHome(i), "data", "settings");
+  const settings: Record<string, unknown> = {
+    provider: CLINE_PROVIDER,
+    apiKey: i.token,
+    model: i.model,
+    baseUrl: `${gateway(i)}/v1`,
+  };
+  if (i.effort === "none") settings.reasoning = { enabled: false };
+  else if (i.effort) settings.reasoning = { enabled: true, effort: i.effort };
+  return {
+    command: i.bin,
+    args: [
+      ...(i.effort ? ["--thinking", i.effort] : []),
+      ...(headless ? [i.task ?? ""] : []),
+    ],
+    env: { CLINE_DIR: clineHome(i) },
+    files: {
+      [join(data, "providers.json")]: JSON.stringify({
+        version: 1,
+        lastUsedProvider: CLINE_PROVIDER,
+        modes: {},
+        providers: {
+          [CLINE_PROVIDER]: {
+            settings,
+            updatedAt: new Date().toISOString(),
+            tokenSource: "manual",
+          },
+        },
+      }, null, 2),
+      [join(data, "models.json")]: JSON.stringify({
+        providers: {
+          [CLINE_PROVIDER]: {
+            provider: { name: "EasySwitch", baseUrl: `${gateway(i)}/v1`, defaultModelId: i.model },
+            models: {
+              [i.model]: {
+                id: i.model,
+                name: i.model,
+                capabilities: ["streaming", "tools", "images", "reasoning"],
+              },
+            },
+          },
+        },
+      }, null, 2),
     },
   };
 }

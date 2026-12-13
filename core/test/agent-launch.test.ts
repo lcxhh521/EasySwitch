@@ -219,6 +219,59 @@ test("a Droid launch writes customModels only under its private FACTORY_HOME_OVE
   assert.deepEqual(hasLauncher("droid")?.tiers, []);
 });
 
+test("a Cline launch writes its provider only under its private CLINE_DIR", () => {
+  const dir = newSessionDir();
+  const token = "es-session-cline-secret";
+  const input = { bin: "/bin/cline", port: 18765, model: "ds/deepseek-chat", token, sessionDir: dir };
+  const spec = LAUNCHERS.cline!.interactive!(input);
+  materialize(spec, dir);
+  const home = join(dir, "cline-home");
+  assert.equal(spec.env.CLINE_DIR, home);
+  assert.deepEqual(spec.args, []);
+  const providers = JSON.parse(readFileSync(join(home, "data", "settings", "providers.json"), "utf8")) as {
+    version: number;
+    lastUsedProvider: string;
+    providers: Record<string, { settings: Record<string, unknown>; tokenSource: string; updatedAt: string }>;
+  };
+  assert.equal(providers.version, 1);
+  assert.equal(providers.lastUsedProvider, "openai-compatible");
+  const settings = providers.providers["openai-compatible"]!.settings;
+  assert.equal(settings.provider, "openai-compatible");
+  assert.equal(settings.apiKey, token);
+  assert.equal(settings.model, "ds/deepseek-chat");
+  assert.equal(settings.baseUrl, "http://127.0.0.1:18765/v1");
+  assert.equal(settings.reasoning, undefined);
+  assert.equal(providers.providers["openai-compatible"]!.tokenSource, "manual");
+  const models = JSON.parse(readFileSync(join(home, "data", "settings", "models.json"), "utf8")) as {
+    providers: Record<string, { provider: { name: string; baseUrl: string; defaultModelId: string }; models: Record<string, { capabilities: string[] }> }>;
+  };
+  const entry = models.providers["openai-compatible"]!;
+  assert.equal(entry.provider.name, "EasySwitch");
+  assert.equal(entry.provider.baseUrl, "http://127.0.0.1:18765/v1");
+  assert.equal(entry.provider.defaultModelId, "ds/deepseek-chat");
+  assert.deepEqual(entry.models["ds/deepseek-chat"]!.capabilities, ["streaming", "tools", "images", "reasoning"]);
+  assert.equal(JSON.stringify(models).includes("contextWindow"), false);
+  const dumped = JSON.stringify({ ...spec, files: undefined });
+  assert.equal(dumped.includes(token), false, "the token stays out of the command and environment");
+  assert.equal(dumped.includes("/.cline"), false);
+  assert.equal(dumped.includes("~/.cline"), false);
+  const headless = LAUNCHERS.cline!.headless!({ ...input, task: "ping", effort: "high" });
+  assert.deepEqual(headless.args, ["--thinking", "high", "ping"]);
+  const headlessProviders = JSON.parse(headless.files![join(home, "data", "settings", "providers.json")]!) as {
+    providers: Record<string, { settings: { reasoning: { enabled: boolean; effort: string } } }>;
+  };
+  assert.deepEqual(headlessProviders.providers["openai-compatible"]!.settings.reasoning, { enabled: true, effort: "high" });
+  const off = LAUNCHERS.cline!.interactive!({ ...input, effort: "none" });
+  const offProviders = JSON.parse(off.files![join(home, "data", "settings", "providers.json")]!) as {
+    providers: Record<string, { settings: { reasoning: { enabled: boolean; effort?: string } } }>;
+  };
+  assert.deepEqual(offProviders.providers["openai-compatible"]!.settings.reasoning, { enabled: false });
+  assert.deepEqual(off.args, ["--thinking", "none"]);
+  assert.equal(hasLauncher("cline")?.verified, false);
+  assert.equal(hasLauncher("cline")?.headless, true);
+  assert.deepEqual(hasLauncher("cline")?.efforts, ["none", "low", "medium", "high", "xhigh"]);
+});
+
 test("the real DeepSeek Harness, handed a task headlessly, answers through the gateway", async t => {
   if (!existsSync(DSH)) { t.skip("DeepSeek Harness not installed"); return; }
   const before = relay.requests.length;
