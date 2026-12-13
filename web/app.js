@@ -1400,9 +1400,9 @@ function renderSessions() {
       <svg id="flow-lines"></svg>
       <div class="col">${flowAgents.map(h => `
         <div class="node ${agentActive(h) ? "active" : "idle"}" data-node="a:${esc(h)}">${icon(agentMeta(h).icon, "lg")}
-          <div><div class="t">${esc(agentMeta(h).name)}</div><div class="s">${sessionsOf(h).length ? `${sessionsOf(h).length} 个开着 · ${sessionsOf(h)[0].recordedCostText}` : agentActive(h) ? "正在用 EasySwitch" : "原生"}</div></div></div>`).join("")}
+          <div><div class="t">${esc(agentMeta(h).name)}</div><div class="s">${sessionsOf(h).length ? `${sessionsOf(h).length} 个开着 · ${sessionsOf(h)[0].recordedCostText}` : agentActive(h) ? "正在用 EasySwitch" : "原来的方式"}</div></div></div>`).join("")}
       </div>
-      <div class="col"><div class="node hub" data-node="hub"><span class="logo">⇄</span><div class="t">EasySwitch</div><div class="s">127.0.0.1:${state.port}</div></div></div>
+      <div class="col"><div class="node hub" data-node="hub"><span class="logo">⇄</span><div class="t">EasySwitch</div><div class="s">只在这台电脑上</div></div></div>
       <div class="col">${providerIds.map(providerNode).join("") || `<div class="hint">还没有用到任何模型来源</div>`}</div>
     </div></div>
 
