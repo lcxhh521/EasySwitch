@@ -692,9 +692,9 @@ function providerRow(p) {
         ${p.routePinned ? `<button class="btn secondary" data-route="auto">恢复自动</button>` : ""}
       </div>
       <div class="controls">
-        <label class="hint">测试用模型</label>
+        <label class="hint">用这个模型测</label>
         <select class="probe-model">${options || "<option value=''>（没有可选模型）</option>"}</select>
-        <button class="btn" data-probe>一致性测试</button>
+        <button class="btn" data-probe>测试能不能用</button>
         <span class="hint">${p.probe ? `上次测试：${ago(p.probe.at)}` : "还没测过"}</span>
       </div>
       ${checks ? `<div class="checks">${checks}</div>` : ""}
@@ -1206,6 +1206,12 @@ function extraSummary() {
   return bits.length ? `已打开：${bits.join("、")}` : "指令、技能、映射、脱敏这些不常用的都在这里";
 }
 
+function sourceAddedNote(name, model, count) {
+  if (model) return `已添加「${name}」。点这一页的「启动」。`;
+  if (count) return `已添加「${name}」，读到 ${count} 个模型。选一个，再点「启动」。`;
+  return `已添加「${name}」。到来源页确认地址和 Key。`;
+}
+
 function extraCards() {
   const open = keepOpen("provider-more") || shownClientToken || backupNote ? " open" : "";
   return `<details class="extra" data-keep="provider-more"${open}>
@@ -1243,13 +1249,21 @@ async function submitAdd(form) {
     const p = await call("POST", "/api/providers", data);
     const want = addForm.preset?.defaultModel;
     const model = want && p.models.includes(want) ? want : p.models.length === 1 ? p.models[0] : null;
+    const first = (state.providers ?? []).length === 0;
+    const note = sourceAddedNote(p.name, model, p.models.length);
     addForm = null;
     openProvider = p.id;
-    if (model) {
-      toast(`已添加「${p.name}」，正在用 ${model} 做一致性测试…`);
-      await call("POST", `/api/providers/${p.id}/probe`, { model });
+    if (first) {
+      importNote = note;
+      if (!PANEL) {
+        page = "agents";
+        history.replaceState(null, "", "#agents");
+      }
     } else {
-      toast(`已添加「${p.name}」，读到 ${p.models.length} 个模型；选一个做一致性测试`);
+      toast(model ? `已添加「${p.name}」` : `已添加「${p.name}」，读到 ${p.models.length} 个模型`);
+    }
+    if (model) {
+      await call("POST", `/api/providers/${p.id}/probe`, { model });
     }
   } catch (error) {
     msg.className = "msg bad";

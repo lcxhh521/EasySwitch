@@ -63,7 +63,7 @@ test("a source says it translates instead of using protocol jargon", () => {
   const html = context.renderProviders();
   assert.match(html, /ChatGPT：先翻译再发/);
   assert.match(html, /Claude Code：先翻译再发/);
-  const probeAt = html.indexOf("一致性测试");
+  const probeAt = html.indexOf("测试能不能用");
   const moreAt = html.indexOf('data-keep="provider-more-relay"');
   assert.ok(probeAt > 0 && moreAt > probeAt);
   assert.match(html, /<details data-keep="provider-more-relay">/);

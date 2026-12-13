@@ -49,3 +49,10 @@ test("the agent page explains setup once", () => {
   context.__usageTest.state.profiles = [{ id: "f-1", name: "省钱", agents: 1, line: "ChatGPT 用 coder" }];
   assert.match(context.renderAgents(), /把现在每个程序用的模型存下来，之后一键切回/);
 });
+
+test("adding a source tells the user to press start", () => {
+  const context = page();
+  assert.equal(context.sourceAddedNote("中转", "coder", 1), "已添加「中转」。点这一页的「启动」。");
+  assert.equal(context.sourceAddedNote("中转", null, 2), "已添加「中转」，读到 2 个模型。选一个，再点「启动」。");
+  assert.equal(context.sourceAddedNote("中转", null, 0), "已添加「中转」。到来源页确认地址和 Key。");
+});
