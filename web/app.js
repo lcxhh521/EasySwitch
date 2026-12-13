@@ -1169,20 +1169,27 @@ function explain(e) {
   const harness = HARNESS[e.harness ?? "codex"] ?? { ...agentMeta(e.harness), protocol: "Chat" };
   const provider = providerById(e.providerId ?? e.model.split("/")[0]);
   const pname = provider?.name ?? e.providerId ?? "未知来源";
+  const model = e.model.split("/").slice(1).join("/") || e.model;
   const parts = [];
-  if (e.pool) parts.push(`走的是模型池 ${e.pool}，第 ${e.attempt}/${e.attempts} 个来源${e.poolReason ? "：" + e.poolReason : ""}${e.status >= 400 && e.attempt < e.attempts ? "，它没答上，已经换下一个" : ""}`);
+  if (e.pool) {
+    const movedOn = e.status >= 400 && e.attempt < e.attempts;
+    parts.push(movedOn
+      ? `模型池「${e.pool}」的第 ${e.attempt} 个来源没答上，已经换下一个`
+      : `模型池「${e.pool}」用的是第 ${e.attempt} 个来源${e.poolReason ? `，${e.poolReason}` : ""}`);
+  }
   if (e.keyNote) parts.push(e.keyNote);
-  if (e.route === "chat-translate") parts.push(`这个来源不支持 ${harness.protocol} 协议，EasySwitch 把请求翻译成 Chat 协议转发`);
-  else parts.push(`这个来源原生支持 ${harness.protocol} 协议，请求原样转发`);
-  if (e.dropped?.length) parts.push(`去掉了${e.dropped.map(d => TOOL_NAMES[d] ?? d.replace(/^tool:/, "")).join("、")}（Chat 协议里没有对应的工具）`);
+  parts.push(e.route === "chat-translate"
+    ? `${harness.name} 用的协议这个来源不收，所以先翻译成 Chat 再发出`
+    : "请求没有改写，直接发给这个来源");
+  if (e.dropped?.length) parts.push(`没带上${e.dropped.map(d => TOOL_NAMES[d] ?? d.replace(/^tool:/, "")).join("、")}`);
   if (e.note) parts.push(e.note);
   if (e.inputTokens != null || e.outputTokens != null) {
-    parts.push(`输入 ${thousands(e.inputTokens)} / 输出 ${thousands(e.outputTokens)} tokens${e.cachedTokens ? `，其中 ${thousands(e.cachedTokens)} 命中缓存` : ""}${e.contextPercent != null ? `，上下文大约用了 ${e.contextPercent}%` : ""}`);
+    parts.push(`上下文 ${thousands(e.inputTokens)}，输出 ${thousands(e.outputTokens)}${e.cachedTokens ? `，缓存 ${thousands(e.cachedTokens)}` : ""}${e.contextPercent != null ? `，大约用了上下文的 ${e.contextPercent}%` : ""}`);
   }
   const ok = e.status < 400;
   return {
-    title: `${harness.name} → ${esc(pname)}<span class="mono" style="margin-left:6px">${esc(e.model.split("/").slice(1).join("/"))}</span> ${ok ? "" : `<span class="chip bad">失败 ${e.status}</span>`}`,
-    why: `${parts.join("；")}。耗时 ${e.ms}ms。`,
+    title: `${harness.name} → ${esc(pname)}<span class="mono" style="margin-left:6px">${esc(model)}</span> ${ok ? "" : `<span class="chip bad">失败 ${e.status}</span>`}`,
+    why: `${parts.map(part => String(part).replace(/[。．.]+$/u, "")).join("。")}。耗时 ${e.ms}ms。`,
   };
 }
 
