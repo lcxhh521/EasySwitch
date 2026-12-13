@@ -419,6 +419,7 @@ function renderAgents() {
   ];
   return `
     ${profileBar()}
+    ${importNote ? `<div class="card" id="import-note"><div class="row"><div class="grow"><div class="title">来源已接上</div><div class="sub">${esc(importNote)}</div></div><button class="btn secondary" type="button" data-import-note-dismiss>知道了</button></div></div>` : ""}
     <div class="section-head"><h2>已安装</h2><span class="aside">${inst.length ? `${agentList ? agentList.filter(a => a.installed).length : inst.length} 个` : ""}；每个 agent 平时都走原生，增强会话只在 EasySwitch 打开的终端窗口里生效</span></div>
     <div class="card">${inst.join("") || `<div class="empty">${agentList ? "这台 Mac 上还没检测到 agent" : "正在检测…"}</div>`}</div>
     <p class="hint">平时直接打开的都走原生。点「启动」只在那个窗口里用这里选的模型，不改它们自己的配置。</p>
@@ -502,7 +503,7 @@ function onboarding() {
         <textarea name="text" rows="4" placeholder="例如：\nexport ANTHROPIC_BASE_URL=https://api.xxx.com\nexport ANTHROPIC_AUTH_TOKEN=sk-xxxx\n或者直接粘贴教程网址、购买页说明……" style="width:100%;resize:vertical">${esc(saved)}</textarea>
         <div class="controls"><button class="btn" type="submit">一键接入</button>
           <button class="btn secondary" type="button" data-go="providers">从预设里选</button></div>
-        <p class="msg" id="import-msg"></p>
+        <p class="msg${importError ? " bad" : ""}" id="import-msg">${esc(importError)}</p>
       </form>
     </div>`;
 }
@@ -2047,6 +2048,8 @@ document.addEventListener("change", async e => {
 });
 /** The onboarding card keeps its state between renders (the user is typing into it). */
 let importFormOpen = false;
+let importNote = "";
+let importError = "";
 
 async function refresh(force = false) {
   try {
@@ -2185,6 +2188,8 @@ document.addEventListener("click", async e => {
   const pick = t.closest("[data-pick]");
   if (pick) { if (popover) closePopover(); else openPicker(pick, pick.dataset.pick); return; }
 
+  if (t.closest("[data-import-note-dismiss]")) { importNote = ""; render(); return; }
+
   const launch = t.closest("[data-launch]");
   if (launch) {
     launch.disabled = true;
@@ -2195,6 +2200,7 @@ document.addEventListener("click", async e => {
         if (sole) await call("PUT", `/api/bindings/${harness}`, sole);
       }
       const { model } = await call("POST", `/api/launch/${launch.dataset.launch}`);
+      importNote = "";
       toast(`已在终端里打开 ${HARNESS[launch.dataset.launch].name} 增强会话（${model}）`);
     } catch (error) { toast(error.message); }
     setTimeout(() => refresh(true), 1500);
@@ -2276,6 +2282,7 @@ document.addEventListener("click", async e => {
         if (sole) await call("PUT", `/api/bindings/${id}`, sole);
       }
       const r = await call("POST", `/api/agents/${id}/launch`, {});
+      importNote = "";
       toast(`已在终端里启动（${r.model}）`);
     } catch (error) { toast(error.message); }
     return;
@@ -2682,18 +2689,20 @@ document.addEventListener("submit", async e => {
   if (e.target.id === "import-form") {
     e.preventDefault();
     const msg = $("#import-msg");
-    msg.className = "msg";
-    msg.textContent = "正在识别、添加并测试…";
+    if (msg) {
+      msg.className = "msg";
+      msg.textContent = "正在识别、添加并测试…";
+    }
+    importError = "";
     try {
       const text = new FormData(e.target).get("text");
       const out = await call("POST", "/api/import", { text });
-      msg.className = "msg ok";
-      msg.textContent = out.summary;
+      importNote = out.summary || "已接上。点这一页的「启动」。";
       importFormOpen = false;
       e.target.querySelector("textarea").value = "";
     } catch (error) {
-      msg.className = "msg bad";
-      msg.textContent = error.message;
+      importError = error.message;
+      importFormOpen = true;
     }
     await refresh(true);
     return;
