@@ -7,8 +7,10 @@ test("public overview lists recorded calls without treating missing balance data
   const context = vm.createContext({ state: { providers: [{ id: "relay", name: "普通中转" }, { id: "plan", name: "订阅来源", plan: { kind: "codex" } }] }, usage: { totals: { calls: 8 }, byProvider: { relay: { calls: 5 }, plan: { calls: 2 }, idle: { calls: 0 } } }, esc: (value: unknown) => String(value) });
   vm.runInContext(readFileSync(new URL("../../web/overview.js", import.meta.url), "utf8"), context);
   const html = vm.runInContext("renderOverview()", context) as string;
-  assert.match(html, /普通中转[\s\S]*本月已记录 5 次调用 · 暂无余额或额度接口/);
-  assert.match(html, /订阅来源[\s\S]*本月已记录 2 次调用/);
-  assert.doesNotMatch(html, /本月已记录 0 次调用/);
-  assert.match(html, /7 次可归到来源，另有 1 次未归到来源/);
+  assert.match(html, /普通中转[\s\S]*本月 5 次/);
+  assert.doesNotMatch(html, /普通中转[\s\S]*暂无余额/);
+  assert.match(html, /订阅来源[\s\S]*本月 2 次 · 订阅额度/);
+  assert.doesNotMatch(html, /本月 0 次/);
+  assert.match(html, /一共记下 8 次。其中 7 次能对上来源，还有 1 次对不上来源。/);
+  assert.match(html, /不是厂商账单/);
 });

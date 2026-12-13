@@ -12,10 +12,10 @@ function renderOverview() {
   const total = rows.reduce((sum, row) => sum + row.calls, 0);
   const all = usage?.totals?.calls;
   const note = Number.isSafeInteger(all) && total <= all
-    ? total + " 次可归到来源" + (all > total ? "，另有 " + (all - total) + " 次未归到来源" : "") + "。"
-    : "来源归属不完整，以下只显示能够确认的记录。";
-  const body = !groups ? '<div class="empty">用量记录暂不可用，不能据此判断各来源没有调用。</div>'
-    : rows.length ? rows.slice(0, 6).map(row => '<div class="overview-source"><div class="grow"><b>' + esc(row.name) + '</b><div class="sub">本月已记录 ' + row.calls + ' 次调用' + (row.subscription ? "" : " · 暂无余额或额度接口") + '</div></div></div>').join("")
-    : '<div class="empty">本月还没有可归到来源的调用记录。</div>';
-  return '<section class="card overview-section"><div class="section-head"><h2>已记录调用</h2></div><p class="hint">' + esc(note) + '没有余额或额度接口的来源也保留调用记录；这不是供应商余额或完整账单。</p>' + body + (rows.length > 6 ? '<p class="hint">还有 ' + (rows.length - 6) + ' 个有记录的来源，请到用量页查看。</p>' : "") + '</section>';
+    ? "一共记下 " + all + " 次。其中 " + total + " 次能对上来源" + (all > total ? "，还有 " + (all - total) + " 次对不上来源" : "") + "。"
+    : "有些调用对不上来源，下面只列出能确认的。";
+  const body = !groups ? '<div class="empty">用量还没读到，不能据此说各个来源没有调用。</div>'
+    : rows.length ? rows.slice(0, 6).map(row => '<div class="overview-source"><div class="grow"><b>' + esc(row.name) + '</b><div class="sub">本月 ' + row.calls + ' 次' + (row.subscription ? " · 订阅额度" : "") + '</div></div></div>').join("")
+    : '<div class="empty">本月还没有能对上来源的调用。</div>';
+  return '<section class="card overview-section"><div class="section-head"><h2>已记录调用</h2></div><p class="hint">' + esc(note) + '这是记下的调用，不是厂商账单。</p>' + body + (rows.length > 6 ? '<p class="hint">还有 ' + (rows.length - 6) + ' 个来源，到用量页看全部。</p>' : "") + '</section>';
 }
