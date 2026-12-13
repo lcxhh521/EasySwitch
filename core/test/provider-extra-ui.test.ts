@@ -34,6 +34,19 @@ test("importing an existing config stays behind the add button", () => {
   assert.doesNotMatch(html, /从 opencodex 导入/);
 });
 
+test("model pools stay closed until there is a reason to open them", () => {
+  const context = page();
+  context.__usageTest.state = { providers: [{ id: "relay", name: "中转", models: ["coder"], icon: "letter:中", baseUrl: "https://relay.example/v1", route: "chat-translate", hasKey: true, usedBy: [] }], bindings: {}, display: { currency: "USD" }, settings: {}, pools: [] };
+  const html = context.renderProviders();
+  assert.match(html, /data-keep="provider-pools"/);
+  assert.match(html, /一般不用打开/);
+  assert.doesNotMatch(html, /data-keep="provider-pools" open/);
+  context.__usageTest.state.pools = [{ id: "coder", name: "coder", strategy: "order", members: ["relay/coder"], live: ["relay/coder"] }];
+  const used = context.renderProviders();
+  assert.match(used, /1 个。一个挂了就换下一个/);
+  assert.doesNotMatch(used, /data-keep="provider-pools" open/);
+});
+
 test("the closed section names the extras that are already on", () => {
   const context = page();
   context.__usageTest.state = {

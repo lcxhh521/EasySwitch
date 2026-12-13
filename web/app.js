@@ -935,7 +935,7 @@ function poolsCard() {
   const optionsWithPools = options + (poolOptions ? `<div class="field"><label>其他模型池</label><div class="controls">${poolOptions}</div></div>` : "");
   const form = poolForm ? `
     <form class="form" data-pool-form>
-      <div class="field"><label>名字（agent 里会看到 pool/名字）</label><input type="text" name="name" value="${esc(poolForm.name)}" required placeholder="比如 sonnet"></div>
+      <div class="field"><label>名字</label><input type="text" name="name" value="${esc(poolForm.name)}" required placeholder="比如 sonnet"></div>
       <div class="field"><label>怎么选</label><select name="strategy"><option value="order" ${poolForm.strategy === "order" ? "selected" : ""}>按顺序</option><option value="rotate" ${poolForm.strategy === "rotate" ? "selected" : ""}>轮流</option><option value="fastest" ${poolForm.strategy === "fastest" ? "selected" : ""}>按速度</option><option value="usage" ${poolForm.strategy === "usage" ? "selected" : ""}>按用量</option><option value="week" ${poolForm.strategy === "week" ? "selected" : ""}>按本周</option><option value="pace" ${poolForm.strategy === "pace" ? "selected" : ""}>按节奏</option><option value="weight" ${poolForm.strategy === "weight" ? "selected" : ""}>按权重</option></select><p class="hint">${({ order: "先用勾在前面的，它挂了再用后面的", rotate: "大家轮着来，分摊额度", fastest: "最近成功更快的先用", usage: "最近用得少的先用", week: "这周记下的用量少的先用。重启后从零开始", pace: "按你填的本周额度，剩下更多的先用。这是记下的用量，不是厂商额度", weight: "数字大的先用，不填按 1" })[poolForm.strategy] ?? ""}</p></div>
       <details data-keep="pool-more"${keepOpen("pool-more") || poolForm.pattern || poolForm.wild || poolForm.exclusive || poolForm.intentJudge || poolForm.intentRules || poolForm.pin === "strict" ? " open" : ""}>
         <summary class="hint" style="cursor:pointer">通配、独占和意图，一般不用填</summary>
@@ -951,7 +951,6 @@ function poolsCard() {
       ${poolForm.error ? `<p class="hint" style="color:var(--bad)">${esc(poolForm.error)}</p>` : ""}
     </form>` : "";
   return `
-    <div class="section-head"><h2>模型池</h2><span class="aside">同一个模型有多个来源时合成一个名字，一个挂了自动换下一个</span></div>
     <div class="card">
       ${pools.map(row).join("")}
       ${suggestions.map(([name, list]) => `<div class="row"><div class="grow"><div class="title">${esc(name)}</div><div class="sub">在 ${list.length} 个来源里都有：可以合成一个池</div></div><button class="btn secondary" data-pool-merge="${esc(name)}">合成一个池</button></div>`).join("")}
@@ -1211,7 +1210,10 @@ function renderProviders() {
         <button class="add-row" data-ocx-open>从 OpenCodex 配置导入</button>
       </details>`}
     </div>
-    ${state.providers.length ? poolsCard() : ""}
+    ${state.providers.length ? `<details class="extra" data-keep="provider-pools"${keepOpen("provider-pools") || poolForm ? " open" : ""}>
+      <summary class="section-head"><h2>模型池</h2><span class="aside">${(state.pools ?? []).length ? (state.pools ?? []).length + " 个。一个挂了就换下一个" : "多个来源合成一个名字，一般不用打开"}</span></summary>
+      ${poolsCard()}
+    </details>` : ""}
     ${extraCards()}`;
 }
 
