@@ -323,6 +323,18 @@ export const LAUNCHERS: Record<string, AgentLauncher> = {
     interactive: i => traeSpec(i, false),
     headless: i => traeSpec(i, true),
   },
+
+  // AtomCode reads ATOMCODE_HOME before ~/.atomcode, and --config names the file.
+  // Both point at one private directory, so this launch does not read or write ~/.atomcode.
+  // The account holds the protocol, address and key; the model table holds the id.
+  // A missing context window is rejected as 0, so the file uses AtomCode's own 128000 stand-in.
+  // Not yet run against the real program.
+  atomcode: {
+    verified: false,
+    efforts: ["low", "medium", "high", "xhigh", "max"],
+    interactive: i => atomcodeSpec(i, false),
+    headless: i => atomcodeSpec(i, true),
+  },
 };
 
 /** Codex: reasoning level and the model its sub-agents use, as per-launch -c overrides. */
@@ -972,6 +984,48 @@ function traeSpec(i: LaunchInput, headless: boolean): LaunchSpec {
     env: {},
     unset: ["OPENAI_API_KEY", "OPENAI_BASE_URL", "TRAE_CONFIG_FILE"],
     files: { [config]: traeConfig(i) },
+  };
+}
+
+const atomcodeHome = (i: LaunchInput) => join(i.sessionDir, "atomcode-home");
+const atomcodeKey = (model: string) => "easyswitch/" + model;
+const atomcodeEfforts = ["low", "medium", "high", "xhigh", "max"];
+
+/** AtomCode's config. The key stays in this file. 128000 is AtomCode's stand-in, not a measured window. */
+function atomcodeConfig(i: LaunchInput): string {
+  const key = atomcodeKey(i.model);
+  const levels = atomcodeEfforts.map(level => q(level)).join(", ");
+  return [
+    "auto_update = false",
+    `default_provider = ${q(key)}`,
+    `default_model = ${q(key)}`,
+    "",
+    "[provider_accounts.easyswitch]",
+    "provider = \"openai-compatible\"",
+    `base_url = ${q(gateway(i) + "/v1")}`,
+    `api_key = ${q(i.token)}`,
+    "",
+    `[models.${q(key)}]`,
+    "account = \"easyswitch\"",
+    `model = ${q(i.model)}`,
+    "context_window = 128000",
+    "supports_vision = false",
+    `reasoning_effort_levels = [${levels}]`,
+    ...(i.effort ? [`reasoning_effort = ${q(i.effort)}`] : []),
+    "",
+  ].join("\n");
+}
+
+/** AtomCode reads --config and $ATOMCODE_HOME. The key stays in the file. */
+function atomcodeSpec(i: LaunchInput, headless: boolean): LaunchSpec {
+  const home = atomcodeHome(i);
+  const config = join(home, "config.toml");
+  return {
+    command: i.bin,
+    args: ["--config", config, ...(headless ? ["-p", i.task ?? "", "--ephemeral"] : [])],
+    env: { ATOMCODE_HOME: home },
+    unset: ["ATOMCODE_SEED_CONFIG"],
+    files: { [config]: atomcodeConfig(i) },
   };
 }
 

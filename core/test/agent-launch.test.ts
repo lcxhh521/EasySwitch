@@ -655,6 +655,40 @@ test("a Trae Agent launch writes trae_config.yaml only under its private directo
   assert.equal(hasLauncher("trae"), undefined);
 });
 
+test("an AtomCode launch writes config.toml only under its private home", () => {
+  const dir = newSessionDir();
+  const token = "es-session-atomcode-secret";
+  const input = { bin: "/bin/atomcode", port: 18765, model: "ds/deepseek-chat", token, sessionDir: dir };
+  const spec = LAUNCHERS.atomcode!.interactive!(input);
+  materialize(spec, dir);
+  const home = join(dir, "atomcode-home");
+  const configPath = join(home, "config.toml");
+  assert.equal(spec.env.ATOMCODE_HOME, home);
+  assert.deepEqual(spec.unset, ["ATOMCODE_SEED_CONFIG"]);
+  assert.deepEqual(spec.args, ["--config", configPath]);
+  const toml = readFileSync(configPath, "utf8");
+  assert.match(toml, /default_model = "easyswitch\/ds\/deepseek-chat"/);
+  assert.match(toml, /provider = "openai-compatible"/);
+  assert.match(toml, /base_url = "http:\/\/127\.0\.0\.1:18765\/v1"/);
+  assert.match(toml, /api_key = "es-session-atomcode-secret"/);
+  assert.match(toml, /\[models\."easyswitch\/ds\/deepseek-chat"\]/);
+  assert.match(toml, /model = "ds\/deepseek-chat"/);
+  assert.match(toml, /context_window = 128000/);
+  assert.match(toml, /supports_vision = false/);
+  assert.match(toml, /reasoning_effort_levels = \["low", "medium", "high", "xhigh", "max"\]/);
+  assert.equal(toml.includes("reasoning_effort ="), false);
+  assert.equal(toml.includes("max_tokens"), false);
+  const dumped = JSON.stringify({ ...spec, files: undefined });
+  assert.equal(dumped.includes(token), false, "the token stays out of the command and environment");
+  assert.equal(dumped.includes(".atomcode"), false);
+  const headless = LAUNCHERS.atomcode!.headless!({ ...input, task: "ping", effort: "high" });
+  assert.deepEqual(headless.args, ["--config", configPath, "-p", "ping", "--ephemeral"]);
+  assert.match(headless.files![configPath]!, /reasoning_effort = "high"/);
+  assert.equal(hasLauncher("atomcode")?.verified, false);
+  assert.equal(hasLauncher("atomcode")?.headless, true);
+  assert.deepEqual(hasLauncher("atomcode")?.efforts, ["low", "medium", "high", "xhigh", "max"]);
+});
+
 test("the real DeepSeek Harness, handed a task headlessly, answers through the gateway", async t => {
   if (!existsSync(DSH)) { t.skip("DeepSeek Harness not installed"); return; }
   const before = relay.requests.length;

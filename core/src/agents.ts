@@ -71,7 +71,7 @@ export const AGENTS: AgentInfo[] = [
   A("codebuddy", "CodeBuddy / WorkBuddy", "腾讯", "cli", "planned", ["chat"], "letter:C", "CODEBUDDY_CONFIG_DIR 临时目录 + models.json，不改 ~/.codebuddy", { bins: ["codebuddy"], apps: ["WorkBuddy"] }),
   A("openclaw", "OpenClaw", "社区", "cli", "planned", ["chat", "anthropic"], "openclaw", "OPENCLAW_CONFIG_PATH 临时目录 + openclaw.json，不改 ~/.openclaw", { bins: ["openclaw"] }),
   A("trae-agent", "Trae Agent", "字节跳动", "cli", "planned", ["chat", "anthropic"], "letter:T", "临时 trae_config.yaml，不读项目里的配置", { bins: ["trae-cli"] }),
-  A("atomcode", "Atomcode", "AtomGit", "cli", "planned", ["chat"], "letter:A", "ATOMCODE_HOME + config.toml", { bins: ["atomcode"] }),
+  A("atomcode", "Atomcode", "AtomGit", "cli", "planned", ["chat"], "letter:A", "ATOMCODE_HOME 临时目录 + config.toml，不改 ~/.atomcode", { bins: ["atomcode"] }),
 
   // Open: closed or login-bound; detect and open only
   A("cursor", "Cursor", "Cursor", "ide", "open", [], "cursor-color", "请求走 Cursor 自己的服务器，没有本地可改的端点；只能检测并打开", { bins: ["cursor", "cursor-agent"], apps: ["Cursor"] }),
