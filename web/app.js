@@ -912,6 +912,18 @@ let poolForm = null; // { id?, name, strategy, members: [] } while the pool form
 let poolConfirmDel = null;
 
 /** Model pools: one name for several places to get a model from; a failing member is skipped. */
+
+function poolHint() {
+  const pools = state.pools ?? [];
+  if (pools.length) return pools.length + " 个。一个挂了就换下一个";
+  const seen = new Map();
+  for (const provider of state.providers ?? []) {
+    for (const model of modelsOf(provider)) seen.set(model.toLowerCase(), (seen.get(model.toLowerCase()) ?? 0) + 1);
+  }
+  if ([...seen.values()].some(count => count >= 2)) return "有同名模型，打开可以合成";
+  return "多个来源合成一个名字，一般不用打开";
+}
+
 function poolsCard() {
   const pools = state.pools ?? [];
   // The same model offered by several sources: a pool is the obvious thing to make of it.
@@ -1211,7 +1223,7 @@ function renderProviders() {
       </details>`}
     </div>
     ${state.providers.length ? `<details class="extra" data-keep="provider-pools"${keepOpen("provider-pools") || poolForm ? " open" : ""}>
-      <summary class="section-head"><h2>模型池</h2><span class="aside">${(state.pools ?? []).length ? (state.pools ?? []).length + " 个。一个挂了就换下一个" : "多个来源合成一个名字，一般不用打开"}</span></summary>
+      <summary class="section-head"><h2>模型池</h2><span class="aside">${poolHint()}</span></summary>
       ${poolsCard()}
     </details>` : ""}
     ${extraCards()}`;

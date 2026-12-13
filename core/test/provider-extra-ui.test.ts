@@ -45,6 +45,9 @@ test("model pools stay closed until there is a reason to open them", () => {
   const used = context.renderProviders();
   assert.match(used, /1 个。一个挂了就换下一个/);
   assert.doesNotMatch(used, /data-keep="provider-pools" open/);
+  context.__usageTest.state.pools = [];
+  context.__usageTest.state.providers.push({ id: "other", name: "另一家", models: ["coder"], icon: "letter:另", baseUrl: "https://other.example/v1", route: "chat-translate", hasKey: true, usedBy: [] });
+  assert.match(context.renderProviders(), /有同名模型，打开可以合成/);
 });
 
 test("the closed section names the extras that are already on", () => {
