@@ -272,7 +272,7 @@ function agentRow(harness) {
   const sessions = sessionsOf(harness).length;
   const face = binding && provider
     ? `${icon(provider.icon)}<span class="label" title="${esc(provider.name)}">${esc(binding.model)}</span>`
-    : `<span class="ic sm"></span><span class="label" title="不经过 EasySwitch">原生</span>`;
+    : `<span class="ic sm"></span><span class="label" title="不经过 EasySwitch">原来的</span>`;
   const sole = !binding && !(harness === "claude" && state.claudeLogin) ? soleModel() : null;
   const sub = !binary
     ? `没有找到 ${meta.name} 的命令`
@@ -455,7 +455,7 @@ function renderAgents() {
     ${importNote ? `<div class="card" id="import-note"><div class="row"><div class="grow"><div class="title">来源已接上</div><div class="sub">${esc(importNote)}</div></div><button class="btn secondary" type="button" data-import-note-dismiss>知道了</button></div></div>` : ""}
     <div class="section-head"><h2>已安装</h2><span class="aside">${inst.length ? `${agentList ? agentList.filter(a => a.installed).length : inst.length} 个` : ""}</span></div>
     <div class="card">${inst.join("") || `<div class="empty">${agentList ? "这台 Mac 上还没检测到 agent" : "正在检测…"}</div>`}</div>
-    <p class="hint">平时直接打开的都走原生。点「启动」只在那个窗口里用这里选的模型，不改它们自己的配置。</p>
+    <p class="hint">平时直接打开的都走原来的方式。点「启动」只在那个窗口里用这里选的模型，不改它们自己的配置。</p>
     ${state.providers.length ? "" : onboarding()}
     ${missing.length ? `<details class="extra" data-keep="agents-missing"${keepOpen("agents-missing") ? " open" : ""}>
       <summary class="section-head"><h2>还没安装的</h2><span class="aside">${missing.length} 个，点开再看</span></summary>
@@ -570,7 +570,7 @@ function openPicker(anchor, target) {
     const starred = shortlist();
     const narrowed = starred.length > 0 && !q && !only;
     const out = [];
-    if (!only && (!q || "原生 native".includes(q))) out.push({ native: true });
+    if (!only && (!q || "原来的 native 原生".includes(q))) out.push({ native: true });
     for (const p of state.providers) {
       if (only && p.id !== only) continue;
       const route = harness === "codex" ? p.route : harness === "claude" ? p.messagesRoute ?? "chat-translate" : "chat-translate";
@@ -597,7 +597,7 @@ function openPicker(anchor, target) {
       if (o.native) {
         const on = !binding;
         return `<button class="opt native ${i === kb ? "kb" : ""}" data-i="${i}">${icon(agentMeta(harness).icon)}
-          <span class="name">${tier ? "跟随主模型" : "原生"}</span><span class="meta">${tier ? "不单独指定，和主模型一样" : `${agentMeta(harness).name} 自带的，不经过 EasySwitch`}</span><span class="tick">${on ? "✓" : ""}</span></button>`;
+          <span class="name">${tier ? "跟随主模型" : "原来的"}</span><span class="meta">${tier ? "不单独指定，和主模型一样" : `${agentMeta(harness).name} 自带的，不经过 EasySwitch`}</span><span class="tick">${on ? "✓" : ""}</span></button>`;
       }
       const head = o.provider.id !== lastGroup ? `<div class="group">${esc(o.provider.name)}</div>` : "";
       lastGroup = o.provider.id;

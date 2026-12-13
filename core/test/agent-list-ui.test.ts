@@ -64,6 +64,7 @@ test("one model can start without a separate selection", () => {
   const one = context.renderAgents();
   assert.match(one, /用 coder 启动/);
   assert.match(one, /只有 coder，点右边就能启动/);
+  assert.match(one, />原来的</);
   assert.doesNotMatch(one, /data-launch="codex"[^>]*disabled/);
   context.__usageTest.state.providers[0].models = ["coder", "mini"];
   const many = context.renderAgents();
