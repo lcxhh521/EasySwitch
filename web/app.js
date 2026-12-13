@@ -1435,7 +1435,7 @@ function renderUsage() {
     <div class="card tiles">
       <div class="tile"><div class="v">${compact(t.inputTokens + t.outputTokens)}</div><div class="l">Token</div><div class="d">输入 ${compact(t.inputTokens)} · 输出 ${compact(t.outputTokens)}</div></div>
       <div class="tile"><div class="v">${compact(t.cachedTokens)}</div><div class="l">缓存读取</div><div class="d">命中率 ${hit}</div></div>
-      <div class="tile"><div class="v">${thousands(t.calls)}</div><div class="l">调用次数</div><div class="d">${[t.unmetered ? `${t.unmetered} 次原样转发未计量` : "全部已计量", t.calls ? `平均 ${Math.round((t.durationMs ?? 0) / t.calls)}ms` : "", t.calls ? `翻译 ${Math.round(((t.translated ?? 0) / t.calls) * 100)}%` : ""].filter(Boolean).join(" · ")}</div></div>
+      <div class="tile"><div class="v">${thousands(t.calls)}</div><div class="l">调用次数</div><div class="d">${[t.calls ? `成功 ${Math.max(0, t.calls - (t.errors ?? 0))}` : "", t.unmetered ? `${t.unmetered} 次没记下 token` : "", t.calls && t.durationMs ? `平均 ${Math.round(t.durationMs / t.calls)} 毫秒` : "", t.translated ? `${t.translated} 次先翻译再发出` : ""].filter(Boolean).join("，") || "这个范围里还没有调用"}</div></div>
       ${costTile}
       <div class="tile"><div class="v">${thousands(t.errors)}</div><div class="l">失败</div><div class="d">${t.calls ? `占 ${Math.round((t.errors / t.calls) * 100)}%` : "—"}</div></div>
     </div>

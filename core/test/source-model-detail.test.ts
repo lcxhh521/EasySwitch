@@ -12,6 +12,8 @@ test("source usage rows show model and day detail without requiring a balance en
   const html = context.renderUsage();
   assert.match(html, /普通中转/);
   assert.match(html, /2026-11-30 · demo · 2 次 · 输入 7 · 输出 3 · 缓存 4/);
+  assert.match(html, /成功 2，1 次没记下 token/);
+  assert.doesNotMatch(html, /原样转发未计量|全部已计量|翻译 0%/);
   assert.match(html, /<details class="extra" data-keep="usage-export">/);
   assert.match(html, /导出模型明细 CSV/);
   assert.doesNotMatch(html, /data-keep="usage-export" open/);
