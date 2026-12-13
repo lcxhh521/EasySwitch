@@ -170,6 +170,55 @@ test("an Oh My Pi launch writes models and roles only under its private agent di
   assert.deepEqual(hasLauncher("omp")?.efforts, ["off", "minimal", "low", "medium", "high", "xhigh", "max"]);
 });
 
+test("a Droid launch writes customModels only under its private FACTORY_HOME_OVERRIDE", () => {
+  const dir = newSessionDir();
+  const token = "es-session-droid-secret";
+  const input = { bin: "/bin/droid", port: 18765, model: "ds/deepseek-chat", token, sessionDir: dir };
+  const spec = LAUNCHERS.droid!.interactive!(input);
+  materialize(spec, dir);
+  const home = join(dir, "factory-home");
+  assert.equal(spec.env.FACTORY_HOME_OVERRIDE, home);
+  assert.deepEqual(spec.args, []);
+  const settings = JSON.parse(readFileSync(join(home, ".factory", "settings.json"), "utf8")) as {
+    model: string;
+    reasoningEffort?: string;
+    customModels: Array<Record<string, unknown>>;
+  };
+  assert.equal(settings.model, "custom:EasySwitch-0");
+  assert.equal(settings.reasoningEffort, undefined);
+  assert.equal(settings.customModels.length, 1);
+  const entry = settings.customModels[0]!;
+  assert.equal(entry.id, "custom:EasySwitch-0");
+  assert.equal(entry.displayName, "EasySwitch");
+  assert.equal(entry.model, "ds/deepseek-chat");
+  assert.equal(entry.baseUrl, "http://127.0.0.1:18765/v1");
+  assert.equal(entry.apiKey, token);
+  assert.equal(entry.provider, "generic-chat-completion-api");
+  assert.equal(entry.noImageSupport, false);
+  assert.equal(entry.reasoningEffort, undefined);
+  assert.equal("maxOutputTokens" in entry, false);
+  assert.equal("maxContextLimit" in entry, false);
+  const dumped = JSON.stringify({ ...spec, files: undefined });
+  assert.equal(dumped.includes(token), false, "the token stays out of the command and environment");
+  assert.equal(dumped.includes("/.factory"), false);
+  assert.equal(dumped.includes("~/.factory"), false);
+  const headless = LAUNCHERS.droid!.headless!({ ...input, task: "ping", effort: "high" });
+  assert.deepEqual(headless.args, ["exec", "--model", "custom:EasySwitch-0", "ping"]);
+  assert.equal(headless.args.includes("-r"), false);
+  const headlessSettings = JSON.parse(headless.files![join(home, ".factory", "settings.json")]!) as {
+    model: string;
+    reasoningEffort: string;
+    customModels: Array<{ reasoningEffort: string }>;
+  };
+  assert.equal(headlessSettings.model, "custom:EasySwitch-0");
+  assert.equal(headlessSettings.reasoningEffort, "high");
+  assert.equal(headlessSettings.customModels[0]!.reasoningEffort, "high");
+  assert.equal(hasLauncher("droid")?.verified, false);
+  assert.equal(hasLauncher("droid")?.headless, true);
+  assert.deepEqual(hasLauncher("droid")?.efforts, ["off", "low", "medium", "high"]);
+  assert.deepEqual(hasLauncher("droid")?.tiers, []);
+});
+
 test("the real DeepSeek Harness, handed a task headlessly, answers through the gateway", async t => {
   if (!existsSync(DSH)) { t.skip("DeepSeek Harness not installed"); return; }
   const before = relay.requests.length;

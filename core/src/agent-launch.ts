@@ -206,6 +206,16 @@ export const LAUNCHERS: Record<string, AgentLauncher> = {
     interactive: i => ompSpec(i, false),
     headless: i => ompSpec(i, true),
   },
+
+  // Droid: FACTORY_HOME_OVERRIDE replaces the home that holds .factory for this launch only.
+  // The key is a literal in settings.json. Exec ignores -r for custom models, so effort stays in the file.
+  // Not yet run against the real program. A project <cwd>/.factory can still be merged.
+  droid: {
+    verified: false,
+    efforts: ["off", "low", "medium", "high"],
+    interactive: i => droidSpec(i, false),
+    headless: i => droidSpec(i, true),
+  },
 };
 
 /** Codex: reasoning level and the model its sub-agents use, as per-launch -c overrides. */
@@ -373,6 +383,40 @@ function ompSpec(i: LaunchInput, headless: boolean): LaunchSpec {
         ...(i.tiers?.small ? [`  smol: ${yaml(`easyswitch/${i.tiers.small}`)}`, `  tiny: ${yaml(`easyswitch/${i.tiers.small}`)}`] : []),
         "",
       ].join("\n"),
+    },
+  };
+}
+
+const DROID_MODEL_ID = "custom:EasySwitch-0";
+const droidHome = (i: LaunchInput) => join(i.sessionDir, "factory-home");
+
+/** Droid reads $FACTORY_HOME_OVERRIDE/.factory/settings.json. The key stays in that file. */
+function droidSpec(i: LaunchInput, headless: boolean): LaunchSpec {
+  const home = droidHome(i);
+  const entry: Record<string, string | boolean> = {
+    id: DROID_MODEL_ID,
+    displayName: "EasySwitch",
+    model: i.model,
+    baseUrl: `${gateway(i)}/v1`,
+    apiKey: i.token,
+    provider: "generic-chat-completion-api",
+    // This provider hides images unless told otherwise. The gateway accepts them.
+    noImageSupport: false,
+  };
+  const settings: Record<string, unknown> = {
+    model: DROID_MODEL_ID,
+    customModels: [entry],
+  };
+  if (i.effort) {
+    entry.reasoningEffort = i.effort;
+    settings.reasoningEffort = i.effort;
+  }
+  return {
+    command: i.bin,
+    args: headless ? ["exec", "--model", DROID_MODEL_ID, i.task ?? ""] : [],
+    env: { FACTORY_HOME_OVERRIDE: home },
+    files: {
+      [join(home, ".factory", "settings.json")]: JSON.stringify(settings, null, 2),
     },
   };
 }

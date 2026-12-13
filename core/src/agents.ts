@@ -60,7 +60,7 @@ export const AGENTS: AgentInfo[] = [
   A("hermes", "Hermes Agent", "Nous", "cli", "ready", ["chat"], "hermes-agent", "私有 HERMES_HOME 临时目录，不碰 ~/.hermes（已在真实程序上跑通）", { bins: ["hermes"], paths: [join(homedir(), ".local/bin/hermes")], apps: ["Hermes"] }),
   A("pi", "Pi", "pi-mono", "cli", "planned", ["chat", "anthropic", "responses"], "pi", "PI_CODING_AGENT_DIR 临时目录 + models.json", { bins: ["pi"] }),
   A("omp", "Oh My Pi", "社区", "cli", "planned", ["chat"], "oh-my-pi", "PI_CODING_AGENT_DIR 临时目录 + models.yml", { bins: ["omp"] }),
-  A("droid", "Droid", "Factory", "cli", "planned", ["chat", "anthropic", "responses"], "factory-droid", "FACTORY_HOME_OVERRIDE + customModels", { bins: ["droid"] }),
+  A("droid", "Droid", "Factory", "cli", "planned", ["chat", "anthropic", "responses"], "factory-droid", "FACTORY_HOME_OVERRIDE 临时目录 + customModels", { bins: ["droid"] }),
   A("cline", "Cline CLI", "Cline", "cli", "planned", ["chat", "anthropic"], "cline-color", "CLINE_DIR + providers.json", { bins: ["cline"] }),
   A("aider", "Aider", "社区", "cli", "planned", ["chat", "anthropic"], "letter:A", "--openai-api-base / --openai-api-key / --model", { bins: ["aider"] }),
   A("goose", "Goose", "Block", "cli", "planned", ["chat"], "letter:G", "custom_providers 配置 + 环境变量", { bins: ["goose"], apps: ["Goose"] }),
