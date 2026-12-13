@@ -133,6 +133,43 @@ test("a Kimi Code launch writes config only under its private KIMI_CODE_HOME", (
   assert.deepEqual(hasLauncher("kimi-cli")?.efforts, ["low", "medium", "high", "xhigh", "max"]);
 });
 
+test("an Oh My Pi launch writes models and roles only under its private agent dir", () => {
+  const dir = newSessionDir();
+  const token = "es-session-omp-secret";
+  const input = { bin: "/bin/omp", port: 18765, model: "ds/deepseek-chat", token, sessionDir: dir };
+  const spec = LAUNCHERS.omp!.interactive!(input);
+  materialize(spec, dir);
+  const home = join(dir, "omp-agent");
+  assert.equal(spec.env.PI_CODING_AGENT_DIR, home);
+  assert.equal(spec.env.PI_CONFIG_DIR, undefined);
+  assert.deepEqual(spec.args, ["--model", "easyswitch/ds/deepseek-chat"]);
+  const models = readFileSync(join(home, "models.yml"), "utf8");
+  assert.match(models, /providers:\n  easyswitch:\n    baseUrl: "http:\/\/127\.0\.0\.1:18765\/v1"/);
+  assert.match(models, /apiKey: "es-session-omp-secret"/);
+  assert.match(models, /api: openai-completions/);
+  assert.match(models, /authHeader: true/);
+  assert.match(models, /- id: "ds\/deepseek-chat"\n        reasoning: true\n        compat:\n          thinkingFormat: openai\n          supportsReasoningEffort: true/);
+  assert.equal(models.includes("contextWindow"), false);
+  const config = readFileSync(join(home, "config.yml"), "utf8");
+  assert.equal(config, 'modelRoles:\n  default: "easyswitch/ds/deepseek-chat"\n');
+  assert.equal(config.includes(token), false, "the token stays out of config.yml");
+  const dumped = JSON.stringify({ ...spec, files: undefined });
+  assert.equal(dumped.includes(token), false, "the token stays out of the command and environment");
+  assert.equal(dumped.includes("/.omp"), false);
+  assert.equal(dumped.includes("~/.omp"), false);
+  const headless = LAUNCHERS.omp!.headless!({ ...input, task: "ping", effort: "high", tiers: { small: "b/tiny" } });
+  assert.deepEqual(headless.args, ["--model", "easyswitch/ds/deepseek-chat", "--smol", "easyswitch/b/tiny", "--thinking", "high", "-p", "ping"]);
+  const headlessModels = headless.files![join(home, "models.yml")]!;
+  assert.match(headlessModels, /- id: "b\/tiny"/);
+  const headlessConfig = headless.files![join(home, "config.yml")]!;
+  assert.match(headlessConfig, /default: "easyswitch\/ds\/deepseek-chat"/);
+  assert.match(headlessConfig, /smol: "easyswitch\/b\/tiny"/);
+  assert.match(headlessConfig, /tiny: "easyswitch\/b\/tiny"/);
+  assert.equal(hasLauncher("omp")?.verified, false);
+  assert.equal(hasLauncher("omp")?.headless, true);
+  assert.deepEqual(hasLauncher("omp")?.efforts, ["off", "minimal", "low", "medium", "high", "xhigh", "max"]);
+});
+
 test("the real DeepSeek Harness, handed a task headlessly, answers through the gateway", async t => {
   if (!existsSync(DSH)) { t.skip("DeepSeek Harness not installed"); return; }
   const before = relay.requests.length;

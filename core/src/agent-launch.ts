@@ -195,6 +195,17 @@ export const LAUNCHERS: Record<string, AgentLauncher> = {
     interactive: i => kimiSpec(i, false),
     headless: i => kimiSpec(i, true),
   },
+
+  // Oh My Pi: PI_CODING_AGENT_DIR replaces ~/.omp/agent for this launch only.
+  // The key is a literal in models.yml. A same-named environment variable would steal it, so none is set.
+  // Not yet run against the real program. A project <cwd>/.omp can still be read.
+  omp: {
+    verified: false,
+    efforts: ["off", "minimal", "low", "medium", "high", "xhigh", "max"],
+    tiers: [{ id: "small", label: "小任务", hint: "标题和轻量后台请求用这个模型" }],
+    interactive: i => ompSpec(i, false),
+    headless: i => ompSpec(i, true),
+  },
 };
 
 /** Codex: reasoning level and the model its sub-agents use, as per-launch -c overrides. */
@@ -314,6 +325,55 @@ function kimiSpec(i: LaunchInput, headless: boolean): LaunchSpec {
     args: headless ? ["-p", i.task ?? ""] : [],
     env: { KIMI_CODE_HOME: home, KIMI_DISABLE_TELEMETRY: "1" },
     files: { [join(home, "config.toml")]: lines.join("\n") },
+  };
+}
+
+const ompDir = (i: LaunchInput) => join(i.sessionDir, "omp-agent");
+
+/** Quote a YAML double-quoted scalar. */
+function yaml(value: string): string {
+  return JSON.stringify(value);
+}
+
+/** Oh My Pi reads models.yml and config.yml from PI_CODING_AGENT_DIR. The key stays in models.yml. */
+function ompSpec(i: LaunchInput, headless: boolean): LaunchSpec {
+  const dir = ompDir(i);
+  const selector = `easyswitch/${i.model}`;
+  const models = [...new Set([i.model, ...(i.tiers?.small ? [i.tiers.small] : [])])];
+  return {
+    command: i.bin,
+    args: [
+      "--model", selector,
+      ...(i.tiers?.small ? ["--smol", `easyswitch/${i.tiers.small}`] : []),
+      ...(i.effort ? ["--thinking", i.effort] : []),
+      ...(headless ? ["-p", i.task ?? ""] : []),
+    ],
+    env: { PI_CODING_AGENT_DIR: dir },
+    files: {
+      [join(dir, "models.yml")]: [
+        "providers:",
+        "  easyswitch:",
+        `    baseUrl: ${yaml(`${gateway(i)}/v1`)}`,
+        `    apiKey: ${yaml(i.token)}`,
+        "    api: openai-completions",
+        "    authHeader: true",
+        "    models:",
+        ...models.flatMap(model => [
+          `      - id: ${yaml(model)}`,
+          "        reasoning: true",
+          "        compat:",
+          "          thinkingFormat: openai",
+          "          supportsReasoningEffort: true",
+        ]),
+        "",
+      ].join("\n"),
+      [join(dir, "config.yml")]: [
+        "modelRoles:",
+        `  default: ${yaml(selector)}`,
+        ...(i.tiers?.small ? [`  smol: ${yaml(`easyswitch/${i.tiers.small}`)}`, `  tiny: ${yaml(`easyswitch/${i.tiers.small}`)}`] : []),
+        "",
+      ].join("\n"),
+    },
   };
 }
 

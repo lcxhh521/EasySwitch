@@ -59,7 +59,7 @@ export const AGENTS: AgentInfo[] = [
   A("copilot-cli", "Copilot CLI", "GitHub", "cli", "planned", ["chat", "anthropic"], "github-copilot-color", "官方 BYOK：COPILOT_PROVIDER_BASE_URL / TYPE / API_KEY", { bins: ["copilot"] }),
   A("hermes", "Hermes Agent", "Nous", "cli", "ready", ["chat"], "hermes-agent", "私有 HERMES_HOME 临时目录，不碰 ~/.hermes（已在真实程序上跑通）", { bins: ["hermes"], paths: [join(homedir(), ".local/bin/hermes")], apps: ["Hermes"] }),
   A("pi", "Pi", "pi-mono", "cli", "planned", ["chat", "anthropic", "responses"], "pi", "PI_CODING_AGENT_DIR 临时目录 + models.json", { bins: ["pi"] }),
-  A("omp", "Oh My Pi", "社区", "cli", "planned", ["chat"], "oh-my-pi", "PI_CONFIG_DIR + models.yml", { bins: ["omp"] }),
+  A("omp", "Oh My Pi", "社区", "cli", "planned", ["chat"], "oh-my-pi", "PI_CODING_AGENT_DIR 临时目录 + models.yml", { bins: ["omp"] }),
   A("droid", "Droid", "Factory", "cli", "planned", ["chat", "anthropic", "responses"], "factory-droid", "FACTORY_HOME_OVERRIDE + customModels", { bins: ["droid"] }),
   A("cline", "Cline CLI", "Cline", "cli", "planned", ["chat", "anthropic"], "cline-color", "CLINE_DIR + providers.json", { bins: ["cline"] }),
   A("aider", "Aider", "社区", "cli", "planned", ["chat", "anthropic"], "letter:A", "--openai-api-base / --openai-api-key / --model", { bins: ["aider"] }),
