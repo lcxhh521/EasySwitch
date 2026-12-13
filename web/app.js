@@ -683,6 +683,7 @@ function providerRow(p) {
       </div>
       ${checks ? `<div class="checks">${checks}</div>` : ""}
       <div class="hint">OpenAI 兼容地址：<span class="mono">${esc(p.baseUrl)}</span>${p.anthropicBaseUrl ? ` · Anthropic 地址：<span class="mono">${esc(p.anthropicBaseUrl)}</span>` : ""}</div>
+      ${plainHttp(p.baseUrl) ? `<button class="btn secondary" type="button" data-copy-add="${esc(p.id)}">复制添加链接</button>` : ""}
       ${keyList(p)}
       <details data-keep="provider-more-${esc(p.id)}"${keepOpen(`provider-more-${p.id}`) || p.proxy || p.billing === "subscription" || Object.keys(p.prices ?? {}).length ? " open" : ""}>
         <summary class="hint" style="cursor:pointer">${p.proxy ? "这个来源有单独的代理" : p.billing === "subscription" || Object.keys(p.prices ?? {}).length ? "价格已单独设置" : "价格、代理和再加一把 Key"}</summary>
@@ -755,6 +756,19 @@ function applyAddLink() {
     const search = clean.toString();
     history.replaceState(null, "", `${location.pathname || "/"}${search ? `?${search}` : ""}#providers`);
   } catch { /* the form is already filled; the address bar is left unchanged when history is unavailable */ }
+}
+
+/** A link another computer can open. The key stays in the keychain and is not included. */
+function addLinkFor(p) {
+  const base = plainHttp(p?.baseUrl);
+  const name = String(p?.name ?? "").trim().slice(0, 80);
+  if (!base || !name) return "";
+  const params = new URLSearchParams({ add: "1", name, base });
+  const anthropic = plainHttp(p?.anthropicBaseUrl);
+  if (anthropic) params.set("anthropic", anthropic);
+  const origin = location.origin || "http://127.0.0.1";
+  const path = location.pathname || "/";
+  return `${origin}${path}?${params.toString()}#providers`;
 }
 
 function renderAddForm() {
@@ -2038,6 +2052,14 @@ document.addEventListener("click", async e => {
     const command = copyCmd.dataset.copyCommand ?? "";
     try { await navigator.clipboard.writeText(command); toast("已复制启动命令"); }
     catch { toast(command); }
+    return;
+  }
+  const copyAdd = t.closest("[data-copy-add]");
+  if (copyAdd) {
+    const link = addLinkFor(providerById(copyAdd.dataset.copyAdd));
+    if (!link) { toast("这个地址不能做成添加链接"); return; }
+    try { await navigator.clipboard.writeText(link); toast("已复制添加链接，里面没有 Key"); }
+    catch { toast("没能复制添加链接"); }
     return;
   }
   const wake = t.closest("[data-wake]");

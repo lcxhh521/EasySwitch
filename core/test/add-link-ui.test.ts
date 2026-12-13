@@ -50,3 +50,28 @@ test("a normal visit does not open the add form", () => {
   assert.equal(seen.page, "agents");
   assert.equal(seen.open, false);
 });
+
+test("a copied add link carries the address and not the key", () => {
+  const context = vm.createContext({
+    URLSearchParams,
+    fetch() { return Promise.resolve({ ok: false, status: 500, json: async () => ({}) }); },
+    setInterval() {},
+    location: { origin: "http://127.0.0.1:8787", pathname: "/", search: "", hash: "" },
+    history: { replaceState() {} },
+    window: { addEventListener() {} },
+    document: { querySelector() { return { textContent: "", className: "", innerHTML: "", remove() {} }; }, querySelectorAll() { return []; }, addEventListener() {} },
+  });
+  vm.runInContext(readFileSync(new URL("../../web/app.js", import.meta.url), "utf8"), context);
+  const link = context.addLinkFor({ name: "Demo", baseUrl: "https://relay.example/v1", anthropicBaseUrl: "https://api.anthropic.com", apiKey: "sk-secret" }) as string;
+  const params = new URL(link).searchParams;
+  assert.equal(params.get("add"), "1");
+  assert.equal(params.get("name"), "Demo");
+  assert.equal(params.get("base"), "https://relay.example/v1");
+  assert.equal(params.get("anthropic"), "https://api.anthropic.com");
+  assert.equal(params.get("key"), null);
+  assert.doesNotMatch(link, /sk-secret/);
+  assert.equal(context.addLinkFor({ name: "x", baseUrl: "javascript:alert(1)", apiKey: "sk-secret" }), "");
+  context.__usageTest.state = { providers: [{ id: "relay", name: "中转", models: ["coder"], icon: "letter:中", usedBy: [], baseUrl: "https://relay.example/v1", route: "chat-translate", hasKey: true }], bindings: {}, settings: {}, display: { currency: "USD" }, pools: [] };
+  vm.runInContext('openProvider = "relay";', context);
+  assert.match(context.renderProviders(), /复制添加链接/);
+});
