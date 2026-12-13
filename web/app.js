@@ -171,7 +171,7 @@ function openGuard(anchor) {
   el.className = "popover guard";
   el.innerHTML = `
     <div class="search"><b>原生配置</b><span class="hint">EasySwitch 承诺不碰这些文件；这里是它们的实时指纹</span></div>
-    <table class="tbl"><tr><th>Agent</th><th>文件</th><th>指纹</th><th>EasySwitch 痕迹</th></tr>
+    <table class="tbl"><tr><th>客户端</th><th>文件</th><th>指纹</th><th>EasySwitch 痕迹</th></tr>
     ${state.native.map(f => `<tr><td>${esc(f.harness)}</td><td class="mono">${esc(f.path)}</td>
       <td class="mono">${f.exists ? esc(f.sha256.slice(0, 12)) : "不存在"}</td>
       <td>${f.mentionsEasySwitch ? '<span class="chip bad">有</span>' : '<span class="chip ok">无</span>'}</td></tr>`).join("")}
@@ -255,7 +255,7 @@ function agentRow(harness) {
     <div class="row agent" data-harness="${harness}">
       <div class="id">${icon(meta.icon, "lg")}
         <div class="grow">
-          <div class="title">${meta.name}${sessions ? `<button class="chip accent" data-go="sessions">${sessions} 个增强会话运行中</button>` : ""}</div>
+          <div class="title">${meta.name}${sessions ? `<button class="chip accent" data-go="sessions">${sessions} 个开着</button>` : ""}</div>
           <div class="sub">${sub}</div>
         </div>
       </div>
@@ -354,7 +354,7 @@ function renderTasks() {
         <div class="field"><label>在哪个文件夹里干活（绝对路径；不填是一个空的临时文件夹）</label><input type="text" name="cwd" value="${esc(taskForm.cwd)}" placeholder="/Users/你/项目"></div>
       </details>
       ${taskNote ? `<p class="hint" style="color:var(--bad)">${esc(taskNote)}</p>` : ""}
-    </form>` : `<div class="card empty">${agentList ? "还没有可以接活的 agent：到 Agent 页确认已安装" : "正在检测…"}</div>`;
+    </form>` : `<div class="card empty">${agentList ? "还没有可以派任务的程序。到「客户端」页看装了哪个。" : "正在检测…"}</div>`;
   const row = t => {
     const [label, tone] = TASK_STATUS[t.status] ?? [t.status, ""];
     const open = taskOpenIds.has(t.id);
@@ -1351,17 +1351,17 @@ function renderSessions() {
       <svg id="flow-lines"></svg>
       <div class="col">${flowAgents.map(h => `
         <div class="node ${agentActive(h) ? "active" : "idle"}" data-node="a:${esc(h)}">${icon(agentMeta(h).icon, "lg")}
-          <div><div class="t">${esc(agentMeta(h).name)}</div><div class="s">${sessionsOf(h).length ? `${sessionsOf(h).length} 个增强会话 · ${sessionsOf(h)[0].recordedCostText}` : agentActive(h) ? "正在用 EasySwitch" : "原生"}</div></div></div>`).join("")}
+          <div><div class="t">${esc(agentMeta(h).name)}</div><div class="s">${sessionsOf(h).length ? `${sessionsOf(h).length} 个开着 · ${sessionsOf(h)[0].recordedCostText}` : agentActive(h) ? "正在用 EasySwitch" : "原生"}</div></div></div>`).join("")}
       </div>
       <div class="col"><div class="node hub" data-node="hub"><span class="logo">⇄</span><div class="t">EasySwitch</div><div class="s">127.0.0.1:${state.port}</div></div></div>
       <div class="col">${providerIds.map(providerNode).join("") || `<div class="hint">还没有用到任何模型来源</div>`}</div>
     </div></div>
 
-    <div class="section-head"><h2>运行中的增强会话</h2></div>
+    <div class="section-head"><h2>现在开着的</h2></div>
     <p class="hint">${contextSummary}</p>
     <div class="section-head"><button class="btn secondary" data-session-context-export ${running.length ? "" : "disabled"}>导出会话上下文 CSV</button>
       <button class="btn secondary" data-session-call-export ${running.length ? "" : "disabled"}>导出调用明细 CSV</button></div>
-    <div class="card">${running.length ? `<table class="tbl"><tr><th>Agent</th><th>模型</th><th>再开一次</th><th>启动于</th><th>进程</th><th></th></tr>
+    <div class="card">${running.length ? `<table class="tbl"><tr><th>客户端</th><th>模型</th><th>再开一次</th><th>启动于</th><th>进程</th><th></th></tr>
       ${running.map(s => `<tr><td>${icon(agentMeta(s.harness).icon, "sm")} ${esc(agentMeta(s.harness).name)}</td><td class="mono">${esc(s.model ?? "")}</td>
         <td class="mono">${s.resumeCommand ? esc(s.resumeCommand) : "—"}</td>
         <td>${s.startedAt ? ago(s.startedAt) : "—"}</td><td class="mono">${s.pid}</td>
@@ -1373,7 +1373,7 @@ function renderSessions() {
           const successes = Math.max(0, (row.calls ?? 0) - errors);
           return `<tr><td></td><td colspan="5" class="hint">${esc(row.model)} · ${row.calls} 次 · 成功 ${successes} · 失败 ${errors} · 上下文 ${compact(input)} · 输出 ${compact(output)} · 缓存 ${compact(cached)}${row.costUsd > 0 ? ` · 估算 ${money(row.costUsd)}` : ""}</td></tr>`;
         }).join("")}`).join("")}</table>`
-      : `<div class="empty">没有运行中的增强会话；你的 agent 都在走原生</div>`}</div>
+      : `<div class="empty">现在没有。平时直接打开的程序，仍走原来的方式。</div>`}</div>
 
     <div class="section-head"><h2>最近的请求是怎么走的</h2></div>
     <div class="card events">${state.log.length ? state.log.slice(0, 30).map(e => {
@@ -1552,8 +1552,8 @@ function renderUsage() {
     </div>
     <div class="section-head"><h2>按模型来源</h2></div>
     <div class="card">${providerRows ? `<table class="tbl"><tr><th>来源</th><th class="num">调用</th><th class="num">成功</th><th class="num">失败</th><th class="num">输入</th><th class="num">输出</th><th class="num">缓存</th><th class="num">估算</th></tr>${providerRows}</table>` : `<div class="empty">还没有用量</div>`}</div>
-    <div class="section-head"><h2>按 Agent</h2></div>
-    <div class="card">${harnessRows ? `<table class="tbl"><tr><th>Agent</th><th class="num">调用</th><th class="num">成功</th><th class="num">失败</th><th class="num">输入</th><th class="num">输出</th><th class="num">缓存</th><th class="num">估算</th></tr>${harnessRows}</table>` : `<div class="empty">还没有用量</div>`}</div>
+    <div class="section-head"><h2>按客户端</h2></div>
+    <div class="card">${harnessRows ? `<table class="tbl"><tr><th>客户端</th><th class="num">调用</th><th class="num">成功</th><th class="num">失败</th><th class="num">输入</th><th class="num">输出</th><th class="num">缓存</th><th class="num">估算</th></tr>${harnessRows}</table>` : `<div class="empty">还没有用量</div>`}</div>
     <div class="section-head"><h2>按 Key</h2></div>
     <div class="card">${keyRows ? `<table class="tbl"><tr><th>来源</th><th>Key</th><th class="num">调用</th><th class="num">输入</th><th class="num">输出</th><th class="num">缓存</th><th class="num">失败</th></tr>${keyRows}</table>` : `<div class="empty">还没有按 Key 分开的用量</div>`}</div>
     <div class="section-head"><h2>历史会话</h2></div>

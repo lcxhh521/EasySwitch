@@ -3,6 +3,12 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 
+test("the main navigation calls the page 客户端", () => {
+  const html = readFileSync(new URL("../../web/index.html", import.meta.url), "utf8");
+  assert.match(html, /data-page="agents">客户端</);
+  assert.doesNotMatch(html, /data-page="agents">Agent</);
+});
+
 function page() {
   const context = vm.createContext({ URLSearchParams, fetch() { return Promise.resolve({ ok: false, status: 500, json: async () => ({}) }); }, setInterval() {}, location: { search: "", hash: "" }, window: { addEventListener() {} }, document: { querySelector() { return { textContent: "", className: "", innerHTML: "", remove() {} }; }, querySelectorAll() { return []; }, addEventListener() {} } });
   vm.runInContext(readFileSync(new URL("../../web/app.js", import.meta.url), "utf8"), context);
@@ -17,6 +23,8 @@ test("the task page says what to click and that work stays read only", () => {
   assert.match(html, /点「派出去」/);
   assert.match(html, /它只能读文件和搜索，不会改文件/);
   assert.doesNotMatch(html, /默认的只读权限|互相派的/);
+  assert.match(html, /到「客户端」页看装了哪个/);
+  assert.doesNotMatch(html, /接活的 agent/);
 });
 
 test("account explanations stay short until the storage detail is opened", () => {
