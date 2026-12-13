@@ -270,6 +270,17 @@ export const LAUNCHERS: Record<string, AgentLauncher> = {
     interactive: i => minimaxSpec(i, false),
     headless: i => minimaxSpec(i, true),
   },
+
+  // Qoder CLI: QODER_CONFIG_DIR replaces ~/.qoder for this launch only.
+  // The key stays in settings.json. --settings is the highest layer, so a project
+  // .qoder/settings.json cannot replace the model. Not yet run against the real program.
+  // The China build (QODERCN_CONFIG_DIR) is opened as-is and is not written here.
+  "qoder-cli": {
+    verified: false,
+    efforts: ["low", "medium", "high", "xhigh", "max"],
+    interactive: i => qoderSpec(i, false),
+    headless: i => qoderSpec(i, true),
+  },
 };
 
 /** Codex: reasoning level and the model its sub-agents use, as per-launch -c overrides. */
@@ -722,6 +733,63 @@ function minimaxSpec(i: LaunchInput, headless: boolean): LaunchSpec {
     args: headless ? ["exec", "--model", ref, ...(i.effort ? ["--effort", i.effort] : []), i.task ?? ""] : [],
     env: { MINIMAX_DATA_DIR: home },
     files: { [join(home, "config.yaml")]: lines.join("\n") },
+  };
+}
+
+const qoderHome = (i: LaunchInput) => join(i.sessionDir, "qoder-home");
+const qoderEfforts = ["low", "medium", "high", "xhigh", "max"];
+
+/** One Qoder model. No context window is invented; vision is not claimed. */
+function qoderModel(id: string): Record<string, unknown> {
+  return {
+    model: id,
+    displayName: id,
+    capabilities: {
+      tools: true,
+      vision: false,
+      thinking: {
+        modes: ["enabled"],
+        supportsEffort: true,
+        supportedEffortLevels: qoderEfforts,
+        requiresBudgetForEnabled: false,
+      },
+    },
+  };
+}
+
+/** Qoder CLI reads $QODER_CONFIG_DIR/settings.json. The key stays in that file. */
+function qoderSpec(i: LaunchInput, headless: boolean): LaunchSpec {
+  const home = qoderHome(i);
+  const settings = join(home, "settings.json");
+  const selector = `easyswitch/${i.model}`;
+  const model: Record<string, unknown> = { name: selector };
+  if (i.effort) {
+    model.reasoningEffort = i.effort;
+    model.preferences = { [selector]: { reasoning: { effort: i.effort } } };
+  }
+  const body = {
+    providers: {
+      easyswitch: {
+        displayName: "EasySwitch",
+        protocol: "openai",
+        baseUrl: `${gateway(i)}/v1`,
+        apiKey: i.token,
+        model: i.model,
+        models: [qoderModel(i.model)],
+      },
+    },
+    model,
+  };
+  return {
+    command: i.bin,
+    args: [
+      "--settings", settings,
+      "--model", selector,
+      ...(i.effort ? ["--reasoning-effort", i.effort] : []),
+      ...(headless ? ["-p", i.task ?? ""] : []),
+    ],
+    env: { QODER_CONFIG_DIR: home },
+    files: { [settings]: JSON.stringify(body, null, 2) },
   };
 }
 

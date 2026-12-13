@@ -475,6 +475,51 @@ test("a flattened MiniMax model id resolves back to its provider and model", () 
   assert.equal(resolveModel(store, "missing~deepseek-chat"), undefined);
 });
 
+test("a Qoder CLI launch writes settings.json only under its private QODER_CONFIG_DIR", () => {
+  const dir = newSessionDir();
+  const token = "es-session-qoder-secret";
+  const input = { bin: "/bin/qodercli", port: 18765, model: "ds/deepseek-chat", token, sessionDir: dir };
+  const spec = LAUNCHERS["qoder-cli"]!.interactive!(input);
+  materialize(spec, dir);
+  const home = join(dir, "qoder-home");
+  const settings = join(home, "settings.json");
+  assert.equal(spec.env.QODER_CONFIG_DIR, home);
+  assert.deepEqual(spec.args, ["--settings", settings, "--model", "easyswitch/ds/deepseek-chat"]);
+  const config = JSON.parse(readFileSync(settings, "utf8")) as {
+    providers: { easyswitch: { displayName: string; protocol: string; baseUrl: string; apiKey: string; model: string; models: Array<{ model: string; displayName: string; contextWindow?: number; maxOutputTokens?: number; capabilities: { tools: boolean; vision: boolean; thinking: { supportedEffortLevels: string[] } } }> } };
+    model: { name: string; reasoningEffort?: string; preferences?: unknown };
+  };
+  const provider = config.providers.easyswitch;
+  assert.equal(provider.displayName, "EasySwitch");
+  assert.equal(provider.protocol, "openai");
+  assert.equal(provider.baseUrl, "http://127.0.0.1:18765/v1");
+  assert.equal(provider.apiKey, token);
+  assert.equal(provider.model, "ds/deepseek-chat");
+  assert.equal(provider.models[0]!.model, "ds/deepseek-chat");
+  assert.equal(provider.models[0]!.displayName, "ds/deepseek-chat");
+  assert.equal(provider.models[0]!.capabilities.tools, true);
+  assert.equal(provider.models[0]!.capabilities.vision, false);
+  assert.deepEqual(provider.models[0]!.capabilities.thinking.supportedEffortLevels, ["low", "medium", "high", "xhigh", "max"]);
+  assert.equal(provider.models[0]!.contextWindow, undefined);
+  assert.equal(provider.models[0]!.maxOutputTokens, undefined);
+  assert.equal(config.model.name, "easyswitch/ds/deepseek-chat");
+  assert.equal(config.model.reasoningEffort, undefined);
+  assert.equal(config.model.preferences, undefined);
+  const dumped = JSON.stringify({ ...spec, files: undefined });
+  assert.equal(dumped.includes(token), false, "the token stays out of the command and environment");
+  assert.equal(dumped.includes(".qoder"), false);
+  assert.equal(dumped.includes("~/.qoder"), false);
+  const headless = LAUNCHERS["qoder-cli"]!.headless!({ ...input, task: "ping", effort: "high" });
+  assert.deepEqual(headless.args, ["--settings", settings, "--model", "easyswitch/ds/deepseek-chat", "--reasoning-effort", "high", "-p", "ping"]);
+  const picked = JSON.parse(headless.files![settings]!) as { model: { reasoningEffort: string; preferences: Record<string, { reasoning: { effort: string } }> } };
+  assert.equal(picked.model.reasoningEffort, "high");
+  assert.equal(picked.model.preferences["easyswitch/ds/deepseek-chat"]!.reasoning.effort, "high");
+  assert.equal(hasLauncher("qoder-cli")?.verified, false);
+  assert.equal(hasLauncher("qoder-cli")?.headless, true);
+  assert.deepEqual(hasLauncher("qoder-cli")?.efforts, ["low", "medium", "high", "xhigh", "max"]);
+  assert.equal(hasLauncher("qoder-cn"), undefined);
+});
+
 test("the real DeepSeek Harness, handed a task headlessly, answers through the gateway", async t => {
   if (!existsSync(DSH)) { t.skip("DeepSeek Harness not installed"); return; }
   const before = relay.requests.length;
