@@ -730,6 +730,33 @@ function presetGroups() {
   return `<div id="preset-groups">${html || `<div class="empty">没有匹配的预设；可以选「自定义中转站」手动填</div>`}</div>`;
 }
 
+function plainHttp(value) {
+  const text = String(value ?? "").trim();
+  if (!/^https?:\/\//i.test(text) || text.length > 300 || /\s/.test(text)) return "";
+  return text;
+}
+
+/** A website can open `/?add=1&name=&base=&key=`. Nothing is saved until the user confirms. */
+function applyAddLink() {
+  if (PANEL) return;
+  let params;
+  try { params = new URLSearchParams(location.search); } catch { return; }
+  if (params.get("add") !== "1") return;
+  const name = String(params.get("name") ?? "").trim().slice(0, 80);
+  const baseUrl = plainHttp(params.get("base") ?? params.get("url") ?? "");
+  const anthropicBaseUrl = plainHttp(params.get("anthropic") ?? "");
+  const draftKey = String(params.get("key") ?? "").trim().slice(0, 500);
+  if (!name && !baseUrl && !anthropicBaseUrl && !draftKey) return;
+  page = "providers";
+  addForm = { preset: { id: "link", name, baseUrl, anthropicBaseUrl }, draftKey };
+  try {
+    const clean = new URLSearchParams(location.search);
+    for (const key of ["add", "name", "base", "url", "anthropic", "key"]) clean.delete(key);
+    const search = clean.toString();
+    history.replaceState(null, "", `${location.pathname || "/"}${search ? `?${search}` : ""}#providers`);
+  } catch { /* the form is already filled; the address bar is left unchanged when history is unavailable */ }
+}
+
 function renderAddForm() {
   const preset = addForm.preset;
   return `
@@ -740,7 +767,8 @@ function renderAddForm() {
       ${(preset?.urlParams ?? []).map(x => `
       <div class="field"><label>${esc(x.label)}（填进地址里的 {${esc(x.key)}}）</label><input type="text" name="param:${esc(x.key)}" required autocomplete="off" placeholder="${esc(x.example ?? "")}"></div>`).join("")}
       <div class="field"><label>OpenAI 兼容地址</label><input type="text" name="baseUrl" required value="${esc(preset?.baseUrl ?? "")}" placeholder="https://relay.example.com/v1"></div>
-      <div class="field"><label>API Key（存进 macOS 钥匙串）${preset?.keyUrl ? ` · <a href="${esc(preset.keyUrl)}" target="_blank" rel="noopener">去哪里拿 Key</a>` : ""}</label><input type="password" name="apiKey" autocomplete="off"></div>
+      <div class="field"><label>API Key（存进 macOS 钥匙串）${preset?.keyUrl ? ` · <a href="${esc(preset.keyUrl)}" target="_blank" rel="noopener">去哪里拿 Key</a>` : ""}</label><input type="password" name="apiKey" value="${esc(addForm.draftKey ?? "")}" autocomplete="off"></div>
+      ${addForm.preset?.id === "link" ? `<p class="hint">这是从链接带进来的，点「添加并测试」后才会保存。</p>` : ""}
       <details data-keep="add-more"${keepOpen("add-more") || preset?.anthropicBaseUrl ? " open" : ""}>
         <summary class="hint" style="cursor:pointer">Anthropic 地址和代理，普通中转站不用填</summary>
         <div class="field"><label>Anthropic 地址（可选，给 Claude Code 原样转发用）</label><input type="text" name="anthropicBaseUrl" value="${esc(preset?.anthropicBaseUrl ?? "")}" placeholder="不填就用上面的地址"></div>
@@ -2790,5 +2818,6 @@ if (PANEL) {
   $("#refresh").remove();
 }
 fetch("icons/manifest.json").then(r => r.json()).then(m => { monoIcons = new Set(m.mono); if (state) render(); }).catch(() => {});
+applyAddLink();
 refresh(true);
 setInterval(() => refresh(), 3000);
