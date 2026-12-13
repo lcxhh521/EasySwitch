@@ -81,7 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
       menu.addItem(item("启动核心服务", #selector(startCore), "s"))
     }
     menu.addItem(.separator())
-    menu.addItem(item("全部退回原生", #selector(backToNative), "r"))
+    menu.addItem(item("全部回到原来的方式", #selector(backToNative), "r"))
     menu.addItem(item("检查原生配置", #selector(checkNative), ""))
     menu.addItem(.separator())
     menu.addItem(item("退出 EasySwitch", #selector(quit), "q"))
@@ -229,7 +229,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     for pid in pids { kill(pid, SIGTERM) }
     stopCore()
     let report = nativeReport()
-    alert("已全部退回原生", "结束了 \(pids.count) 个现在开着的窗口，核心服务已停止。\n\n\(report)")
+    alert("已回到原来的方式", "结束了 \(pids.count) 个现在开着的窗口，核心服务已停止。\n\n\(report)")
   }
 
   @objc private func checkNative() {

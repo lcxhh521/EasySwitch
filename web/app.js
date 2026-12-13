@@ -433,7 +433,7 @@ function renderAgents() {
       <div class="panel-foot">
         <button data-bridge="openConsole">打开控制台</button>
         <span>
-          ${BRIDGE ? `<button data-bridge="backToNative">全部退回原生</button><button data-bridge="quit">退出</button>` : ""}
+          ${BRIDGE ? `<button data-bridge="backToNative">全部回到原来的方式</button><button data-bridge="quit">退出</button>` : ""}
         </span>
       </div>`;
   }
