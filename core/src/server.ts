@@ -10,7 +10,7 @@ import { handleChatgpt, handleChatgptUpgrade, isChatgptPath } from "./chatgpt-ga
 import { handleChatCompletions } from "./gateway-chat.ts";
 import { GEMINI_PATH, handleGemini, listGeminiModels } from "./gateway-gemini.ts";
 import { handleMcp, mcpEndpoint, type McpDeps } from "./mcp.ts";
-import { handleResponses, listExposedModels, resolveModel } from "./gateway.ts";
+import { applyModelShortlist, handleResponses, listExposedModels, resolveModel } from "./gateway.ts";
 import { handleCountTokens, handleMessages } from "./gateway-messages.ts";
 import { augmentedSessions, claudeCapabilities, claudeLoggedIn, findClaude, findCodex, launchInTerminal, sessionDetails } from "./launch.ts";
 import { rangeStart, recordedCalls, spendAlert, summarize, type Ledger, type UsageRange } from "./ledger.ts";
@@ -48,7 +48,7 @@ import type { SavedMcp } from "./types.ts";
 import { instructionText, withChatInstruction, withMessagesInstruction, withResponsesInstruction } from "./instructions.ts";
 import type { Instruction, RequestHook, Skill, Subagent } from "./types.ts";
 import { TaskBook, type Task } from "./tasks.ts";
-import { sessionToken } from "./gateway-chat.ts";
+import { agentFromAuth, sessionToken } from "./gateway-chat.ts";
 import { chatgptStatus, gatewayBase, prepareLauncher, restartChatgpt } from "./chatgpt.ts";
 import { costOf, ratesFor } from "./pricing/cost.ts";
 import { accountCommandLine, clearResting, createAccount, isResting, markResting, pickAccount, touch as touchAccount } from "./accounts.ts";
@@ -1533,6 +1533,19 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       return;
     }
 
+    const shortlistRoute = /^\/api\/agents\/([a-z0-9-]+)\/shortlist$/.exec(path);
+    if (shortlistRoute && method === "PUT") {
+      const id = shortlistRoute[1] ?? "";
+      if (!LAUNCHERS[id]) { json(res, 404, { error: "这个 agent 不能单独设置" }); return; }
+      const model = String(body.model ?? "");
+      if (!store.catalog().some(item => item.providerId + "/" + item.model === model)) { json(res, 400, { error: "没有这个模型" }); return; }
+      const cur = store.prefs(id).shortlist ?? [];
+      const next = body.on === true ? (cur.includes(model) ? cur : [...cur, model]) : cur.filter(item => item !== model);
+      if (next.length > 24) { json(res, 400, { error: "常用模型最多 24 个" }); return; }
+      json(res, 200, store.setPrefs(id, { shortlist: next }));
+      return;
+    }
+
     const bindingEffort = /^\/api\/bindings\/([a-z0-9-]+)\/effort$/.exec(path);
     if (bindingEffort && method === "PUT") {
       const id = bindingEffort[1] ?? "";
@@ -1678,7 +1691,9 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       if (req.method === "GET" && (path === "/v1/models" || path === "/models")) {
         // Claude Code's gateway model discovery sends Anthropic headers.
         const forClaude = req.headers["anthropic-version"] !== undefined;
-        const list = listExposedModels(store, forClaude);
+        const caller = agentFromAuth(req.headers.authorization);
+        const shortlist = caller === "chat" ? [] : store.prefs(caller).shortlist ?? [];
+        const list = applyModelShortlist(listExposedModels(store, forClaude), shortlist, forClaude);
         if (forClaude && store.settings().claudeNative) {
           // Claude's own models first, then the ones EasySwitch adds, in one menu.
           const native = await nativeModels(req.headers);

@@ -503,8 +503,11 @@ function openPicker(anchor, target) {
   rail.innerHTML = `<button data-only="" class="on" title="全部">▦</button>` +
     state.providers.map(p => `<button data-only="${esc(p.id)}" title="${esc(p.name)}">${icon(p.icon)}</button>`).join("");
 
+  const shortlist = () => state.prefs?.[harness]?.shortlist ?? [];
   const options = () => {
     const q = filter.trim().toLowerCase();
+    const starred = shortlist();
+    const narrowed = starred.length > 0 && !q && !only;
     const out = [];
     if (!only && (!q || "原生 native".includes(q))) out.push({ native: true });
     for (const p of state.providers) {
@@ -520,7 +523,8 @@ function openPicker(anchor, target) {
       if (q && !pool.name.toLowerCase().includes(q) && !"模型池 pool".includes(q)) continue;
       out.push({ provider: POOL_PROVIDER, model: pool.id, route: "pool" });
     }
-    return out;
+    if (!narrowed) return out;
+    return out.filter(item => item.native || starred.includes(item.provider.id + "/" + item.model));
   };
 
   const draw = () => {
@@ -536,8 +540,10 @@ function openPicker(anchor, target) {
       const head = o.provider.id !== lastGroup ? `<div class="group">${esc(o.provider.name)}</div>` : "";
       lastGroup = o.provider.id;
       const on = binding && binding.providerId === o.provider.id && binding.model === o.model;
+      const key = o.provider.id + "/" + o.model;
+      const star = shortlist().includes(key);
       return `${head}<button class="opt ${i === kb ? "kb" : ""}" data-i="${i}">${icon(o.provider.icon)}
-        <span class="name">${esc(o.model)}</span><span class="meta">${ROUTE[o.route]}</span><span class="tick">${on ? "✓" : ""}</span></button>`;
+        <span class="name">${esc(o.model)}</span><span class="meta">${ROUTE[o.route]}</span><span class="star" data-star="${esc(key)}" title="${star ? "移出常用" : "加到这个 agent 的常用"}">${star ? "★" : "☆"}</span><span class="tick">${on ? "✓" : ""}</span></button>`;
     }).join("") || `<div class="empty">没有匹配的模型</div>`;
     el.querySelector(".opt.kb")?.scrollIntoView({ block: "nearest" });
     return opts;
@@ -582,7 +588,20 @@ function openPicker(anchor, target) {
     kb = 0;
     opts = draw();
   });
-  el.querySelector(".list").addEventListener("click", e => {
+  el.querySelector(".list").addEventListener("click", async e => {
+    const star = e.target.closest("[data-star]");
+    if (star) {
+      e.preventDefault();
+      e.stopPropagation();
+      const model = star.dataset.star;
+      const on = !shortlist().includes(model);
+      try {
+        state.prefs ??= {};
+        state.prefs[harness] = await call("PUT", `/api/agents/${harness}/shortlist`, { model, on });
+        opts = draw();
+      } catch (error) { toast(error.message); }
+      return;
+    }
     const b = e.target.closest(".opt");
     if (b) choose(opts[Number(b.dataset.i)]);
   });

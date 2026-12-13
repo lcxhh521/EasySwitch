@@ -1,4 +1,4 @@
-import { anthropicModelList, catalogModels } from "./catalog.ts";
+import { anthropicModelList, catalogModels, fromClaudeModelId } from "./catalog.ts";
 import { keyLogFields, withKey } from "./keypool.ts";
 import { sessionFromHeaders } from "./session-id.ts";
 import { augmentedPreface, withChatInstruction, withResponsesInstruction } from "./instructions.ts";
@@ -99,6 +99,27 @@ export function applyThinking(chat: ChatRequest, store: Store, agent: string, re
   const has = modelEfforts(provider, chat.model);
   if (saved) applyEffort(chat, saved, style, has);
   else if (style === "effort") applyEffort(chat, requested, style, has);
+}
+
+
+
+/** Keep a client's model menu to the models it marked, when it marked any. */
+export function applyModelShortlist(list: Json, shortlist: readonly string[], anthropic: boolean): Json {
+  const wanted = new Set(shortlist.filter(item => item.includes("/")));
+  if (wanted.size === 0) return list;
+  const data = Array.isArray(list.data) ? list.data as Array<Record<string, unknown>> : [];
+  const kept = data.filter(item => {
+    const id = String(item.id ?? "");
+    if (anthropic) {
+      const qualified = fromClaudeModelId(id);
+      return qualified ? wanted.has(qualified) : false;
+    }
+    if (id.includes("/")) return wanted.has(id);
+    return wanted.has(String(item.owned_by ?? "") + "/" + id);
+  });
+  if (kept.length === 0) return list;
+  if (!anthropic) return { ...list, data: kept };
+  return { ...list, data: kept, first_id: kept[0]?.id ?? null, last_id: kept.at(-1)?.id ?? null };
 }
 
 export function listExposedModels(store: Store, anthropic = false): Json {

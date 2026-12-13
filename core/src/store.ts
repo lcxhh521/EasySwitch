@@ -44,6 +44,8 @@ export interface AgentPrefs {
   hookIds?: string[];
   /** Saved MCP servers attached to this agent's augmented launch. */
   mcpIds?: string[];
+  /** Models this agent wants in its own menu, as provider/model. */
+  shortlist?: string[];
 }
 
 const EMPTY: StateFile = { version: 1, providers: [], bindings: [] };
@@ -266,7 +268,7 @@ export class Store {
   }
 
   /** Changes one agent's preferences. `effort: ""` clears the level; a tier set to `""` clears that tier. */
-  setPrefs(agent: string, patch: { effort?: string; tiers?: Record<string, string>; instructionId?: string; skillIds?: string[]; subagentIds?: string[]; hookIds?: string[]; mcpIds?: string[] }): AgentPrefs {
+  setPrefs(agent: string, patch: { effort?: string; tiers?: Record<string, string>; instructionId?: string; skillIds?: string[]; subagentIds?: string[]; hookIds?: string[]; mcpIds?: string[]; shortlist?: string[] }): AgentPrefs {
     const cur = this.prefs(agent);
     const next: AgentPrefs = { ...cur };
     if (patch.effort !== undefined) { if (patch.effort) next.effort = patch.effort; else delete next.effort; }
@@ -275,6 +277,7 @@ export class Store {
     if (patch.subagentIds !== undefined) { if (patch.subagentIds.length) next.subagentIds = patch.subagentIds; else delete next.subagentIds; }
     if (patch.hookIds !== undefined) { if (patch.hookIds.length) next.hookIds = patch.hookIds; else delete next.hookIds; }
     if (patch.mcpIds !== undefined) { if (patch.mcpIds.length) next.mcpIds = patch.mcpIds; else delete next.mcpIds; }
+    if (patch.shortlist !== undefined) { if (patch.shortlist.length) next.shortlist = patch.shortlist; else delete next.shortlist; }
     if (patch.tiers) {
       const tiers = { ...(cur.tiers ?? {}) };
       for (const [k, v] of Object.entries(patch.tiers)) { if (v) tiers[k] = v; else delete tiers[k]; }
