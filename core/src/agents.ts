@@ -64,7 +64,7 @@ export const AGENTS: AgentInfo[] = [
   A("cline", "Cline CLI", "Cline", "cli", "planned", ["chat", "anthropic"], "cline-color", "CLINE_DIR 临时目录 + providers.json", { bins: ["cline"] }),
   A("aider", "Aider", "社区", "cli", "planned", ["chat", "anthropic"], "letter:A", "--openai-api-base / --openai-api-key / --model", { bins: ["aider"] }),
   A("goose", "Goose", "Block", "cli", "planned", ["chat"], "letter:G", "GOOSE_PATH_ROOT 临时目录 + custom_providers", { bins: ["goose"], apps: ["Goose"] }),
-  A("crush", "Crush", "Charm", "cli", "planned", ["chat", "anthropic"], "letter:C", "CRUSH_GLOBAL_CONFIG / XDG_CONFIG_HOME", { bins: ["crush"] }),
+  A("crush", "Crush", "Charm", "cli", "planned", ["chat", "anthropic"], "letter:C", "CRUSH_GLOBAL_CONFIG 临时目录 + crush.json", { bins: ["crush"] }),
   A("grok-build", "Grok Build", "xAI", "cli", "planned", ["chat"], "grok", "GROK_HOME 临时目录 + config.toml", { bins: ["grok"] }),
   A("minimax-code", "MiniMax Code", "MiniMax", "cli", "planned", ["anthropic"], "minimax-color", "MINIMAX_DATA_DIR + config.yaml", { bins: ["mcode"] }),
   A("qoder-cli", "Qoder CLI", "阿里", "cli", "planned", ["chat"], "letter:Q", "QODER_CONFIG_DIR + settings.json（国区 QODERCN_CONFIG_DIR）", { bins: ["qodercli"] }),

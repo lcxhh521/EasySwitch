@@ -320,6 +320,52 @@ test("a Goose launch writes its custom provider only under its private GOOSE_PAT
   assert.equal(hasLauncher("goose")?.anyEffort, true);
 });
 
+test("a Crush launch writes crush.json only under its private config and data dirs", () => {
+  const dir = newSessionDir();
+  const token = "es-session-crush-secret";
+  const input = { bin: "/bin/crush", port: 18765, model: "ds/deepseek-chat", token, sessionDir: dir };
+  const spec = LAUNCHERS.crush!.interactive!(input);
+  materialize(spec, dir);
+  const home = join(dir, "crush-home");
+  assert.equal(spec.env.CRUSH_CLEAN, "true");
+  assert.equal(spec.env.CRUSH_GLOBAL_CONFIG, join(home, "config"));
+  assert.equal(spec.env.CRUSH_GLOBAL_DATA, join(home, "data"));
+  assert.equal(spec.env.CRUSH_DATA_DIR, join(home, "project"));
+  assert.deepEqual(spec.args, []);
+  for (const path of [join(home, "config", "crush.json"), join(home, "data", "crush.json")]) {
+    const config = JSON.parse(readFileSync(path, "utf8")) as {
+      providers: { easyswitch: { type: string; base_url: string; api_key: string; models: Array<{ id: string; context_window: number; reasoning: { thinking: string } }> } };
+      models: { large: { provider: string; model: string; reasoning_effort?: string }; small?: { model: string } };
+    };
+    assert.equal(config.providers.easyswitch.type, "openai-compat");
+    assert.equal(config.providers.easyswitch.base_url, "http://127.0.0.1:18765/v1");
+    assert.equal(config.providers.easyswitch.api_key, token);
+    assert.equal(config.providers.easyswitch.models[0]!.id, "ds/deepseek-chat");
+    assert.equal(config.providers.easyswitch.models[0]!.context_window, 200000);
+    assert.equal(config.providers.easyswitch.models[0]!.reasoning.thinking, "toggleable");
+    assert.equal(config.models.large.provider, "easyswitch");
+    assert.equal(config.models.large.model, "ds/deepseek-chat");
+    assert.equal(config.models.large.reasoning_effort, undefined);
+    assert.equal(config.models.small, undefined);
+  }
+  const dumped = JSON.stringify({ ...spec, files: undefined });
+  assert.equal(dumped.includes(token), false, "the token stays out of the command and environment");
+  assert.equal(dumped.includes(".config/crush"), false);
+  assert.equal(dumped.includes(".local/share/crush"), false);
+  const headless = LAUNCHERS.crush!.headless!({ ...input, task: "ping", effort: "high", tiers: { small: "b/tiny" } });
+  assert.deepEqual(headless.args, ["run", "ping"]);
+  const picked = JSON.parse(headless.files![join(home, "data", "crush.json")]!) as {
+    providers: { easyswitch: { models: Array<{ id: string }> } };
+    models: { large: { reasoning_effort: string }; small: { provider: string; model: string } };
+  };
+  assert.deepEqual(picked.providers.easyswitch.models.map(model => model.id), ["ds/deepseek-chat", "b/tiny"]);
+  assert.equal(picked.models.large.reasoning_effort, "high");
+  assert.deepEqual(picked.models.small, { provider: "easyswitch", model: "b/tiny" });
+  assert.equal(hasLauncher("crush")?.verified, false);
+  assert.equal(hasLauncher("crush")?.headless, true);
+  assert.deepEqual(hasLauncher("crush")?.efforts, ["low", "medium", "high"]);
+});
+
 test("the real DeepSeek Harness, handed a task headlessly, answers through the gateway", async t => {
   if (!existsSync(DSH)) { t.skip("DeepSeek Harness not installed"); return; }
   const before = relay.requests.length;

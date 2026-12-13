@@ -236,6 +236,17 @@ export const LAUNCHERS: Record<string, AgentLauncher> = {
     interactive: i => gooseSpec(i, false),
     headless: i => gooseSpec(i, true),
   },
+
+  // Crush: CRUSH_GLOBAL_CONFIG and CRUSH_GLOBAL_DATA are directories. Crush reads the data file after crush.json.
+  // CRUSH_CLEAN skips project and system config without --clean, which would replace these paths.
+  // The key is a literal in both crush.json files. Not yet run against the real program.
+  crush: {
+    verified: false,
+    efforts: ["low", "medium", "high"],
+    tiers: [{ id: "small", label: "小任务", hint: "轻量请求用 Crush 的 small 模型" }],
+    interactive: i => crushSpec(i, false),
+    headless: i => crushSpec(i, true),
+  },
 };
 
 /** Codex: reasoning level and the model its sub-agents use, as per-launch -c overrides. */
@@ -538,6 +549,64 @@ function gooseSpec(i: LaunchInput, headless: boolean): LaunchSpec {
         "    configured: true",
         "",
       ].join("\n"),
+    },
+  };
+}
+
+const crushHome = (i: LaunchInput) => join(i.sessionDir, "crush-home");
+
+/** Crush reads $CRUSH_GLOBAL_CONFIG/crush.json, then the data file. The key stays in those files. */
+function crushSpec(i: LaunchInput, headless: boolean): LaunchSpec {
+  const home = crushHome(i);
+  const models = [...new Set([i.model, ...(i.tiers?.small ? [i.tiers.small] : [])])];
+  const selected: Record<string, unknown> = { provider: "easyswitch", model: i.model };
+  if (i.effort) selected.reasoning_effort = i.effort;
+  const config = {
+    $schema: "https://charm.land/crush.json",
+    options: { disable_provider_auto_update: true, disable_default_providers: true },
+    providers: {
+      easyswitch: {
+        // Crush maps this legacy name to its chat completions endpoint.
+        type: "openai-compat",
+        name: "EasySwitch",
+        base_url: `${gateway(i)}/v1`,
+        api_key: i.token,
+        models: models.map(id => ({
+          id,
+          name: id,
+          // Not a measured window. Crush requires the fields; these are its own fallbacks.
+          context_window: 200000,
+          default_max_tokens: 16384,
+          capabilities: { vision: true },
+          reasoning: {
+            thinking: "toggleable",
+            effort_levels: ["low", "medium", "high"].map(value => ({ value, display: value })),
+          },
+        })),
+      },
+    },
+    models: {
+      large: selected,
+      ...(i.tiers?.small ? { small: { provider: "easyswitch", model: i.tiers.small } } : {}),
+    },
+  };
+  const body = JSON.stringify(config, null, 2);
+  return {
+    command: i.bin,
+    args: headless ? ["run", i.task ?? ""] : [],
+    env: {
+      CRUSH_CLEAN: "true",
+      CRUSH_GLOBAL_CONFIG: join(home, "config"),
+      CRUSH_GLOBAL_DATA: join(home, "data"),
+      CRUSH_DATA_DIR: join(home, "project"),
+      CRUSH_CACHE_DIR: join(home, "cache"),
+      CRUSH_SKILLS_DIR: join(home, "skills"),
+      CRUSH_DISABLE_PROVIDER_AUTO_UPDATE: "true",
+      CRUSH_DISABLE_DEFAULT_PROVIDERS: "true",
+    },
+    files: {
+      [join(home, "config", "crush.json")]: body,
+      [join(home, "data", "crush.json")]: body,
     },
   };
 }
