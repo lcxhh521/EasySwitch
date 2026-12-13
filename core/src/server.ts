@@ -141,6 +141,23 @@ function publicProvider(p: Provider, hasKey: boolean, usedBy: Harness[] = []) {
   };
 }
 
+
+/** Which model an interactive launch uses. Several models and no choice is a prompt, not a silent pick. */
+export function modelForLaunch(input: {
+  requested?: string;
+  binding?: { providerId: string; model: string };
+  models: Array<{ providerId: string; model: string }>;
+  keepLogin: boolean;
+}): { model: string } | { error: string } {
+  if (input.requested) return { model: input.requested };
+  if (input.binding) return { model: input.binding.providerId + "/" + input.binding.model };
+  if (input.keepLogin) return { model: "" };
+  const only = input.models.length === 1 ? input.models[0] : undefined;
+  if (only) return { model: only.providerId + "/" + only.model };
+  if (input.models.length === 0) return { error: "还没有可用的模型：先在「模型来源」里添加一个" };
+  return { error: "有多个模型。先到客户端页选一个，再启动。" };
+}
+
 export function createEasySwitchServer(deps: ServerDeps): Server {
   const { store, secrets, port, ledger } = deps;
   const log: GatewayLogEntry[] = [];
@@ -267,11 +284,12 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
     if (!known || !launcher?.interactive) return { status: 409, error: "这个 agent 还没有接入交互启动" };
     if (!bin) return { status: 404, error: "没有检测到这个 agent 的命令" };
     const b = store.binding(id);
-    const first = store.catalog()[0];
     // Claude Code keeps the user's own login when it has one: Claude's own models stay in the menu, and with no model chosen it starts on its usual default.
     const keepLogin = id === "claude" && store.settings().claudeNative && await claudeLoggedIn();
-    const model = opts.model ?? (b ? `${b.providerId}/${b.model}` : keepLogin ? "" : first ? `${first.providerId}/${first.model}` : "");
-    if (keepLogin ? (model !== "" && !resolveModel(store, model)) : (!model || !resolveModel(store, model))) return { status: 409, error: "还没有可用的模型：先在「模型来源」里添加一个" };
+    const picked = modelForLaunch({ ...(opts.model ? { requested: opts.model } : {}), ...(b ? { binding: b } : {}), models: store.catalog(), keepLogin });
+    if ("error" in picked) return { status: 409, error: picked.error };
+    const model = picked.model;
+    if (model && !resolveModel(store, model)) return { status: 409, error: "还没有可用的模型：先在「模型来源」里添加一个" };
     const wanted = opts.effort ?? store.prefs(id).effort;
     const effort = wanted && (await levelsFor(id, model || undefined)).includes(wanted) ? wanted : undefined;
     const tiers = tiersFor(id);
@@ -1594,7 +1612,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
       const command = `${commandLine(made.spec)}; rm -rf ${JSON.stringify(made.sessionDir)}`;
       const shown = made.model || "Claude 原生模型 + 你加的模型";
       if (method === "POST") {
-        await launchInTerminal(command, `EasySwitch 增强会话（${label}）：${shown}（只在这个窗口生效，关掉窗口即回到原生）`);
+        await launchInTerminal(command, `EasySwitch（${label}）：${shown}（只在这个窗口生效，关掉窗口即回到原来的方式）`);
       }
       json(res, 200, { command, model: shown });
       return;
