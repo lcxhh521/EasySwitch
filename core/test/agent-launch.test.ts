@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { commandLine, hasLauncher, LAUNCHERS, materialize, newSessionDir, runHeadless } from "../src/agent-launch.ts";
-import { resolveModel } from "../src/gateway.ts";
+import { missingModelMessage, resolveModel } from "../src/gateway.ts";
 import { createSecretStore } from "../src/secrets.ts";
 import { createEasySwitchServer } from "../src/server.ts";
 import { Store } from "../src/store.ts";
@@ -473,7 +473,28 @@ test("a flattened MiniMax model id resolves back to its provider and model", () 
   assert.equal(nested?.model, "vendor/model");
   assert.equal(resolveModel(store, "ds/deepseek-chat")?.model, "deepseek-chat");
   assert.equal(resolveModel(store, "missing~deepseek-chat"), undefined);
+  assert.equal(resolveModel(store, "deepseek-chat")?.provider.id, "ds");
+  assert.equal(resolveModel(store, "deepseek-chat")?.model, "deepseek-chat");
 });
+
+test("a bare model name resolves only when one provider lists it", () => {
+  const store = new Store(mkdtempSync(join(tmpdir(), "es-bare-store-")));
+  const provider = {
+    baseUrl: "http://127.0.0.1:9/v1",
+    models: ["shared"],
+    route: "chat-translate" as const,
+    routePinned: true,
+    streamUsage: false,
+    createdAt: "2026-12-14T00:00:00.000Z",
+  };
+  store.upsertProvider({ ...provider, id: "one", name: "One" });
+  store.upsertProvider({ ...provider, id: "two", name: "Two" });
+  assert.equal(resolveModel(store, "shared"), undefined);
+  assert.match(missingModelMessage(store, "shared"), /one\/shared/);
+  assert.match(missingModelMessage(store, "shared"), /two\/shared/);
+  assert.equal(resolveModel(store, "missing"), undefined);
+});
+
 
 test("a Qoder CLI launch writes settings.json only under its private QODER_CONFIG_DIR", () => {
   const dir = newSessionDir();

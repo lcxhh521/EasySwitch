@@ -15,7 +15,7 @@ import { hookEffect, hooksFor, userText } from "./hooks.ts";
 import { outboundProxy, proxyFetch } from "./proxy-fetch.ts";
 import { maskBlockedResponse, maskText, restoreResponse } from "./mask.ts";
 import { quirksFor, reasoningDelta, reasoningMemory, shapeChat, upstreamModelId } from "./quirks.ts";
-import { applyThinking, resolveModel } from "./gateway.ts";
+import { applyThinking, missingModelMessage, resolveModel } from "./gateway.ts";
 import { sendChat } from "./upstream-chat.ts";
 import { forwardNative, isNativeClaude } from "./claude-native.ts";
 import { agentOf } from "./gateway-chat.ts";
@@ -64,7 +64,7 @@ export async function handleMessages(req: IncomingMessage, res: ServerResponse, 
     return;
   }
   if (!resolved) {
-    anthropicError(res, 404, "not_found_error", `EasySwitch has no provider for model "${exposed}". Expected "<provider>/<model>".`);
+    anthropicError(res, 404, "not_found_error", missingModelMessage(deps.store, exposed));
     return;
   }
   const effect = hookEffect(hooksFor(deps.store, agentOf(req.headers.authorization, "claude")), userText(body));

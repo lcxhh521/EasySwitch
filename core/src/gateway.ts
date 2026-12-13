@@ -38,10 +38,32 @@ export function resolveModel(store: Store, exposed: string): { provider: Provide
   }
   const named = canonicalModelId(store, exposed);
   const slash = named.indexOf("/");
-  if (slash <= 0) return undefined;
+  if (slash <= 0) {
+    const matches = bareModelMatches(store, named);
+    if (matches.length !== 1) return undefined;
+    const only = matches[0]!;
+    const provider = store.provider(only.providerId);
+    return provider ? { provider, model: only.model } : undefined;
+  }
   const provider = store.provider(named.slice(0, slash));
   const model = named.slice(slash + 1);
   return provider && model ? { provider, model } : undefined;
+}
+
+/** A model id with no provider. One catalog row is enough; several are left unresolved. */
+function bareModelMatches(store: Store, exposed: string): Array<{ providerId: string; model: string }> {
+  if (!exposed || exposed.includes("/") || exposed.includes("~")) return [];
+  return store.catalog().filter(item => item.providerId !== "pool" && item.model === exposed);
+}
+
+/** What to tell a client when resolveModel found nothing. */
+export function missingModelMessage(store: Store, exposed: string): string {
+  const matches = bareModelMatches(store, exposed);
+  if (matches.length > 1) {
+    const names = matches.map(item => item.providerId + "/" + item.model).join(", ");
+    return 'Model "' + exposed + '" is served by more than one provider: ' + names + '. Use "<provider>/<model>".';
+  }
+  return 'EasySwitch has no provider for model "' + exposed + '". Expected "<provider>/<model>".';
 }
 
 /**
@@ -98,7 +120,7 @@ export async function handleResponses(req: IncomingMessage, res: ServerResponse,
   const replyAs = clientModelOf(req);
   const resolved = resolveModel(deps.store, exposed);
   if (!resolved) {
-    sendJson(res, 404, errorBody(`EasySwitch has no provider for model "${exposed}". Expected "<provider>/<model>".`, "model_not_found"));
+    sendJson(res, 404, errorBody(missingModelMessage(deps.store, exposed), "model_not_found"));
     return;
   }
   const { provider, model } = resolved;
