@@ -16,6 +16,7 @@ import { augmentedSessions, claudeCapabilities, claudeLoggedIn, findClaude, find
 import { rangeStart, recordedCalls, spendAlert, summarize, type Ledger, type UsageRange } from "./ledger.ts";
 import { iconForBaseUrl, PRESETS } from "./presets.ts";
 import { nameFromUrl, parsePaste } from "./import-parse.ts";
+import { describeImport } from "./import-summary.ts";
 import { importFromOpencodex, opencodexCandidates } from "./opencodex-import.ts";
 import { importLocal, localCandidates, readLocalSource } from "./local-import.ts";
 import { AGENTS, detectAgents, type DetectedAgent } from "./agents.ts";
@@ -401,18 +402,8 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
   /** One human sentence about what the import did. */
   function importSummary(provider: Provider, parsed: { apiKey?: string }): string {
     const attached = (["codex", "claude"] as const).filter(h => store.binding(h)?.providerId === provider.id);
-    const models = provider.models.length;
-    const parts = [
-      `已添加「${provider.name}」${models ? `，读到 ${models} 个模型` : ""}`,
-      provider.probe?.checks.every(c => c.status !== "fail")
-        ? "一致性测试通过"
-        : provider.probe ? "一致性测试有未通过项，详情在来源页" : "",
-      parsed.apiKey ? undefined : "没有 Key，测试没跑",
-      attached.length
-        ? `${attached.map(h => h === "codex" ? "ChatGPT" : "Claude Code").join("和")}的增强会话现在用它`
-        : "两个 agent 的绑定都没有动",
-    ].filter(Boolean);
-    return parts.join("；");
+    const probe = !provider.probe ? "none" : provider.probe.checks.every(c => c.status !== "fail") ? "pass" : "fail";
+    return describeImport({ name: provider.name, models: provider.models, hasKey: Boolean(parsed.apiKey), probe, attached });
   }
 
   async function api(req: IncomingMessage, res: ServerResponse, path: string): Promise<void> {

@@ -246,11 +246,11 @@ function agentRow(harness) {
   const face = binding && provider
     ? `${icon(provider.icon)}<span class="label" title="${esc(provider.name)}">${esc(binding.model)}</span>`
     : `<span class="ic sm"></span><span class="label" title="不经过 EasySwitch">原生</span>`;
+  const sole = !binding && !(harness === "claude" && state.claudeLogin) ? soleModel() : null;
   const sub = !binary
     ? `没有找到 ${meta.name} 的命令`
     : harness === "claude" && state.claudeLogin ? "保留你的 Claude 登录，/model 里两类模型都在"
-    : binding ? "增强会话用右边的模型" : "选一个模型就能开增强会话";
-  const sole = !binding && !(harness === "claude" && state.claudeLogin) ? soleModel() : null;
+    : binding ? "增强会话用右边的模型" : sole ? `只有 ${sole.model}，点右边就能启动` : "选一个模型就能开增强会话";
   return `
     <div class="row agent" data-harness="${harness}">
       <div class="id">${icon(meta.icon, "lg")}
