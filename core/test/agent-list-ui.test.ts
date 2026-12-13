@@ -46,3 +46,13 @@ test("auxiliary models stay closed until one is chosen", () => {
   assert.match(chosen, /coder/);
 });
 
+test("the profile bar says which models a saved setup will restore", () => {
+  const context = vm.createContext({ URLSearchParams, fetch() { return Promise.resolve({ ok: false, status: 500, json: async () => ({}) }); }, setInterval() {}, location: { search: "", hash: "" }, window: { addEventListener() {} }, document: { querySelector() { return { textContent: "", className: "", innerHTML: "", remove() {} }; }, querySelectorAll() { return []; }, addEventListener() {} } });
+  vm.runInContext(readFileSync(new URL("../../web/app.js", import.meta.url), "utf8"), context);
+  context.__usageTest.state = { providers: [], bindings: {}, profiles: [{ id: "f-1", name: "专注", agents: 1, line: "ChatGPT 用 gpt" }], prefs: {}, codexPath: "/bin/codex", claudePath: "/bin/claude" };
+  vm.runInContext('agentList = []', context);
+  const html = context.renderAgents();
+  assert.match(html, /data-line="ChatGPT 用 gpt"/);
+  assert.match(html, /id="profile-line">ChatGPT 用 gpt/);
+});
+

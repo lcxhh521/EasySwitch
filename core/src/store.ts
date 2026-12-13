@@ -51,6 +51,14 @@ export interface AgentPrefs {
 const EMPTY: StateFile = { version: 1, providers: [], bindings: [] };
 const DEFAULT_ACCOUNT_SETTINGS: AccountSettings = { autoPick: false, defaultRestHours: 5 };
 
+/** One plain line for the profile menu. No source id, key, or token. */
+export function profileLine(profile: Profile): string {
+  const nameOf = (id: string) => id === "codex" ? "ChatGPT" : id === "claude" ? "Claude Code" : id;
+  const bits = profile.bindings.slice(0, 3).map(b => `${nameOf(b.harness)} 用 ${b.model}`);
+  if (profile.bindings.length > 3) bits.push(`另外 ${profile.bindings.length - 3} 个`);
+  return bits.length ? bits.join("，") : "记下的都回到原生";
+}
+
 /** Providers and bindings, without secrets, in one atomically replaced JSON file. */
 export class Store {
   private state: StateFile;

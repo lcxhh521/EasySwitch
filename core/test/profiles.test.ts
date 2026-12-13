@@ -3,7 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { Store } from "../src/store.ts";
+import { profileLine, Store } from "../src/store.ts";
 import type { Provider } from "../src/types.ts";
 
 const provider = (id: string): Provider => ({ id, name: id, baseUrl: `https://${id}.example/v1`, models: ["m1", "m2"], route: "chat-translate", routePinned: false, streamUsage: true, createdAt: "2026-01-01T00:00:00Z" }) as Provider;
@@ -56,6 +56,21 @@ test("applying never points an agent at a source or pool that no longer exists, 
   assert.equal(store.binding("claude"), undefined, "its source is gone, so it is back on native");
   assert.equal(store.binding("opencode")!.providerId, "b");
   assert.deepEqual(store.providers().map(p => p.id), ["b"], "profiles never add or remove sources");
+});
+
+test("a profile line names agents and models without source ids", () => {
+  const line = profileLine({
+    id: "f-1", name: "专注", createdAt: "", prefs: {},
+    bindings: [
+      { harness: "codex", providerId: "secret-relay", model: "gpt" },
+      { harness: "claude", providerId: "secret-relay", model: "sonnet" },
+      { harness: "pi", providerId: "secret-relay", model: "small" },
+      { harness: "goose", providerId: "secret-relay", model: "big" },
+    ],
+  });
+  assert.equal(line, "ChatGPT 用 gpt，Claude Code 用 sonnet，pi 用 small，另外 1 个");
+  assert.doesNotMatch(line, /secret/);
+  assert.equal(profileLine({ id: "f-2", name: "空", createdAt: "", prefs: {}, bindings: [] }), "记下的都回到原生");
 });
 
 test("profiles survive a restart", () => {

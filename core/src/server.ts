@@ -57,7 +57,7 @@ import { keySecretId, newKeyId } from "./keypool.ts";
 import { nativeFiles } from "./native.ts";
 import { listModels, probeProvider } from "./probe.ts";
 import type { SecretStore } from "./secrets.ts";
-import { slugify, type Store } from "./store.ts";
+import { profileLine, slugify, type Store } from "./store.ts";
 import { expandUrl, UnresolvedPlaceholder } from "./upstream.ts";
 import type { Account, DisplaySettings, GatewayLogEntry, Harness, Provider, ProviderRoute } from "./types.ts";
 
@@ -443,7 +443,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
         hooks: store.hooks(),
         mcpServers: store.mcps(),
         pools: store.pools().map(p => ({ ...p, live: liveMembers(store, p) })),
-        profiles: store.profiles().map(p => ({ id: p.id, name: p.name, agents: p.bindings.length })),
+        profiles: store.profiles().map(p => ({ id: p.id, name: p.name, agents: p.bindings.length, line: profileLine(p) })),
         modelEfforts: Object.fromEntries(store.catalog().map(m => [`${m.providerId}/${m.model}`, m.efforts])),
         sessions: await augmentedSessions(),
         sessionDetails: (await sessionDetails()).map(session => {
@@ -487,7 +487,7 @@ export function createEasySwitchServer(deps: ServerDeps): Server {
 
     // --- profiles: every agent's settings, saved under a name -----------------
     if (path === "/api/profiles" && method === "GET") {
-      json(res, 200, { profiles: store.profiles().map(p => ({ id: p.id, name: p.name, agents: p.bindings.length, createdAt: p.createdAt })) });
+      json(res, 200, { profiles: store.profiles().map(p => ({ id: p.id, name: p.name, agents: p.bindings.length, line: profileLine(p), createdAt: p.createdAt })) });
       return;
     }
     if (path === "/api/profiles" && method === "POST") {

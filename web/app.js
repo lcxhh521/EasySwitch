@@ -372,8 +372,9 @@ function profileBar() {
   return `
     <div class="card"><div class="row" style="gap:10px;flex-wrap:wrap">
       <div class="grow"><div class="title">方案</div><div class="sub">${list.length ? "把所有 agent 现在的模型、档位、小模型和常用一起存下来，之后一键切回" : "还没有方案：设好各个 agent 的主模型、档位、小模型和常用后，存成一个方案"}</div></div>
-      ${list.length ? `<select data-profile-pick>${list.map(p => `<option value="${esc(p.id)}">${esc(p.name)}（${p.agents} 个 agent）</option>`).join("")}</select>
+      ${list.length ? `<select data-profile-pick>${list.map(p => `<option value="${esc(p.id)}" data-line="${esc(p.line ?? "")}">${esc(p.name)}（${p.agents} 个 agent）</option>`).join("")}</select>
         <button class="btn" data-profile-apply>切换到它</button><button class="btn secondary" data-profile-del>删除</button>` : ""}
+      ${list.length ? `<p class="hint" id="profile-line">${esc(list[0]?.line || "切换后，这些 agent 会回到保存时的模型")} </p>` : ""}
       ${profileNaming
         ? `<form data-profile-form style="display:flex;gap:8px"><input type="text" name="name" placeholder="比如 省钱 / 专注" required autofocus><button class="btn" type="submit">保存</button><button class="btn secondary" type="button" data-profile-cancel>取消</button></form>`
         : `<button class="btn secondary" data-profile-new>把现在的设置存成方案</button>`}
@@ -1956,6 +1957,13 @@ function syncTaskForm() {
 }
 document.addEventListener("input", e => { if (e.target.closest?.("form[data-task-form]")) syncTaskForm(); });
 document.addEventListener("change", async e => {
+  const pick = e.target.closest?.("[data-profile-pick]");
+  if (pick) {
+    const line = pick.selectedOptions?.[0]?.dataset.line ?? "";
+    const hint = document.querySelector("#profile-line");
+    if (hint) hint.textContent = line;
+    return;
+  }
   const mcp = e.target.closest?.("[data-mcp]");
   if (mcp) {
     const agent = mcp.dataset.mcp;
