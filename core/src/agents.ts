@@ -68,7 +68,7 @@ export const AGENTS: AgentInfo[] = [
   A("grok-build", "Grok Build", "xAI", "cli", "planned", ["chat"], "grok", "GROK_HOME 临时目录 + config.toml", { bins: ["grok"] }),
   A("minimax-code", "MiniMax Code", "MiniMax", "cli", "planned", ["anthropic"], "minimax-color", "MINIMAX_DATA_DIR + config.yaml", { bins: ["mcode"] }),
   A("qoder-cli", "Qoder CLI", "阿里", "cli", "planned", ["chat"], "letter:Q", "QODER_CONFIG_DIR + settings.json（国区 QODERCN_CONFIG_DIR）", { bins: ["qodercli"] }),
-  A("codebuddy", "CodeBuddy / WorkBuddy", "腾讯", "cli", "planned", ["chat"], "letter:C", "WORKBUDDY_CONFIG_DIR + models.json；使用条款待核实", { bins: ["codebuddy"], apps: ["WorkBuddy"] }),
+  A("codebuddy", "CodeBuddy / WorkBuddy", "腾讯", "cli", "planned", ["chat"], "letter:C", "CODEBUDDY_CONFIG_DIR 临时目录 + models.json，不改 ~/.codebuddy", { bins: ["codebuddy"], apps: ["WorkBuddy"] }),
   A("openclaw", "OpenClaw", "社区", "cli", "planned", ["chat", "anthropic"], "openclaw", "OPENCLAW_CONFIG_PATH / OPENCLAW_STATE_DIR", { bins: ["openclaw"] }),
   A("trae-agent", "Trae Agent", "字节跳动", "cli", "planned", ["chat", "anthropic"], "letter:T", "开源命令行：--config-file / --model-base-url / --api-key（豆包和火山方舟的模型可用）", { bins: ["trae-cli"] }),
   A("atomcode", "Atomcode", "AtomGit", "cli", "planned", ["chat"], "letter:A", "ATOMCODE_HOME + config.toml", { bins: ["atomcode"] }),

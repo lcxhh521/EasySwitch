@@ -520,6 +520,69 @@ test("a Qoder CLI launch writes settings.json only under its private QODER_CONFI
   assert.equal(hasLauncher("qoder-cn"), undefined);
 });
 
+test("a CodeBuddy launch writes models.json only under its private config directory", () => {
+  const dir = newSessionDir();
+  const token = "es-session-codebuddy-secret";
+  const input = { bin: "/bin/codebuddy", port: 18765, model: "ds/deepseek-chat", token, sessionDir: dir, tiers: { small: "b/tiny", subagent: "c/helper" } };
+  const spec = LAUNCHERS.codebuddy!.interactive!(input);
+  materialize(spec, dir);
+  const home = join(dir, "codebuddy-home");
+  const modelsPath = join(home, "models.json");
+  const settingsPath = join(home, "settings.json");
+  assert.equal(spec.env.WORKBUDDY_CONFIG_DIR, home);
+  assert.equal(spec.env.CODEBUDDY_CONFIG_DIR, home);
+  assert.equal(spec.env.CODEBUDDY_MODEL, "ds/deepseek-chat");
+  assert.equal(spec.env.CODEBUDDY_SMALL_FAST_MODEL, "b/tiny");
+  assert.equal(spec.env.CODEBUDDY_CODE_SUBAGENT_MODEL, "c/helper");
+  assert.deepEqual(spec.args, ["--model", "ds/deepseek-chat"]);
+  const config = JSON.parse(readFileSync(modelsPath, "utf8")) as {
+    models: Array<{ id: string; name: string; vendor: string; apiKey: string; url: string; supportsToolCall: boolean; supportsImages: boolean; supportsReasoning: boolean; relatedModels?: { lite?: string }; reasoning: { supportedEfforts: string[]; canDisableThinking: boolean; defaultEffort?: string }; maxInputTokens?: number; maxOutputTokens?: number; contextWindow?: unknown }>;
+    availableModels: string[];
+  };
+  assert.deepEqual(config.availableModels, ["ds/deepseek-chat", "b/tiny", "c/helper"]);
+  const main = config.models[0]!;
+  assert.equal(main.id, "ds/deepseek-chat");
+  assert.equal(main.name, "ds/deepseek-chat");
+  assert.equal(main.vendor, "easyswitch");
+  assert.equal(main.apiKey, token);
+  assert.equal(main.url, "http://127.0.0.1:18765/v1/chat/completions");
+  assert.equal(main.supportsToolCall, true);
+  assert.equal(main.supportsImages, false);
+  assert.equal(main.supportsReasoning, true);
+  assert.deepEqual(main.reasoning.supportedEfforts, ["low", "medium", "high", "xhigh", "max"]);
+  assert.equal(main.reasoning.canDisableThinking, false);
+  assert.equal(main.reasoning.defaultEffort, undefined);
+  assert.equal(main.relatedModels?.lite, "b/tiny");
+  assert.equal(main.maxInputTokens, undefined);
+  assert.equal(main.maxOutputTokens, undefined);
+  assert.equal(main.contextWindow, undefined);
+  assert.deepEqual(config.models.map(model => model.id), ["ds/deepseek-chat", "b/tiny", "c/helper"]);
+  assert.equal(JSON.parse(readFileSync(settingsPath, "utf8")).model, "ds/deepseek-chat");
+  assert.equal(JSON.parse(readFileSync(settingsPath, "utf8")).variantModels.lite, "b/tiny");
+  const dumped = JSON.stringify({ ...spec, files: undefined });
+  assert.equal(dumped.includes(token), false, "the token stays out of the command and environment");
+  assert.equal(dumped.includes(".codebuddy"), false);
+  assert.equal(dumped.includes(".workbuddy"), false);
+  const plain = LAUNCHERS.codebuddy!.interactive!({ ...input, tiers: {} });
+  assert.equal(plain.env.CODEBUDDY_SMALL_FAST_MODEL, undefined);
+  assert.equal(plain.env.CODEBUDDY_CODE_SUBAGENT_MODEL, undefined);
+  assert.ok(plain.unset?.includes("CODEBUDDY_SMALL_FAST_MODEL"));
+  assert.ok(plain.unset?.includes("CODEBUDDY_CODE_SUBAGENT_MODEL"));
+  assert.ok(plain.unset?.includes("CODEBUDDY_API_KEY"));
+  assert.ok(!plain.unset?.includes("CODEBUDDY_MODEL"));
+  const headless = LAUNCHERS.codebuddy!.headless!({ ...input, task: "ping", effort: "high", tiers: { small: "b/tiny" } });
+  assert.deepEqual(headless.args, ["--model", "ds/deepseek-chat", "-p", "ping"]);
+  const picked = JSON.parse(headless.files![modelsPath]!) as { models: Array<{ id: string; reasoning: { defaultEffort?: string }; relatedModels?: { lite?: string } }> };
+  assert.equal(picked.models[0]!.reasoning.defaultEffort, "high");
+  assert.equal(picked.models[0]!.relatedModels?.lite, "b/tiny");
+  assert.equal(picked.models[1]!.id, "b/tiny");
+  assert.equal(picked.models[1]!.reasoning.defaultEffort, undefined);
+  assert.equal(hasLauncher("codebuddy")?.verified, false);
+  assert.equal(hasLauncher("codebuddy")?.headless, true);
+  assert.deepEqual(hasLauncher("codebuddy")?.efforts, ["low", "medium", "high", "xhigh", "max"]);
+  assert.deepEqual(hasLauncher("codebuddy")?.tiers.map(tier => tier.id), ["small", "subagent"]);
+});
+
 test("the real DeepSeek Harness, handed a task headlessly, answers through the gateway", async t => {
   if (!existsSync(DSH)) { t.skip("DeepSeek Harness not installed"); return; }
   const before = relay.requests.length;

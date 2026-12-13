@@ -281,6 +281,23 @@ export const LAUNCHERS: Record<string, AgentLauncher> = {
     interactive: i => qoderSpec(i, false),
     headless: i => qoderSpec(i, true),
   },
+
+  // CodeBuddy Code reads models.json from WORKBUDDY_CONFIG_DIR, then
+  // CODEBUDDY_CONFIG_DIR, then ~/.codebuddy. Both variables name one private
+  // directory, so this launch does not read or write ~/.codebuddy or ~/.workbuddy.
+  // settings.json is the one in CODEBUDDY_CONFIG_DIR. The key stays in models.json.
+  // A project .codebuddy/models.json can still replace the same id.
+  // Not yet run against the real program.
+  codebuddy: {
+    verified: false,
+    efforts: ["low", "medium", "high", "xhigh", "max"],
+    tiers: [
+      { id: "small", label: "小任务", hint: "标题、摘要这类轻量请求用 CodeBuddy 的 lite 模型" },
+      { id: "subagent", label: "子 agent", hint: "内置子代理用这个模型" },
+    ],
+    interactive: i => codebuddySpec(i, false),
+    headless: i => codebuddySpec(i, true),
+  },
 };
 
 /** Codex: reasoning level and the model its sub-agents use, as per-launch -c overrides. */
@@ -790,6 +807,58 @@ function qoderSpec(i: LaunchInput, headless: boolean): LaunchSpec {
     ],
     env: { QODER_CONFIG_DIR: home },
     files: { [settings]: JSON.stringify(body, null, 2) },
+  };
+}
+
+const codebuddyHome = (i: LaunchInput) => join(i.sessionDir, "codebuddy-home");
+const codebuddyEfforts = ["low", "medium", "high", "xhigh", "max"];
+
+/** One CodeBuddy model. The url is the full Chat Completions path. No context size is invented. */
+function codebuddyEntry(id: string, url: string, token: string, effort?: string): Record<string, unknown> {
+  const reasoning: Record<string, unknown> = { supportedEfforts: codebuddyEfforts, canDisableThinking: false };
+  if (effort) reasoning.defaultEffort = effort;
+  return {
+    id,
+    name: id,
+    vendor: "easyswitch",
+    apiKey: token,
+    url,
+    supportsToolCall: true,
+    supportsImages: false,
+    supportsReasoning: true,
+    reasoning,
+  };
+}
+
+/** CodeBuddy reads $WORKBUDDY_CONFIG_DIR/models.json. The key stays in that file. */
+function codebuddySpec(i: LaunchInput, headless: boolean): LaunchSpec {
+  const home = codebuddyHome(i);
+  const url = `${gateway(i)}/v1/chat/completions`;
+  const ids = [...new Set([i.model, ...(i.tiers?.small ? [i.tiers.small] : []), ...(i.tiers?.subagent ? [i.tiers.subagent] : [])])];
+  const models = ids.map(id => codebuddyEntry(id, url, i.token, id === i.model ? i.effort : undefined));
+  const main = models.find(entry => entry.id === i.model);
+  if (main && i.tiers?.small) main.relatedModels = { lite: i.tiers.small };
+  const env: Record<string, string> = {
+    WORKBUDDY_CONFIG_DIR: home,
+    CODEBUDDY_CONFIG_DIR: home,
+    CODEBUDDY_MODEL: i.model,
+  };
+  const unset = ["CODEBUDDY_API_KEY", "CODEBUDDY_AUTH_TOKEN", "CODEBUDDY_BASE_URL", "CODEBUDDY_BIG_SLOW_MODEL"];
+  if (i.tiers?.small) env.CODEBUDDY_SMALL_FAST_MODEL = i.tiers.small;
+  else unset.push("CODEBUDDY_SMALL_FAST_MODEL");
+  if (i.tiers?.subagent) env.CODEBUDDY_CODE_SUBAGENT_MODEL = i.tiers.subagent;
+  else unset.push("CODEBUDDY_CODE_SUBAGENT_MODEL");
+  const settings: Record<string, unknown> = { model: i.model };
+  if (i.tiers?.small) settings.variantModels = { lite: i.tiers.small };
+  return {
+    command: i.bin,
+    args: ["--model", i.model, ...(headless ? ["-p", i.task ?? ""] : [])],
+    env,
+    unset,
+    files: {
+      [join(home, "models.json")]: JSON.stringify({ models, availableModels: ids }, null, 2),
+      [join(home, "settings.json")]: JSON.stringify(settings, null, 2),
+    },
   };
 }
 
