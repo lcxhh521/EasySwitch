@@ -5,6 +5,9 @@ import vm from "node:vm";
 
 test("the main navigation calls the page 客户端", () => {
   const html = readFileSync(new URL("../../web/index.html", import.meta.url), "utf8");
+  const agents = html.indexOf('data-page="agents"');
+  const overview = html.indexOf('data-page="overview"');
+  assert.ok(agents >= 0 && agents < overview);
   assert.match(html, /data-page="agents">客户端</);
   assert.doesNotMatch(html, /data-page="agents">Agent</);
 });
