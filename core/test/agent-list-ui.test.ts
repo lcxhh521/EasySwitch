@@ -84,6 +84,9 @@ test("the empty agent page says to paste a source and then press start", () => {
   assert.match(html, /先接来源/);
   assert.match(html, /先去添加一个来源/);
   assert.doesNotMatch(html, /启动增强会话|三步接入/);
+  const source = readFileSync(new URL("../../web/app.js", import.meta.url), "utf8");
+  const body = source.slice(source.indexOf("async function openAddSource"), source.indexOf("function modelCount"));
+  assert.match(body, /\/api\/presets/);
 });
 
 test("a chosen model says it applies to this window", () => {

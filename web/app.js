@@ -135,11 +135,17 @@ function soleModel() {
   return found[0] ?? null;
 }
 
-function openAddSource() {
+async function openAddSource() {
   page = "providers";
   if (!addForm) addForm = { preset: null };
+  ocxImport = null;
+  localImport = null;
   if (!PANEL) { try { history.replaceState(null, "", "#providers"); } catch { /* the form still opens */ } }
   render();
+  if (!presets.length) {
+    presets = await call("GET", "/api/presets").catch(() => []);
+    if (page === "providers" && addForm) render();
+  }
 }
 
 function modelCount() {
