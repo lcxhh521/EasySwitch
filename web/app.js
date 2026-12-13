@@ -368,11 +368,11 @@ function renderTasks() {
     ${open ? `<div style="padding:0 18px 14px">${t.status === "running" ? `<p class="hint">正在做，做完会出现在这里。</p>` : `<pre class="mono" style="white-space:pre-wrap;max-height:360px;overflow:auto;background:var(--pill);padding:10px;border-radius:9px">${esc(t.output || "(没有输出)")}</pre>`}</div>` : ""}`;
   };
   return `
-    <div class="section-head"><h2>交给 Agent 一个任务</h2><span class="aside">它在后台做，你和其他 agent 都能看到进度</span></div>
+    <div class="section-head"><h2>让它在后台做一件事</h2><span class="aside">选一个已安装的程序，写好要做什么，点「派出去」</span></div>
     ${form}
     <div class="section-head"><h2>任务</h2><span class="aside">${list.length ? `${list.length} 条${taskList.running ? `，${taskList.running} 条在运行` : ""}` : ""} ${list.some(t => t.status !== "running") ? `<button class="btn secondary" data-task-clear>清空已完成</button>` : ""}</span></div>
-    <div class="card">${list.map(row).join("") || `<div class="empty">还没有任务。你在这里派的、以及 agent 之间互相派的，都会记在这里。</div>`}</div>
-    <p class="hint">任务里的 agent 按它们各自默认的只读权限运行：能读文件、搜索、思考，不会擅自改文件。</p>`;
+    <div class="card">${list.map(row).join("") || `<div class="empty">还没有任务。写在上面，点「派出去」。</div>`}</div>
+    <p class="hint">它只能读文件和搜索，不会改文件。</p>`;
 }
 
 let profileNaming = false;
@@ -475,7 +475,7 @@ function renderAccounts() {
       </div>`;
   };
   return `
-    <div class="section-head"><h2>订阅账号</h2><span class="aside">一个人的多份订阅；全部在本机，登录令牌不经过 EasySwitch</span></div>
+    <div class="section-head"><h2>订阅账号</h2><span class="aside">同一个程序的多个登录，不改平时的配置</span></div>
     <div class="card"><div class="row">
       <div class="grow"><div class="title">自动选号</div>
         <div class="sub">${settings.autoPick ? "已开启：点「自动选号启动」时，自动挑一个没撞限额、最久没用的账号" : "未开启：每次自己选账号启动"}</div></div>
@@ -485,7 +485,10 @@ function renderAccounts() {
       <div class="controls"><button class="btn" data-acc-autopick="on">我已了解，开启</button><button class="btn secondary" data-acc-autopick="cancel">取消</button></div></div>` : ""}
     </div>
     ${section("codex")}${section("claude")}
-    <p class="hint">每个账号有自己的登录目录（ChatGPT用 <code>CODEX_HOME</code>，Claude Code 用 <code>CLAUDE_CONFIG_DIR</code>），只对这一次启动生效，不会改动你平时用的 ~/.codex 和 ~/.claude。可以为这个账号填一个不带账号密码的 http 代理，只加在这一次启动上。移除账号只删记录，目录和登录会保留在 EasySwitch 的数据目录里。</p>`;
+    <p class="hint">点「启动」会单独开一个终端。第一次要在里面登录一次，不会改 ~/.codex 和 ~/.claude。</p>
+    <details class="extra"><summary class="hint" style="cursor:pointer">登录存在哪</summary>
+      <p class="hint">每个账号有自己的登录目录，只对这一次启动生效。ChatGPT 用 CODEX_HOME，Claude Code 用 CLAUDE_CONFIG_DIR。可以给这个账号填一个不带账号密码的 http 代理。移除只删这里的记录，登录仍留在 EasySwitch 的数据目录里。</p>
+    </details>`;
 }
 
 /** First-run onboarding: paste whatever the vendor handed you, everything else is automatic. */
