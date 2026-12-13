@@ -104,7 +104,18 @@ export function applyThinking(chat: ChatRequest, store: Store, agent: string, re
 export function listExposedModels(store: Store, anthropic = false): Json {
   const models = store.catalog();
   if (anthropic) return anthropicModelList(models);
-  return { object: "list", data: models.map(m => ({ id: `${m.providerId}/${m.model}`, object: "model", owned_by: m.providerId })) };
+  const qualified = models.map(m => ({ id: m.providerId + "/" + m.model, object: "model", owned_by: m.providerId }));
+  const counts = new Map<string, number>();
+  for (const m of models) {
+    if (m.providerId === "pool" || m.model.includes("/")) continue;
+    counts.set(m.model, (counts.get(m.model) ?? 0) + 1);
+  }
+  const taken = new Set(qualified.map(item => item.id));
+  const aliases = models.flatMap(m => {
+    if (m.providerId === "pool" || m.model.includes("/") || counts.get(m.model) !== 1 || taken.has(m.model)) return [];
+    return [{ id: m.model, object: "model", owned_by: m.providerId }];
+  });
+  return { object: "list", data: [...qualified, ...aliases] };
 }
 
 export async function handleResponses(req: IncomingMessage, res: ServerResponse, rawBody: string, deps: GatewayDeps): Promise<void> {

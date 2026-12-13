@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { commandLine, hasLauncher, LAUNCHERS, materialize, newSessionDir, runHeadless } from "../src/agent-launch.ts";
-import { missingModelMessage, resolveModel } from "../src/gateway.ts";
+import { listExposedModels, missingModelMessage, resolveModel } from "../src/gateway.ts";
 import { createSecretStore } from "../src/secrets.ts";
 import { createEasySwitchServer } from "../src/server.ts";
 import { Store } from "../src/store.ts";
@@ -494,6 +494,22 @@ test("a bare model name resolves only when one provider lists it", () => {
   assert.match(missingModelMessage(store, "shared"), /two\/shared/);
   assert.equal(resolveModel(store, "missing"), undefined);
 });
+
+test("the model list offers a bare name only when it belongs to one provider", () => {
+  const store = new Store(mkdtempSync(join(tmpdir(), "es-list-store-")));
+  const base = { baseUrl: "http://127.0.0.1:9/v1", route: "chat-translate" as const, routePinned: true, streamUsage: false, createdAt: "2026-12-14T00:00:00.000Z" };
+  store.upsertProvider({ ...base, id: "ds", name: "DeepSeek", models: ["deepseek-chat", "vendor/model"] });
+  store.upsertProvider({ ...base, id: "other", name: "Other", models: ["deepseek-chat"] });
+  const ids = (listExposedModels(store) as { data: Array<{ id: string }> }).data.map(item => item.id);
+  assert.equal(ids.includes("deepseek-chat"), false);
+  assert.equal(ids.includes("ds/vendor/model"), true);
+  assert.equal(ids.includes("vendor/model"), false);
+  store.upsertProvider({ ...base, id: "other", name: "Other", models: ["only-here"] });
+  const again = (listExposedModels(store) as { data: Array<{ id: string; owned_by: string }> }).data;
+  assert.equal(again.some(item => item.id === "only-here" && item.owned_by === "other"), true);
+  assert.equal(again.some(item => item.id === "deepseek-chat" && item.owned_by === "ds"), true);
+});
+
 
 
 test("a Qoder CLI launch writes settings.json only under its private QODER_CONFIG_DIR", () => {
